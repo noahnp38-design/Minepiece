@@ -1,0 +1,144 @@
+package minepiece.noah.test;
+
+import java.util.concurrent.atomic.AtomicReference;
+
+import minepiece.noah.data.ModAttachments;
+import minepiece.noah.haki.HakiData;
+import minepiece.noah.item.ModItems;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Sabres refaits sous Blockbench (tools/MakeSwordModels.java) : Wado Ichimonji, Shisui, Sandai Kitetsu, Yubashiri et Yoru.
+ * Jeu en français, tenus en 3e personne (face, trois-quarts, profil, dos, coup) et en
+ * 1re personne, inventaire ouvert avec l'infobulle de chaque arme (une par emplacement de la barre d'action), Haki de
+ * l'Armement et imprégnation des Rois.
+ *   captures : build/run/clientGameTest/screenshots, préfixe ns_
+ */
+public class NewSwordsVisualTest implements FabricClientGameTest {
+	private static final Item[] SWORDS = {ModItems.WADO_ICHIMONJI, ModItems.SHISUI, ModItems.SANDAI_KITETSU, ModItems.YUBASHIRI, ModItems.YORU};
+	private static final String[] NAMES = {"wado", "shisui", "kitetsu", "yubashiri", "yoru"};
+
+	@Override
+	public void runTest(ClientGameTestContext ctx) {
+		ctx.runOnClient(mc -> {
+			mc.options.languageCode = "fr_fr";
+			mc.getLanguageManager().setSelected("fr_fr");
+			mc.reloadResourcePacks();
+		});
+		ctx.waitTicks(40);
+		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+			TestServerContext server = sp.getServer();
+			ctx.waitTicks(60);
+			ctx.setScreen(() -> null);
+			ctx.waitTicks(5);
+			ctx.setScreen(() -> null);
+			server.runCommand("time set noon");
+			// Haki éveillé (sinon l'Armement et les Rois sont coupés aussitôt : HakiManager)
+			server.runCommand("haki set @p armement 3");
+			server.runCommand("haki set @p rois 1");
+			server.runCommand("execute as @p at @s run tp @s ~ ~ ~ 0 5");
+			ctx.waitTicks(20);
+			ctx.setScreen(() -> null);
+			ctx.getInput().resizeWindow(1600, 900);
+			server.runOnServer(s -> {
+				ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+				for (int i = 0; i < SWORDS.length; i++) p.getInventory().setItem(i, new ItemStack(SWORDS[i]));
+			});
+			ctx.waitTicks(10);
+
+			// inventaire : infobulle de chaque sabre (emplacements de la barre d'action)
+			ctx.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+			ctx.waitTicks(10);
+			for (int slot = 0; slot < SWORDS.length; slot++) {
+				AtomicReference<double[]> pos = new AtomicReference<>();
+				final int sl = slot;
+				ctx.runOnClient(mc -> {
+					double scale = mc.getWindow().getGuiScale();
+					int left = (mc.getWindow().getGuiScaledWidth() - 176) / 2, top = (mc.getWindow().getGuiScaledHeight() - 166) / 2;
+					pos.set(new double[] {(left + 8 + sl * 18 + 8) * scale, (top + 142 + 8) * scale});
+				});
+				ctx.getInput().setCursorPos(pos.get()[0], pos.get()[1]);
+				ctx.waitTicks(5);
+				ctx.takeScreenshot("ns_inventaire_" + NAMES[slot]);
+			}
+			ctx.setScreen(() -> null);
+			ctx.waitTicks(5);
+
+			ctx.runOnClient(mc -> mc.options.fov().set(30));   // vue rapprochée
+			for (int i = 0; i < SWORDS.length; i++) shots(ctx, server, SWORDS[i], "ns_" + NAMES[i]);
+
+			// Haki de l'Armement (vague puis arme recouverte) et imprégnation des Rois
+			for (int i = 0; i < SWORDS.length; i++) {
+				Item item = SWORDS[i];
+				String n = NAMES[i];
+				hold(server, item);
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				ctx.waitTicks(10);
+				arm(server, true);
+				ctx.waitTicks(38);
+				ctx.takeScreenshot("ns_" + n + "_haki_vague");
+				ctx.waitTicks(20);
+				ctx.takeScreenshot("ns_" + n + "_haki_fp");
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+				ctx.waitTicks(5);
+				ctx.takeScreenshot("ns_" + n + "_haki_3e");
+				arm(server, false);
+				server.runOnServer(s -> HakiData.setFlag(s.getPlayerList().getPlayers().get(0), HakiData.F_INFUSE, true));
+				ctx.waitTicks(10);
+				ctx.takeScreenshot("ns_" + n + "_rois_3e");
+				server.runOnServer(s -> HakiData.setFlag(s.getPlayerList().getPlayers().get(0), HakiData.F_INFUSE, false));
+				ctx.waitTicks(30);
+			}
+		}
+	}
+
+	private static void arm(TestServerContext server, boolean on) {
+		server.runOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+			HakiData.setFlag(p, HakiData.F_ARM, on);
+			p.setAttached(ModAttachments.HAKI_ARM_TIME, p.level().getGameTime());
+		});
+	}
+
+	private static void hold(TestServerContext server, Item item) {
+		server.runOnServer(s -> {
+			ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+			p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+		});
+	}
+
+	private static void shots(ClientGameTestContext ctx, TestServerContext server, Item item, String name) {
+		hold(server, item);
+		ctx.getInput().pressKey(o -> o.keyToggleGui);   // F1 : interface masquée
+		ctx.waitTicks(10);
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		ctx.waitTicks(10);
+		ctx.takeScreenshot(name + "_face");
+		ctx.runOnClient(mc -> mc.player.setYBodyRot(mc.player.getYRot() + 60.0F));
+		ctx.waitTicks(1);
+		ctx.takeScreenshot(name + "_trois_quarts");
+		ctx.runOnClient(mc -> mc.player.setYBodyRot(mc.player.getYRot() + 90.0F));
+		ctx.waitTicks(1);
+		ctx.takeScreenshot(name + "_profil");
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ctx.waitTicks(10);
+		ctx.takeScreenshot(name + "_dos");
+		ctx.getInput().pressMouse(0);
+		ctx.waitTicks(2);
+		ctx.takeScreenshot(name + "_coup");
+		ctx.getInput().pressKey(o -> o.keyToggleGui);   // F1 : interface réaffichée (elle cache aussi la main en 1re personne)
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		ctx.waitTicks(10);
+		ctx.takeScreenshot(name + "_fp");
+	}
+}

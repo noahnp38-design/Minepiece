@@ -26,7 +26,6 @@ public final class UiUtil {
 			case SKYPIEAN -> 0xFFBFE3FF;
 			case FISHMAN -> 0xFF4FA8DE;
 			case MINK -> 0xFFF0A24A;
-			case GIANT -> 0xFF9C6B3F;
 			case LUNARIAN -> 0xFFE8562A;
 		};
 	}

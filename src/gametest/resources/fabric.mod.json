@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "minepiece-test",
+	"version": "1.0.0",
+	"name": "MinePiece tests visuels",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"minepiece.noah.test.GuraVisualTest"
+		]
+	},
+	"depends": {
+		"minepiece": "*"
+	}
+}

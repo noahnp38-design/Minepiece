@@ -16,17 +16,16 @@ public enum Race {
 			"Respire sous l'eau sans limite, nage très vite", "Aucun"),
 	MINK("Mink", "Agilité et réflexes hors du commun.",
 			"Vitesse +20 % sur terre", "Aucun"),
-	GIANT("Géant", "Mesure 3 blocs de haut, portée accrue.",
-			"Taille de 3 blocs, grande portée", "Aucun"),
 	LUNARIAN("Lunarien", "Peau mate, ailes noires et queue enflammée. Résistant et capable de voler.",
 			"Vol libre (ailes), dégâts reçus -30 %", "Vol à endurance limitée");
 
 	/**
 	 * Lecture / écriture de la race dans les données du joueur.
-	 * "MAN" est une ancienne race supprimée : les joueurs qui l'avaient deviennent Humains au lieu de perdre leur profil.
+	 * "MAN" et "GIANT" sont d anciennes races supprimées : les joueurs qui les avaient deviennent Humains au lieu de perdre
+	 * leur profil (leur taille et leur portée redeviennent normales à la connexion : RaceEffects.apply).
 	 */
 	public static final Codec<Race> CODEC = Codec.STRING.comapFlatMap(name -> {
-		if ("MAN".equals(name)) {
+		if ("MAN".equals(name) || "GIANT".equals(name)) {
 			return DataResult.success(HUMAN);
 		}
 		try {

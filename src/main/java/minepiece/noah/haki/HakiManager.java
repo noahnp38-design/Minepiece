@@ -26,7 +26,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 /**
  * Point d'entrée du système de Haki (serveur) : touches, énergie (jauge), recharges, événements de combat.
  * - J : Armement ; K : Observation (Maj + K : Vision du futur) ; L : Rois (maintenir) ;
- *   R : esquive volontaire. Le serveur revérifie tout (maîtrise, énergie, recharge).
+ *   esquive automatique par l'Observation (plus de touche d'esquive). Le serveur revérifie tout (maîtrise, énergie, recharge).
  * - Énergie : chaque Haki actif consomme en continu, les techniques coûtent un montant fixe ; elle remonte quand plus rien
  *   n'est dépensé. À zéro, tous les Hakis se coupent.
  * - Compatible avec les fruits et les sabres : rien n'est bloqué, les bonus s'ajoutent (attributs temporaires).
@@ -38,6 +38,7 @@ public final class HakiManager {
 	static final int CD_KING = 3;
 	static final int CD_INTERNAL = 4;
 	static final int CD_CLASH = 5;
+	static final int CD_ARM = 6;
 
 	private static final Map<UUID, long[]> COOLDOWNS = new HashMap<>();
 	private static final Map<UUID, double[]> ENERGY = new HashMap<>();   // [énergie, dernier tick de dépense]
@@ -49,6 +50,7 @@ public final class HakiManager {
 
 	public static void init() {
 		HakiConfig.load();
+		Busoshoku.init();
 		PayloadTypeRegistry.serverboundPlay().register(HakiKeyPayload.TYPE, HakiKeyPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HakiEventPayload.TYPE, HakiEventPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(HakiKeyPayload.TYPE, (payload, context) -> key(context.player(), payload.action(), payload.dir()));
@@ -73,7 +75,6 @@ public final class HakiManager {
 				return;
 			}
 			if (source.getDirectEntity() instanceof ServerPlayer p && source.is(DamageTypes.PLAYER_ATTACK) && p != entity) {
-				Busoshoku.onMeleeHit(p, entity, damage);
 				Haoshoku.onMeleeHit(p, entity);
 			}
 		});
@@ -87,6 +88,13 @@ public final class HakiManager {
 			Busoshoku.forget(newPlayer);
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> forget(handler.getPlayer()));
+		// Armement : coupé net à la mort (le skin redevient normal), renvoyé aux clients après un changement de dimension
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer p) {
+				Busoshoku.instantOff(p);
+			}
+		});
+		net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((p, from, to) -> Busoshoku.afterWorldChange(p));
 	}
 
 	// ------------------------------------------------------------------ touches
@@ -103,7 +111,7 @@ public final class HakiManager {
 			case 0 -> Busoshoku.toggle(p);
 			case 1 -> Kenbunshoku.toggle(p);
 			case 2 -> Haoshoku.press(p);
-			case 3 -> Kenbunshoku.dash(p, Math.max(0, Math.min(3, dir)));
+			// 3 : ancienne esquive volontaire (touche R), retirée : l'esquive est automatique avec l'Observation
 			case 4 -> Haoshoku.releaseKey(p);
 			default -> {
 			}
@@ -144,7 +152,7 @@ public final class HakiManager {
 	}
 
 	static void cooldown(ServerPlayer p, int cd, int ticks) {
-		COOLDOWNS.computeIfAbsent(p.getUUID(), k -> new long[6])[cd] = p.level().getGameTime() + ticks;
+		COOLDOWNS.computeIfAbsent(p.getUUID(), k -> new long[8])[cd] = p.level().getGameTime() + ticks;
 	}
 
 	// ------------------------------------------------------------------ tick
@@ -156,6 +164,15 @@ public final class HakiManager {
 		for (ServerPlayer p : s.getPlayerList().getPlayers()) {
 			long now = p.level().getGameTime();
 			int f = HakiData.flags(p);
+			// Haki actif mais pas éveillé (passage du créatif à la survie, /haki set ... 0) : coupé aussitôt
+			if ((f & HakiData.F_ARM) != 0 && !HakiData.unlocked(p, HakiData.ARM)) {
+				Busoshoku.instantOff(p);
+				f = HakiData.flags(p);
+			}
+			if ((f & (HakiData.F_OBS | HakiData.F_FUTURE)) != 0 && !HakiData.unlocked(p, HakiData.OBS)) {
+				HakiData.setFlag(p, HakiData.F_OBS | HakiData.F_FUTURE, false);
+				f = HakiData.flags(p);
+			}
 			double drain = 0.0;
 			if ((f & HakiData.F_ARM) != 0) {
 				drain += cfg.armDrainPerSecond * (1.15 - 0.15 * HakiData.mastery(p, HakiData.ARM));
@@ -188,15 +205,7 @@ public final class HakiManager {
 			if (now % 4 == 0) {
 				sync(p, st[0]);
 			}
-			Busoshoku.swordTick(p, now);
-			// Vision du futur / Observation : yeux qui brillent, Armement en formation : énergie sombre aux poings
-			Long armT = p.getAttached(ModAttachments.HAKI_ARM_TIME);
-			if ((f & HakiData.F_ARM) != 0 && armT != null) {
-				if (now - armT < 16 && now % 2 == 0) {
-					HakiFx.darkHands((net.minecraft.server.level.ServerLevel) p.level(), p, 2);
-				}
-				Busoshoku.hardenTick(p, now - armT);
-			}
+			Busoshoku.tick(p, now);
 		}
 	}
 
@@ -207,6 +216,7 @@ public final class HakiManager {
 		HakiData.refreshFlags(p);
 		if (arm) {
 			p.setAttached(ModAttachments.HAKI_ARM_TIME, p.level().getGameTime());
+			Busoshoku.onExhausted(p);
 		}
 		Busoshoku.modifiers(p);
 		p.sendSystemMessage(Component.literal("§8Ton Haki est épuisé..."), true);

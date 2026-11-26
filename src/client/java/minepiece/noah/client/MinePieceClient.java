@@ -11,11 +11,45 @@ public class MinePieceClient implements ClientModInitializer {
 	/** Mis à true à la réception du paquet ; l'écran s'ouvre dès que plus aucun autre écran n'est affiché. */
 	private static boolean pendingOpen = false;
 
+	private static <T extends minepiece.noah.entity.NpcEntity> void registerNpc(net.minecraft.world.entity.EntityType<T> type,
+			minepiece.noah.client.render.NpcModels.Look look) {
+		net.minecraft.client.renderer.entity.EntityRenderers.register(type,
+				context -> new minepiece.noah.client.render.NpcRenderer(context, look));
+	}
+
 	@Override
 	public void onInitializeClient() {
 		RaceRendering.init();
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE,
 				minepiece.noah.client.render.MarineRenderer::new);
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE_GUNNER,
+				minepiece.noah.client.render.MarineGunnerRenderer::new);
+		minepiece.noah.client.render.MorganModels.register();
+		minepiece.noah.client.render.KuroModels.register();
+		minepiece.noah.client.render.RogerModels.register();
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.ROGER,
+				minepiece.noah.client.render.RogerRenderer::new);
+		minepiece.noah.client.render.WhitebeardModels.register();
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.WHITEBEARD,
+				minepiece.noah.client.render.WhitebeardRenderer::new);
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.KURO,
+				minepiece.noah.client.render.KuroRenderer::new);
+		minepiece.noah.client.KuroClientFx.init();
+		// PNJ d'East Blue : rendu commun (skin + accessoires 3D), une apparence par personnage
+		minepiece.noah.client.render.NpcModels.register();
+		registerNpc(minepiece.noah.entity.ModEntities.ALVIDA, minepiece.noah.client.render.NpcModels.ALVIDA);
+		registerNpc(minepiece.noah.entity.ModEntities.ARLONG, minepiece.noah.client.render.NpcModels.ARLONG);
+		registerNpc(minepiece.noah.entity.ModEntities.KRIEG, minepiece.noah.client.render.NpcModels.KRIEG);
+		registerNpc(minepiece.noah.entity.ModEntities.SMOKER, minepiece.noah.client.render.NpcModels.SMOKER);
+		registerNpc(minepiece.noah.entity.ModEntities.TASHIGI, minepiece.noah.client.render.NpcModels.TASHIGI);
+		registerNpc(minepiece.noah.entity.ModEntities.MAKINO, minepiece.noah.client.render.NpcModels.MAKINO);
+		minepiece.noah.client.BossBars.init();
+		minepiece.noah.client.bara.BaraClientFx.init();
+		minepiece.noah.client.gura.GuraClient.init();
+		minepiece.noah.client.mera.MeraClient.init();
+		minepiece.noah.client.phoenix.PhoenixClient.init();
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MORGAN,
+				minepiece.noah.client.render.MorganRenderer::new);
 		// Particules du Hie Hie no Mi : textures du mod, comportements vanilla (flocon, étincelle, nuage).
 		var particles = net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance();
 		particles.register(minepiece.noah.particle.ModParticles.ICE_SHARD, net.minecraft.client.particle.SnowflakeParticle.Provider::new);
@@ -62,7 +96,10 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.haki.HakiHud.init();
 		minepiece.noah.client.ishi.IshiHud.init();
 		minepiece.noah.client.haki.HakiClientFx.init();
+		minepiece.noah.client.haki.buso.BusoClient.init();
+		minepiece.noah.client.haki.ObsEyesFx.init();
 		minepiece.noah.client.crew.ClientCrew.init();
+		minepiece.noah.client.clash.ClashClient.init();
 
 		ClientPlayNetworking.registerGlobalReceiver(OpenSelectionPayload.TYPE,
 				(payload, context) -> pendingOpen = true);

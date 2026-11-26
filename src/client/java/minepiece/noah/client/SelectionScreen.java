@@ -4,158 +4,223 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import minepiece.noah.data.CombatStyle;
+import minepiece.noah.MinePiece;
 import minepiece.noah.data.Faction;
 import minepiece.noah.data.Race;
 import minepiece.noah.network.SelectionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
-import minepiece.noah.MinePiece;
+import net.minecraft.sounds.SoundEvents;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
- * Ecran « Choisis ta destinée » : race, faction et style de combat.
- * Dessiné dans un repère virtuel de 480 x 300 mis à l'échelle de la fenêtre (pose), donc identique à toutes les tailles.
+ * Menu de création de personnage « ShookPiece » (ouvert à la première connexion, tant que le joueur n'a pas de profil).
+ *
+ * Disposition (repère virtuel de 640 x 360, mis à l'échelle de la fenêtre) :
+ *   - en haut à gauche : les trois factions (Pirate, Marine, Révolutionnaire) ;
+ *   - en haut à droite : le logo ShookPiece et son parchemin ;
+ *   - à gauche : le panneau « Races » ;
+ *   - au centre : le joueur en 3D (son skin, rendu réel des races du mod) sur une plateforme, encadré de deux flèches
+ *     qui le font TOURNER (la race se choisit dans la liste de gauche, ou avec haut / bas au clavier) ;
+ *   - en bas au centre : la description ; en bas à droite : « Commencer l'aventure ».
+ * Le repère s'agrandit avec la fenêtre (jamais déformé) : chaque élément est accroché à un bord (gauche, droite, haut,
+ * bas) ou au centre, donc rien ne sort de l'écran ni ne se chevauche, quels que soient la taille et le « GUI Scale ».
+ *
+ * Le choix n'est envoyé au serveur qu'à la validation ; le serveur revérifie tout (ModNetworking) et ignore les
+ * validations multiples. Le style de combat n'est plus choisi ici (le système existe toujours, géré ailleurs).
+ * Textures : textures/gui/menu/*.png. Interface : tools/MakeMenu.java. Décor (couches animées), icônes des races et
+ * emblèmes : découpés dans l'image de référence par tools/MakeMenuDecor.java.
  */
 public class SelectionScreen extends Screen {
-	/** Une option cliquable. bonus / malus : seulement pour les races. */
-	private record Option(String label, String description, int color, String bonus, String malus, Identifier icon) {}
-
 	// ---- repère virtuel
-	private static final int VW = 480;
-	private static final int VH = 300;
-	private static final int PW = 148;
-	private static final int PGAP = 8;
-	private static final int PX0 = 10;
-	private static final int HEADER_Y = 46;
-	private static final int PANEL_Y = 62;
-	private static final int ROW0 = 70;
-	private static final int ROW_H = 24;
-	private static final int ROW_STEP = 26;
-	private static final int PANEL_H = 6 * ROW_STEP + 14;
-	private static final int DESC_X = 10;
-	private static final int DESC_Y = 240;
-	private static final int DESC_W = 322;
-	private static final int DESC_H = 54;
-	private static final int BTN_X = 344;
-	private static final int BTN_Y = 250;
-	private static final int BTN_W = 126;
-	private static final int BTN_H = 32;
+	private static final int VW = 640;
+	private static final int VH = 360;
 
-	// ---- palette
-	private static final int FRAME_DARK = 0xFF5A3A14;
-	private static final int FRAME_GOLD = 0xFFE2B33C;
-	private static final int PANEL_BG = 0xE6120A14;
-	private static final int ORANGE = 0xFFFFB02E;
+	// ---- choix proposés (dans l'ordre d'affichage)
+	private static final Race[] RACES = {Race.HUMAN, Race.SKYPIEAN, Race.FISHMAN, Race.MINK, Race.LUNARIAN};
+	private static final String[] RACE_NAMES = {"Humain", "Skypiéen", "Homme-Poisson", "Mink", "Lunarian"};
+	private static final String[] RACE_TEXTS = {
+			"La race la plus répandue des mers : polyvalente, sans bonus ni malus.",
+			"Peuple des îles célestes : ses petites ailes lui permettent de voler et de planer.",
+			"Un peuple venu des profondeurs, parfaitement adapté à la vie sous-marine.",
+			"Peuple guerrier aux oreilles de lapin, d'une agilité et d'une vitesse hors du commun.",
+			"Race légendaire aux ailes noires et à la flamme dorsale, robuste et volante.",
+	};
+	private static final Faction[] FACTIONS = {Faction.PIRATE, Faction.MARINE, Faction.REVOLUTIONARY};
+	private static final String[] FACTION_NAMES = {"Pirate", "Marine", "Révolutionnaire"};
+	private static final String[] FACTION_TEXTS = {
+			"Liberté, aventure et prime sur la tête : la mer t'appartient.",
+			"Faire respecter la Justice sur toutes les mers du monde.",
+			"Combattre le Gouvernement Mondial pour libérer les peuples.",
+	};
+	private static final int[] FACTION_EDGE = {0xFF3A0804, 0xFF06163E, 0xFF2A0606};
 
-	private static final String[] HEADERS = {"Race", "Faction", "Style de combat"};
-	private static final String SEL = "textures/gui/select/";
-	private static final Identifier LOGO = MinePiece.id(SEL + "logo.png");
-	private static final int LOGO_TEX_W = 531;
-	private static final int LOGO_TEX_H = 132;
-	private static final Identifier[] HEADER_ICONS = {
-			MinePiece.id(SEL + "header_race.png"), MinePiece.id(SEL + "header_faction.png"), MinePiece.id(SEL + "header_style.png")};
+	// ---- textures (tailles = celles de tools/MakeMenu.java)
+	private static final String MENU = "textures/gui/menu/";
+	private static final Identifier[] FACTION_TEX = {tex("faction_pirate"), tex("faction_marine"), tex("faction_revolutionary")};
+	private static final int[] FACTION_X = {44, 162, 276};
+	private static final int[] FACTION_W = {112, 108, 140};
+	private static final Identifier LOGO = tex("logo");
+	private static final Identifier RIBBON = tex("ribbon");
+	private static final Identifier WHEEL = tex("wheel");
+	private static final Identifier SIGN = tex("sign");
+	private static final Identifier RACES_PANEL = tex("races_panel");
+	private static final Identifier RACE_BUTTON = tex("race_button");
+	private static final Identifier POINTER = tex("pointer");
+	private static final Identifier ARROWS = tex("arrows");
+	private static final Identifier DESC_PANEL = tex("desc_panel");
+	private static final Identifier START = tex("start_button");
+	private static final Identifier ANCHOR = tex("anchor");
+	private static final Identifier HALO = tex("halo");
+	private static final Identifier RAYS = tex("rays");
+	private static final Identifier SPARKLE = tex("sparkle");
+	private static final Identifier GLOW = tex("glow");
 
-	private final List<List<Option>> columns = new ArrayList<>();
-	/** Index choisi dans chaque colonne (-1 = rien). L'index correspond à l'ordinal de l'enum. */
-	private final int[] selected = {-1, -1, -1};
-	private int focusCol = -1;
-	private int focusIdx = -1;
+	// ---- décor et icônes découpés dans l'image de référence (tools/MakeMenuDecor.java) : coordonnées en pixels de
+	// la référence (1672 x 941), placées avec un seul facteur d'échelle qui couvre l'écran (aucune déformation)
+	private static final float REF_W = 1672.0F;
+	private static final float REF_H = 941.0F;
+	private static final float REF_UNIT = REF_W / VW;   // pixels de référence par unité virtuelle (2,6125)
+	private static final int SHIP_SHIFT = -24;   // décalage du bateau (pixels de référence)
+	private static final Identifier DECO_SKY = tex("deco_sky");
+	private static final Identifier DECO_CLOUDS = tex("deco_clouds");
+	private static final Identifier DECO_SEA = tex("deco_sea");
+	private static final Identifier DECO_ISLAND = tex("deco_island");
+	private static final Identifier DECO_SHIP = tex("deco_ship");
+	private static final Identifier DECO_LOWER = tex("deco_lower");
+	private static final Identifier DECO_LEFT = tex("deco_left");
+	private static final Identifier DECO_RIGHT = tex("deco_right");
+	private static final Identifier DECO_PLATFORM = tex("deco_platform");
+	/** Icônes des races (cases de 92 x 66) et emblèmes des factions (cases de 108 x 84), fond rendu transparent. */
+	private static final Identifier RACE_ICONS = tex("ref_race_icons");
+	private static final Identifier EMBLEMS = tex("ref_emblems");
 
-	private float scale = 1.0F;
-	private float offX = 0.0F;
-	private float offY = 0.0F;
+	/** Rotation par les flèches : un clic = un quart de profil (45 degrés) ; maintenu = rotation continue. */
+	private static final float ARROW_STEP = 45.0F;
+	private static final float ARROW_SPEED = 140.0F;   // degrés par seconde quand on maintient la flèche
+	/** Hauteur des pieds du personnage (centre du disque de la plateforme), en unités virtuelles depuis le haut (écran 16:9). */
+	private static final float FEET_Y = 259.0F;
+
+	// ---- souvenir du dernier choix (si l'écran est rouvert pendant la session)
+	private static int lastRace = 0;
+	private static int lastFaction = -1;
+
+	// ---- état
+	private int race;
+	private int faction;
+	private boolean submitted;
+	private boolean sent;
+	private long submitAt;
+	private long openedAt;
+
+	/**
+	 * Rotation du personnage (degrés) : flèches gauche / droite (clic = 45 degrés, maintenu = rotation continue) ou glisser
+	 * avec le clic maintenu sur le personnage. Retour de face : double-clic sur le personnage ou changement de race.
+	 */
+	private float yaw;
+	private float yawTarget;
+	private boolean dragging;
+	private double dragStartX;
+	private float dragStartYaw;
+	private float zoom = 1.0F;
+	private float zoomTarget = 1.0F;
+	private float wheelAngle;
+	private int heldArrow;          // flèche maintenue (-1, 1) ou 0
+	private long heldArrowAt;
+	private int pressedArrow;       // animation d'appui
+	private long pressedArrowAt;
+	private boolean pressingStart;
+	private long lastFrame;
+
+	// ---- mise en page
+	private float s = 1.0F;   // pixels d'interface par unité virtuelle
+	private float vw = VW;
+	private float vh = VH;
+	private boolean lowDetail;
+	// placement du décor de référence (recalculé à chaque image)
+	private float refScale = 1.0F / REF_UNIT;
+	private float refX;
+	private float refY;
 
 	public SelectionScreen() {
-		super(Component.literal("Choisis ta destinée"));
-
-		List<Option> races = new ArrayList<>();
-		for (Race r : Race.values()) {
-			races.add(new Option(r.displayName(), r.description(), UiUtil.color(r), r.bonus(), r.malus(), icon(r)));
-		}
-		List<Option> factions = new ArrayList<>();
-		for (Faction f : Faction.values()) {
-			factions.add(new Option(f.displayName(), f.description(), UiUtil.color(f), null, null, icon(f)));
-		}
-		List<Option> styles = new ArrayList<>();
-		for (CombatStyle s : CombatStyle.values()) {
-			styles.add(new Option(s.displayName(), s.description(), UiUtil.color(s), null, null, icon(s)));
-		}
-		columns.add(races);
-		columns.add(factions);
-		columns.add(styles);
+		super(Component.literal("Création de personnage"));
+		this.race = lastRace;
+		this.faction = lastFaction;
 	}
 
-	/** Les icones sont les images fournies (textures/gui/select/*.png), 64 x 64. */
 	private static Identifier tex(String name) {
-		return MinePiece.id(SEL + name + ".png");
+		return MinePiece.id(MENU + name + ".png");
 	}
 
-	private static Identifier icon(Race r) {
-		return tex(switch (r) {
-			case HUMAN -> "race_human";
-			case SKYPIEAN -> "race_skypiean";
-			case FISHMAN -> "race_fishman";
-			case MINK -> "race_mink";
-			case GIANT -> "race_giant";
-			case LUNARIAN -> "race_lunarian";
-		});
-	}
-
-	private static Identifier icon(Faction f) {
-		return tex(switch (f) {
-			case PIRATE -> "faction_pirate";
-			case MARINE -> "faction_marine";
-			case REVOLUTIONARY -> "faction_revolutionary";
-			case BOUNTY_HUNTER -> "faction_bounty_hunter";
-			case CIVILIAN -> "faction_civilian";
-		});
-	}
-
-	private static Identifier icon(CombatStyle s) {
-		return tex(switch (s) {
-			case SWORDSMAN -> "style_swordsman";
-			case BLACK_LEG -> "style_black_leg";
-			case FISHMAN_KARATE -> "style_fishman_karate";
-			case SNIPER -> "style_sniper";
-		});
-	}
-
-	// ------------------------------------------------------------------ géométrie (repère virtuel)
-
-	private static int colX(int col) { return PX0 + col * (PW + PGAP); }
-	private static int rowY(int row) { return ROW0 + row * ROW_STEP; }
+	// ------------------------------------------------------------------ mise en page
 
 	@Override
 	protected void init() {
-		scale = Math.min(this.width / (float) VW, this.height / (float) VH);
-		offX = (this.width - VW * scale) / 2.0F;
-		offY = (this.height - VH * scale) / 2.0F;
+		s = Math.min(this.width / (float) VW, this.height / (float) VH);
+		vw = this.width / s;
+		vh = this.height / s;
+		double guiScale = this.minecraft.getWindow().getGuiScale();
+		// petite fenêtre : on garde la lisibilité, on retire des décorations secondaires
+		lowDetail = s * guiScale < 1.6;
+		if (openedAt == 0L) {
+			openedAt = System.currentTimeMillis();
+		}
 	}
 
-	private int vx(int mx) { return Math.round((mx - offX) / scale); }
-	private int vy(int my) { return Math.round((my - offY) / scale); }
+	/** Accroché au bord gauche. */
+	private float left(float x) { return x; }
+	/** Accroché au bord droit. */
+	private float right(float x) { return vw - (VW - x); }
+	/** Accroché au centre horizontal. */
+	private float center(float x) { return vw / 2.0F + (x - VW / 2.0F); }
+	/** Accroché au bas. */
+	private float bottom(float y) { return vh - (VH - y); }
+	/** Accroché au milieu vertical. */
+	private float middle(float y) { return y + (vh - VH) / 2.0F; }
 
-	/** @return {colonne, ligne} de l'option sous la souris (coordonnées virtuelles), ou null. */
-	private int[] cellAt(int x, int y) {
-		for (int c = 0; c < columns.size(); c++) {
-			for (int i = 0; i < columns.get(c).size(); i++) {
-				if (UiUtil.inside(x, y, colX(c) + 5, rowY(i), PW - 10, ROW_H)) {
-					return new int[] {c, i};
-				}
-			}
+	private record Box(float x, float y, float w, float h) {
+		boolean in(float px, float py) {
+			return px >= x && px < x + w && py >= y && py < y + h;
 		}
-		return null;
+	}
+
+	private Box factionBox(int i) { return new Box(left(FACTION_X[i]), 30, FACTION_W[i], 38); }
+	private Box raceBox(int i) { return new Box(left(22), middle(124 + i * 29), 118, 24); }
+	private Box arrowBox(int dir) { return new Box(center(dir < 0 ? 211 : 399), bottom(169), 42, 40); }
+	private Box startBox() { return new Box(right(450), bottom(286), 182, 56); }
+	private Box descBox() { return new Box(center(196), bottom(284), 248, 62); }
+	/** Zone où un clic maintenu fait tourner le personnage. */
+	private Box stageBox() { return new Box(center(248), bottom(84), 144, 186); }
+
+	// ---- centres (coordonnées d'interface), utilisés par les tests visuels pour cliquer comme un joueur
+	public double[] guiCenterOfFaction(int i) { return guiCenter(factionBox(i)); }
+	public double[] guiCenterOfRace(int i) { return guiCenter(raceBox(i)); }
+	public double[] guiCenterOfArrow(int dir) { return guiCenter(arrowBox(dir)); }
+	public double[] guiCenterOfStart() { return guiCenter(startBox()); }
+	public double[] guiCenterOfStage() { return guiCenter(stageBox()); }
+	public Race selectedRace() { return RACES[race]; }
+	public Faction selectedFaction() { return faction < 0 ? null : FACTIONS[faction]; }
+	public float previewYaw() { return yaw; }
+
+	private double[] guiCenter(Box b) {
+		return new double[] {(b.x + b.w / 2.0F) * s, (b.y + b.h / 2.0F) * s};
 	}
 
 	private boolean ready() {
-		return selected[0] >= 0 && selected[1] >= 0 && selected[2] >= 0;
+		return faction >= 0 && !submitted;
 	}
 
 	// ------------------------------------------------------------------ actions
@@ -164,35 +229,149 @@ public class SelectionScreen extends Screen {
 		this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
 	}
 
-	private void confirm() {
+	private void selectRace(int index) {
+		race = Math.floorMod(index, RACES.length);
+		lastRace = race;
+		yawTarget = Math.round(yaw / 360.0F) * 360.0F;   // la nouvelle race se présente de face
+		click();
+	}
+
+	/** Flèches : font tourner le personnage (elles ne changent plus de race). */
+	private void rotateStep(int dir) {
+		yawTarget += dir * ARROW_STEP;
+		click();
+	}
+
+	private void selectFaction(int index) {
+		faction = index;
+		lastFaction = index;
+		click();
+	}
+
+	private void pressStart() {
 		if (!ready()) {
+			this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.6F));
 			return;
 		}
-		ClientPlayNetworking.send(new SelectionPayload(selected[0], selected[1], selected[2]));
+		submitted = true;          // anti double validation : plus aucun clic n'est pris en compte
+		submitAt = System.currentTimeMillis();
+		click();
+	}
+
+	/** Envoi effectif, juste après l'animation du bouton. Le serveur valide et enregistre le profil. */
+	private void send() {
+		if (sent) {
+			return;
+		}
+		sent = true;
+		ClientPlayNetworking.send(new SelectionPayload(RACES[race].ordinal(), FACTIONS[faction].ordinal()));
 		this.minecraft.gui.setScreen(null);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-			int x = vx((int) event.x());
-			int y = vy((int) event.y());
-
-			int[] cell = cellAt(x, y);
-			if (cell != null) {
-				selected[cell[0]] = cell[1];
-				focusCol = cell[0];
-				focusIdx = cell[1];
-				click();
-				return true;
-			}
-			if (ready() && UiUtil.inside(x, y, BTN_X, BTN_Y, BTN_W, BTN_H)) {
-				click();
-				confirm();
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+			return super.mouseClicked(event, doubleClick);
+		}
+		if (submitted) {
+			return true;
+		}
+		float x = (float) event.x() / s;
+		float y = (float) event.y() / s;
+		for (int i = 0; i < FACTIONS.length; i++) {
+			if (factionBox(i).in(x, y)) {
+				selectFaction(i);
 				return true;
 			}
 		}
+		for (int i = 0; i < RACES.length; i++) {
+			if (raceBox(i).in(x, y)) {
+				if (i != race) {
+					selectRace(i);
+				}
+				return true;
+			}
+		}
+		for (int dir = -1; dir <= 1; dir += 2) {
+			if (arrowBox(dir).in(x, y)) {
+				pressedArrow = dir;
+				pressedArrowAt = System.currentTimeMillis();
+				heldArrow = dir;
+				heldArrowAt = pressedArrowAt;
+				rotateStep(dir);
+				return true;
+			}
+		}
+		if (startBox().in(x, y)) {
+			pressingStart = true;
+			pressStart();
+			return true;
+		}
+		if (stageBox().in(x, y)) {
+			if (doubleClick) {
+				// double-clic : retour de face
+				yawTarget = Math.round(yaw / 360.0F) * 360.0F;
+				return true;
+			}
+			dragging = true;
+			dragStartX = event.x();
+			dragStartYaw = yaw;
+			return true;
+		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		if (dragging) {
+			// position absolue de la souris (indépendant du GUI Scale) : 1,6 degré par unité virtuelle
+			yaw = dragStartYaw + (float) ((event.x() - dragStartX) / s) * 1.6F;
+			yawTarget = yaw;
+			return true;
+		}
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		dragging = false;
+		heldArrow = 0;
+		pressingStart = false;
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		zoomTarget = Math.max(0.86F, Math.min(1.14F, zoomTarget + (float) scrollY * 0.07F));
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (!submitted) {
+			int key = event.key();
+			// haut / bas : race précédente / suivante ; gauche / droite : tourner le personnage (comme les flèches)
+			if (key == InputConstants.KEY_UP) {
+				selectRace(race - 1);
+				return true;
+			}
+			if (key == InputConstants.KEY_DOWN) {
+				selectRace(race + 1);
+				return true;
+			}
+			if (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT) {
+				int dir = key == InputConstants.KEY_LEFT ? -1 : 1;
+				pressedArrow = dir;
+				pressedArrowAt = System.currentTimeMillis();
+				rotateStep(dir);
+				return true;
+			}
+			if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+				pressStart();
+				return true;
+			}
+		}
+		return super.keyPressed(event);
 	}
 
 	/** Le joueur doit faire un choix : Échap ne ferme pas la fenêtre. */
@@ -203,191 +382,418 @@ public class SelectionScreen extends Screen {
 
 	// ------------------------------------------------------------------ rendu
 
-	/** Le fond est dessiné dans extractRenderState : on neutralise celui de Minecraft. */
+	/** Le décor est dessiné dans extractRenderState : on neutralise le fond (et le flou) de Minecraft. */
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
-		drawSky(g, this.width, this.height);
 		super.extractRenderState(g, mx, my, delta);
+		long now = System.currentTimeMillis();
+		float dt = lastFrame == 0L ? 0.0F : Math.min(0.1F, (now - lastFrame) / 1000.0F);
+		lastFrame = now;
+		float t = (now - openedAt) / 1000.0F;
+		animate(now, dt);
 
-		int x = vx(mx);
-		int y = vy(my);
+		float x = mx / s;
+		float y = my / s;
 
 		g.pose().pushMatrix();
-		g.pose().translate(offX, offY);
-		g.pose().scale(scale, scale);
+		g.pose().scale(s, s);
+		drawBackground(g, t);
+		drawStage(g, t);
+		g.pose().popMatrix();
 
-		drawTitle(g);
+		g.nextStratum();
+		drawCharacter(g, x, y, t);
+		g.nextStratum();
 
-		int[] hovered = cellAt(x, y);
-		if (hovered != null) {
-			focusCol = hovered[0];
-			focusIdx = hovered[1];
+		g.pose().pushMatrix();
+		g.pose().scale(s, s);
+		drawFactions(g, x, y, t);
+		drawLogo(g);
+		drawRaces(g, x, y, t);
+		drawArrows(g, x, y, now);
+		drawDescription(g, x, y);
+		drawStart(g, x, y, t, now);
+		g.pose().popMatrix();
+
+		if (submitted && now - submitAt > 160L) {
+			send();
 		}
-		for (int c = 0; c < columns.size(); c++) {
-			drawPanel(g, c);
-			List<Option> options = columns.get(c);
-			for (int i = 0; i < options.size(); i++) {
-				drawRow(g, options.get(i), c, i, hovered != null && hovered[0] == c && hovered[1] == i);
+	}
+
+	private void animate(long now, float dt) {
+		// flèche maintenue : rotation continue après un court délai
+		if (heldArrow != 0 && now - heldArrowAt > 320L) {
+			yawTarget += heldArrow * ARROW_SPEED * dt;
+			pressedArrow = heldArrow;
+			pressedArrowAt = now;
+		}
+		if (!dragging) {
+			yaw += (yawTarget - yaw) * (1.0F - (float) Math.exp(-dt * 9.0));
+			if (Math.abs(yawTarget - yaw) < 0.05F) {
+				yaw = yawTarget;
 			}
 		}
-		drawDescription(g);
-		drawButton(g, x, y);
+		zoom += (zoomTarget - zoom) * (1.0F - (float) Math.exp(-dt * 10.0));
+		float wheelTarget = race * 72.0F;
+		wheelAngle += (wheelTarget - wheelAngle) * (1.0F - (float) Math.exp(-dt * 6.0));
+		if (pressedArrow != 0 && now - pressedArrowAt > 140L) {
+			pressedArrow = 0;
+		}
+	}
 
+	// ------------------------------------------------------------------ outils de dessin (unités virtuelles)
+
+	private void blit(GuiGraphicsExtractor g, Identifier id, float x, float y, float w, float h, int u, int v, int uw, int vh,
+			int texW, int texH, int color) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(w / uw, h / vh);
+		g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, u, v, uw, vh, uw, vh, texW, texH, color);
 		g.pose().popMatrix();
 	}
 
-	/** Ciel bleu, nuages qui défilent, mer animée. Dessiné en coordonnées d'écran. */
-	private static void drawSky(GuiGraphicsExtractor g, int w, int h) {
-		int horizon = (int) (h * 0.62F);
-		g.fillGradient(0, 0, w, horizon, 0xFF173F86, 0xFF58A6E6);
-		g.fillGradient(0, horizon, w, h, 0xFF1C69A8, 0xFF061A38);
-
-		long t = System.currentTimeMillis();
-		for (int i = 0; i < 7; i++) {
-			int cw = 60 + (i * 37) % 70;
-			int cx = (int) (((i * 211L + t / 90) % (w + 2 * cw)) - cw);
-			int cy = 8 + (i * 53) % Math.max(20, horizon - 40);
-			g.fill(cx, cy + 6, cx + cw, cy + 14, 0x66FFFFFF);
-			g.fill(cx + 10, cy, cx + cw - 14, cy + 8, 0x77FFFFFF);
-			g.fill(cx + 22, cy - 5, cx + cw - 30, cy + 2, 0x88FFFFFF);
-		}
-		for (int layer = 0; layer < 3; layer++) {
-			int base = horizon + 6 + layer * 14;
-			int color = layer == 0 ? 0x66A8D8FF : layer == 1 ? 0x553A86C8 : 0x44205A90;
-			double speed = 28.0 + layer * 14.0;
-			double length = 12.0 + layer * 7.0;
-			for (int xx = 0; xx < w; xx += 2) {
-				int yy = base + (int) Math.round(Math.sin((xx + t / speed) / length + layer) * 2.0);
-				g.fill(xx, yy, xx + 2, yy + 1 + layer, color);
-			}
-		}
+	private void blit(GuiGraphicsExtractor g, Identifier id, float x, float y, int w, int h) {
+		blit(g, id, x, y, w, h, 0, 0, w, h, w, h, 0xFFFFFFFF);
 	}
 
-	private void outlinedText(GuiGraphicsExtractor g, String text, float x, float y, float s, int color, int edge) {
+	/** Texte entouré d'un contour d'un pixel de police (lisible sur tous les fonds). */
+	private void outlined(GuiGraphicsExtractor g, Component text, float x, float y, float sc, int color, int edge) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(sc, sc);
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dy = -1; dy <= 1; dy++) {
 				if (dx != 0 || dy != 0) {
-					UiUtil.scaled(g, this.font, text, x + dx * s * 0.5F, y + dy * s * 0.5F, s, edge, false);
+					g.text(this.font, text, dx, dy, edge, false);
 				}
 			}
 		}
-		UiUtil.scaled(g, this.font, text, x, y, s, color, false);
+		g.text(this.font, text, 0, 0, color, false);
+		g.pose().popMatrix();
 	}
 
-	private void drawTitle(GuiGraphicsExtractor g) {
-		// logo MINE PIECE (image fournie)
-		g.blit(RenderPipelines.GUI_TEXTURED, LOGO, 6, 2, 0, 0, 176, 44, LOGO_TEX_W, LOGO_TEX_H, LOGO_TEX_W, LOGO_TEX_H);
-
-		// titre
-		float tw = this.font.width(this.title.getString()) * 2.6F;
-		outlinedText(g, this.title.getString(), 330 - tw / 2.0F, 6, 2.6F, 0xFFFFD866, 0xFF7A2A00);
-		String sub = "Ton aventure sur Grand Line commence ici...";
-		UiUtil.centeredScaled(g, this.font, sub, 330, 30, 0.95F, 0xFFFFFFFF, true);
+	private void centeredOutlined(GuiGraphicsExtractor g, Component text, float cx, float y, float sc, int color, int edge) {
+		outlined(g, text, cx - this.font.width(text) * sc / 2.0F, y, sc, color, edge);
 	}
 
-	private void drawFrame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-		g.fill(x, y, x + w, y + h, PANEL_BG);
-		g.outline(x, y, w, h, FRAME_DARK);
-		g.outline(x + 1, y + 1, w - 2, h - 2, FRAME_GOLD);
-		g.outline(x + 3, y + 3, w - 6, h - 6, 0x44E2B33C);
-		// rivets aux coins
-		for (int cx : new int[] {x - 1, x + w - 4}) {
-			for (int cy : new int[] {y - 1, y + h - 4}) {
-				g.fill(cx, cy, cx + 5, cy + 5, FRAME_GOLD);
-				g.fill(cx + 1, cy + 1, cx + 4, cy + 4, 0xFF8A5A1E);
+	private void centeredText(GuiGraphicsExtractor g, String text, float cx, float y, float sc, int color, boolean shadow) {
+		g.pose().pushMatrix();
+		g.pose().translate(cx - this.font.width(text) * sc / 2.0F, y);
+		g.pose().scale(sc, sc);
+		g.text(this.font, text, 0, 0, color, shadow);
+		g.pose().popMatrix();
+	}
+
+	private static Component bold(String text) {
+		return Component.literal(text).withStyle(ChatFormatting.BOLD);
+	}
+
+	private static int alpha(int a, int rgb) {
+		return (Math.max(0, Math.min(255, a)) << 24) | (rgb & 0xFFFFFF);
+	}
+
+	// ------------------------------------------------------------------ décor
+
+	private void drawBackground(GuiGraphicsExtractor g, float t) {
+		// un seul facteur d'échelle pour toutes les couches : le décor couvre l'écran sans être déformé
+		refScale = Math.max(vw / REF_W, vh / REF_H);
+		refX = (vw - REF_W * refScale) / 2.0F;
+		refY = (vh - REF_H * refScale) * 0.7F;
+
+		// ciel (dégradé de la référence) et nuages qui dérivent lentement
+		blit(g, DECO_SKY, 0, refY, vw + 1, 471 * refScale, 0, 0, 4, 471, 4, 471, 0xFFFFFFFF);
+		float drift = (t * 4.0F) % REF_W;
+		refBlit(g, DECO_CLOUDS, drift, 0, 1672, 470);
+		refBlit(g, DECO_CLOUDS, drift - REF_W, 0, 1672, 470);
+
+		// mer, avec des reflets qui scintillent par-dessus
+		refBlit(g, DECO_SEA, 0, 467, 1672, 235);   // jusqu'au pont : visible entre les poteaux de la rambarde
+		float seaY = refY + 469 * refScale;
+		float seaH = 90 * refScale;
+		int rows = Math.max(1, Math.min(64, Math.round(seaH)));
+		for (int layer = 0; layer < 2; layer++) {
+			float speed = layer == 0 ? 5.0F : -3.0F;
+			float off = ((t * speed) % 128.0F + 128.0F) % 128.0F;
+			int a = (int) (layer == 0 ? 70 + 40 * Math.sin(t * 1.7) : 50 + 35 * Math.sin(t * 2.3 + 1.0));
+			for (float x = -128 + off; x < vw; x += 128) {
+				blit(g, SPARKLE, x, seaY, 128, seaH, 0, 0, 128, rows, 128, 64,
+						alpha(a, 0xFFFFFF));
+			}
+		}
+
+		// île, bateau pirate qui tangue
+		refBlit(g, DECO_ISLAND, 950, 280, 650, 208);
+		// tangage autour de la ligne de flottaison du bateau (et non du coin de l'écran)
+		// le bateau est un peu décalé vers la gauche (SHIP_SHIFT) : sa proue ne passe pas sous la flèche gauche du menu
+		float pivotX = refX + (500 + SHIP_SHIFT) * refScale, pivotY = refY + 480 * refScale;
+		g.pose().pushMatrix();
+		g.pose().translate(pivotX, pivotY + (float) Math.sin(t * 1.3) * 1.6F * refScale);
+		g.pose().rotate((float) Math.sin(t * 1.1) * 0.02F);
+		g.pose().translate(-pivotX, -pivotY);
+		refBlit(g, DECO_SHIP, 420 + SHIP_SHIFT, 320, 160, 176);
+		g.pose().popMatrix();
+
+		// rambarde, pont, tonneaux, rouleau de corde ; voiles, cordages, mât, lanternes, drapeau
+		refBlit(g, DECO_LOWER, 0, 550, 1672, 391);
+		refBlit(g, DECO_LEFT, 0, 0, 262, 560);
+		refBlit(g, DECO_RIGHT, 1140, 0, 532, 560);
+
+		// lumière des lanternes qui vacille
+		float flicker = 0.75F + 0.15F * (float) Math.sin(t * 7.0) + 0.1F * (float) Math.sin(t * 13.0 + 1.0);
+		refGlow(g, 118, 140, 120, (int) (120 * flicker));
+		refGlow(g, 1606, 548, 110, (int) (110 * flicker));
+	}
+
+	/** Une couche du décor de référence, posée à ses coordonnées d'origine (pixels de la référence). */
+	private void refBlit(GuiGraphicsExtractor g, Identifier id, float rx, float ry, int rw, int rh) {
+		blit(g, id, refX + rx * refScale, refY + ry * refScale, rw * refScale, rh * refScale, 0, 0, rw, rh, rw, rh, 0xFFFFFFFF);
+	}
+
+	private void refGlow(GuiGraphicsExtractor g, float rx, float ry, float size, int a) {
+		float sz = size * refScale;
+		blit(g, GLOW, refX + rx * refScale - sz / 2.0F, refY + ry * refScale - sz / 2.0F, sz, sz, 0, 0, 64, 64, 64, 64, alpha(a, 0xFFFFFF));
+	}
+
+	/** Lumière derrière le personnage, rayons qui tournent lentement, plateforme en bois, ombre sous les pieds. */
+	private void drawStage(GuiGraphicsExtractor g, float t) {
+		float cx = center(320);
+		float cy = bottom(170);
+		blit(g, HALO, cx - 130, cy - 130, 260, 260, 0, 0, 128, 128, 128, 128, 0xC8FFFFFF);
+		if (!lowDetail) {
+			g.pose().pushMatrix();
+			g.pose().translate(cx, cy);
+			g.pose().rotate(t * 0.06F);
+			blit(g, RAYS, -160, -160, 320, 320, 0, 0, 128, 128, 128, 128, 0x48FFFFFF);
+			g.pose().popMatrix();
+		}
+		// plateforme de la référence (565 x 95 pixels), à la même place qu'elle
+		blit(g, DECO_PLATFORM, center(555 / REF_UNIT), bottom(638 / REF_UNIT), 565 / REF_UNIT, 95 / REF_UNIT, 0, 0, 565, 95, 565, 95,
+				0xFFFFFFFF);
+		blit(g, HALO, cx - 50, bottom(FEET_Y) - 9, 100, 18, 0, 0, 128, 128, 128, 128, 0xB4000000);
+	}
+
+	// ------------------------------------------------------------------ personnage 3D
+
+	private void drawCharacter(GuiGraphicsExtractor g, float mvx, float mvy, float t) {
+		LocalPlayer player = this.minecraft.player;
+		if (player == null) {
+			return;
+		}
+		EntityRenderer<? super LocalPlayer, ?> renderer = this.minecraft.getEntityRenderDispatcher().getRenderer(player);
+		EntityRenderState state;
+		RacePreview.begin(player, RACES[race]);
+		try {
+			state = renderer.createRenderState(player, 1.0F);
+		} finally {
+			RacePreview.end();
+		}
+		state.shadowPieces.clear();
+		state.outlineColor = 0;
+		state.ageInTicks = (System.currentTimeMillis() - openedAt) / 50.0F;   // animation de repos, même jeu en pause
+
+		// la tête suit discrètement la souris (seulement de face)
+		float face = (float) Math.cos(Math.toRadians(yaw));
+		float headYaw = dragging ? 0.0F : (float) Math.toDegrees(Math.atan((mvx - center(320)) / 200.0)) * 0.32F * Math.max(0, face);
+		float headPitch = dragging ? 0.0F : (float) Math.toDegrees(Math.atan((mvy - bottom(118)) / 240.0)) * 0.25F;
+		float sway = (float) Math.sin(t * 0.7) * 3.0F;
+		if (state instanceof LivingEntityRenderState living) {
+			living.bodyRot = 180.0F + yaw + sway;
+			living.yRot = headYaw;
+			living.xRot = headPitch;
+			living.walkAnimationPos = 0.0F;
+			living.walkAnimationSpeed = 0.0F;
+			living.boundingBoxWidth /= living.scale;
+			living.boundingBoxHeight /= living.scale;
+			living.scale = 1.0F;
+		}
+
+		float perBlock = 89.0F * zoom * s;                 // pixels d'interface par bloc
+		float bbH = state.boundingBoxHeight;
+		float feet = bottom(FEET_Y) * s;
+		float cx = center(320) * s;
+		float cy = feet - bbH / 2.0F * perBlock;
+		float hh = bbH / 2.0F * perBlock + 0.35F * perBlock;
+		float hw = 1.75F * perBlock;   // assez large pour les grandes ailes (Skypiéen, Lunarian)
+		g.entity(state, perBlock, new Vector3f(0.0F, bbH / 2.0F, 0.0F), new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(),
+				Math.round(cx - hw), Math.round(cy - hh), Math.round(cx + hw), Math.round(cy + hh));
+	}
+
+	// ------------------------------------------------------------------ interface
+
+	private void drawFactions(GuiGraphicsExtractor g, float mx, float my, float t) {
+		float pulse = 0.5F + 0.5F * (float) Math.sin(t * 3.0);
+		for (int i = 0; i < FACTIONS.length; i++) {
+			Box b = factionBox(i);
+			boolean sel = faction == i;
+			boolean hover = !submitted && b.in(mx, my);
+			float lift = hover && !sel ? -1.0F : 0.0F;
+			if (sel) {
+				// rayons dorés qui tournent derrière la faction choisie
+				g.pose().pushMatrix();
+				g.pose().translate(b.x + b.w / 2.0F, b.y + b.h / 2.0F);
+				g.pose().rotate(t * 0.25F);
+				blit(g, RAYS, -80, -80, 160, 160, 0, 0, 128, 128, 128, 128, alpha(170 + (int) (60 * pulse), 0xFFFFFF));
+				g.pose().popMatrix();
+				blit(g, HALO, b.x - 14, b.y - 14, b.w + 28, b.h + 28, 0, 0, 128, 128, 128, 128, alpha(120, 0xFFD870));
+			}
+			int tint = faction >= 0 && !sel && !hover ? 0xFFC4C4C4 : 0xFFFFFFFF;
+			blit(g, FACTION_TEX[i], b.x, b.y + lift, b.w, 38, 0, sel ? 38 : 0, (int) b.w, 38, (int) b.w, 76, tint);
+			if (hover && !sel) {
+				blit(g, FACTION_TEX[i], b.x, b.y + lift, b.w, 38, 0, 38, (int) b.w, 38, (int) b.w, 76, 0x80FFFFFF);
+			} else if (faction < 0) {
+				// aucune faction choisie : les boutons scintillent pour attirer l'oeil
+				blit(g, FACTION_TEX[i], b.x, b.y, b.w, 38, 0, 38, (int) b.w, 38, (int) b.w, 76, alpha((int) (90 * pulse), 0xFFFFFF));
+			}
+			// emblème de la référence (case 108 x 84 pixels), à sa taille d'origine
+			blit(g, EMBLEMS, b.x + 3, b.y + 3 + lift, 108 / REF_UNIT, 84 / REF_UNIT, 108 * i, 0, 108, 84, 324, 84, tint);
+			Component label = Component.literal(FACTION_NAMES[i]);
+			float avail = b.w - 50;
+			float sc = Math.min(1.3F, avail / this.font.width(label));
+			float tx = b.x + 44 + (avail - this.font.width(label) * sc) / 2.0F;
+			float ty = b.y + 19 - 4 * sc + lift;
+			outlined(g, label, tx, ty, sc, tint == 0xFFFFFFFF ? 0xFFFFFFFF : 0xFFD8D8D8, FACTION_EDGE[i]);
+		}
+	}
+
+	private void drawLogo(GuiGraphicsExtractor g) {
+		blit(g, LOGO, right(432), 17, 200, 40, 0, 0, 400, 80, 400, 80, 0xFFFFFFFF);
+		blit(g, RIBBON, right(418), 56, 220, 22);
+		String sub = "Choisis ta destinée sur la Grand Line";
+		float sc = Math.min(0.9F, 172.0F / this.font.width(sub));
+		centeredText(g, sub, right(528), 56 + 11 - 4 * sc, sc, 0xFF3B2410, false);
+	}
+
+	private void drawRaces(GuiGraphicsExtractor g, float mx, float my, float t) {
+		float px = left(12);
+		float py = middle(110);
+		blit(g, RACES_PANEL, px, py, 138, 166);
+		blit(g, SIGN, left(30), middle(90), 120, 26);
+		centeredOutlined(g, bold("Races"), left(96), middle(90) + 7, 1.45F, 0xFF3A220E, 0x40FFF0C0);
+		// gouvernail : il tourne quand on change de race
+		g.pose().pushMatrix();
+		g.pose().translate(left(23), middle(101));
+		g.pose().rotate((float) Math.toRadians(wheelAngle));
+		blit(g, WHEEL, -17, -17, 34, 34, 0, 0, 64, 64, 64, 64, 0xFFFFFFFF);
+		g.pose().popMatrix();
+
+		for (int i = 0; i < RACES.length; i++) {
+			Box b = raceBox(i);
+			boolean sel = race == i;
+			boolean hover = !submitted && b.in(mx, my);
+			int frame = sel ? 2 : hover ? 1 : 0;
+			blit(g, RACE_BUTTON, b.x - 3, b.y - 3, 124, 30, 0, frame * 30, 124, 30, 124, 90, 0xFFFFFFFF);
+			// icône de la référence (case 92 x 66 pixels), à sa taille d'origine
+			float iw = 92 / REF_UNIT, ih = 66 / REF_UNIT;
+			blit(g, RACE_ICONS, b.x + 19 - iw / 2.0F, b.y + 12 - ih / 2.0F, iw, ih, 92 * i, 0, 92, 66, 460, 66, 0xFFFFFFFF);
+			String name = RACE_NAMES[i];
+			float avail = 75;
+			float sc = Math.min(1.05F, avail / this.font.width(name));
+			float tx = b.x + 39 + (avail - this.font.width(name) * sc) / 2.0F;
+			g.pose().pushMatrix();
+			g.pose().translate(tx, b.y + 12 - 4 * sc);
+			g.pose().scale(sc, sc);
+			g.text(this.font, name, 0, 0, sel ? 0xFFFFFFFF : hover ? 0xFFFFF2D0 : 0xFFE2DCCC, true);
+			g.pose().popMatrix();
+			if (sel) {
+				float bob = (float) Math.sin(t * 5.0) * 1.5F;
+				blit(g, POINTER, b.x - 14 + bob, b.y + 5, 12, 14);
 			}
 		}
 	}
 
-	private void drawPanel(GuiGraphicsExtractor g, int col) {
-		int x = colX(col);
-		drawFrame(g, x, PANEL_Y, PW, PANEL_H);
-
-		// bandeau du titre
-		int hy = HEADER_Y;
-		g.fillGradient(x + 4, hy, x + PW - 4, hy + 22, 0xFF4A1A3A, 0xFF1C0A1A);
-		g.outline(x + 4, hy, PW - 8, 22, FRAME_GOLD);
-		g.outline(x + 5, hy + 1, PW - 10, 20, 0x66000000);
-		g.blit(RenderPipelines.GUI_TEXTURED, HEADER_ICONS[col], x + 8, hy - 2, 0, 0, 26, 26, 64, 64, 64, 64);
-		float tw = this.font.width(HEADERS[col]) * 1.3F;
-		UiUtil.scaled(g, this.font, HEADERS[col], x + 30 + (PW - 38 - tw) / 2.0F, hy + 6, 1.3F, UiUtil.GOLD_LIGHT, true);
+	private void drawArrows(GuiGraphicsExtractor g, float mx, float my, long now) {
+		for (int dir = -1; dir <= 1; dir += 2) {
+			Box b = arrowBox(dir);
+			boolean hover = !submitted && b.in(mx, my);
+			boolean pressed = pressedArrow == dir;
+			float dy = pressed ? 1.0F : hover ? -1.0F : 0.0F;
+			if (hover) {
+				blit(g, HALO, b.x - 10, b.y - 10, 60, 58, 0, 0, 128, 128, 128, 128, 0x70FFE0A0);
+			}
+			blit(g, ARROWS, b.x, b.y + dy, b.w, b.h, dir < 0 ? 0 : 40, hover || pressed ? 38 : 0, 40, 38, 80, 76,
+					pressed ? 0xFFD8D8D8 : 0xFFFFFFFF);
+		}
 	}
 
-	private void drawRow(GuiGraphicsExtractor g, Option o, int col, int idx, boolean hover) {
-		int x = colX(col) + 5;
-		int y = rowY(idx);
-		int w = PW - 10;
-		boolean sel = selected[col] == idx;
+	private void drawDescription(GuiGraphicsExtractor g, float mx, float my) {
+		Box d = descBox();
+		blit(g, DESC_PANEL, d.x, d.y, 248, 62);
 
-		if (sel) {
-			g.outline(x - 2, y - 2, w + 4, ROW_H + 4, 0x55FFB02E);
-			g.fillGradient(x, y, x + w, y + ROW_H, 0xFF8A4408, 0xFF3C1C06);
-			g.outline(x, y, w, ROW_H, ORANGE);
-			g.outline(x + 1, y + 1, w - 2, ROW_H - 2, 0xAAFFD27A);
-		} else if (hover) {
-			g.fillGradient(x, y, x + w, y + ROW_H, 0xFF3A2A3A, 0xFF1C121C);
-			g.outline(x, y, w, ROW_H, 0xFFB08A4A);
+		// survol d'une faction : on la présente ; sinon : la race choisie
+		int hoveredFaction = -1;
+		for (int i = 0; i < FACTIONS.length; i++) {
+			if (!submitted && factionBox(i).in(mx, my)) {
+				hoveredFaction = i;
+			}
+		}
+		String title;
+		String text;
+		if (hoveredFaction >= 0) {
+			title = FACTION_NAMES[hoveredFaction];
+			text = FACTION_TEXTS[hoveredFaction];
 		} else {
-			g.fill(x, y, x + w, y + ROW_H, 0xAA0C0810);
-			g.outline(x, y, w, ROW_H, 0x66806040);
+			title = RACE_NAMES[race];
+			text = RACE_TEXTS[race];
 		}
-
-		// icône dans une case sombre
-		g.fill(x + 3, y + 2, x + 23, y + 22, 0xFF150E14);
-		g.outline(x + 3, y + 2, 20, 20, o.color() & 0x99FFFFFF);
-		g.blit(RenderPipelines.GUI_TEXTURED, o.icon(), x + 4, y + 3, 0, 0, 18, 18, 64, 64, 64, 64);
-
-		// nom + accroche (première phrase, raccourcie)
-		int tx = x + 28;
-		int maxW = w - 32;
-		UiUtil.fit(g, this.font, o.label(), tx, y + 4, maxW, sel ? UiUtil.GOLD_LIGHT : 0xFFFFFFFF, true);
-		String tag = tagline(o.description());
-		UiUtil.scaled(g, this.font, ellipsize(tag, maxW, 0.72F), tx, y + 14, 0.72F, sel ? 0xFFFFD9A0 : 0xFFA6A0AA, false);
+		Component t = bold(title.toUpperCase(java.util.Locale.ROOT));
+		float sc = Math.min(1.3F, 170.0F / this.font.width(t));
+		float tw = this.font.width(t) * sc;
+		float cx = d.x + 124;
+		centeredOutlined(g, t, cx, d.y + 7, sc, 0xFFFFD34A, 0xFF3A2206);
+		// icônes de part et d'autre du titre
+		if (hoveredFaction >= 0) {
+			float ew = 20.6F, eh = 16.0F;
+			blit(g, EMBLEMS, cx - tw / 2 - 4 - ew, d.y + 3, ew, eh, 108 * hoveredFaction, 0, 108, 84, 324, 84, 0xFFFFFFFF);
+			blit(g, EMBLEMS, cx + tw / 2 + 4, d.y + 3, ew, eh, 108 * hoveredFaction, 0, 108, 84, 324, 84, 0xFFFFFFFF);
+		} else {
+			float iw = 22.4F, ih = 16.0F;
+			blit(g, RACE_ICONS, cx - tw / 2 - 3 - iw, d.y + 3, iw, ih, 92 * race, 0, 92, 66, 460, 66, 0xFFFFFFFF);
+			blit(g, RACE_ICONS, cx + tw / 2 + 3, d.y + 3, iw, ih, 92 * race, 0, 92, 66, 460, 66, 0xFFFFFFFF);
+		}
+		float ts = 0.95F;
+		List<String> lines = wrap(text, 226 / ts);
+		int n = Math.min(3, lines.size());
+		float lineH = 10.0F;
+		float y0 = d.y + 27 + (3 - n) * lineH / 2.0F;
+		for (int i = 0; i < n; i++) {
+			centeredText(g, lines.get(i), cx, y0 + i * lineH, ts, 0xFFF2EEE4, true);
+		}
 	}
 
-	private static String tagline(String description) {
-		int dot = description.indexOf('.');
-		return dot > 0 ? description.substring(0, dot) : description;
-	}
-
-	private String ellipsize(String text, int maxW, float s) {
-		if (this.font.width(text) * s <= maxW) {
-			return text;
+	private void drawStart(GuiGraphicsExtractor g, float mx, float my, float t, long now) {
+		Box b = startBox();
+		boolean ok = faction >= 0;
+		boolean hover = ok && !submitted && b.in(mx, my);
+		boolean pressed = submitted || pressingStart && hover;
+		float pulse = 0.5F + 0.5F * (float) Math.sin(t * 3.2);
+		if (ok) {
+			// léger éclat autour du bouton
+			blit(g, HALO, b.x - 26, b.y - 22, b.w + 52, b.h + 44, 0, 0, 128, 128, 128, 128,
+					alpha((int) ((hover ? 150 : 70) + 50 * pulse), 0xFFB040));
 		}
-		String t = text;
-		while (t.length() > 1 && this.font.width(t + "…") * s > maxW) {
-			t = t.substring(0, t.length() - 1);
-		}
-		return t + "…";
-	}
-
-	private void drawDescription(GuiGraphicsExtractor g) {
-		drawFrame(g, DESC_X, DESC_Y, DESC_W, DESC_H);
-		if (focusCol < 0) {
-			UiUtil.centered(g, this.font, "Survole une option pour en savoir plus.", DESC_X + DESC_W / 2,
-					DESC_Y + DESC_H / 2 - 4, UiUtil.TEXT_DIM, false);
-			return;
-		}
-		Option o = columns.get(focusCol).get(focusIdx);
-		g.fill(DESC_X + 8, DESC_Y + 8, DESC_X + 11, DESC_Y + 20, o.color());
-		outlinedText(g, o.label(), DESC_X + 16, DESC_Y + 7, 1.4F, 0xFFFFC73A, 0xFF5A2A00);
-		UiUtil.scaled(g, this.font, HEADERS[focusCol], DESC_X + DESC_W - 10 - this.font.width(HEADERS[focusCol]) * 0.8F,
-				DESC_Y + 9, 0.8F, UiUtil.TEXT_DIM, false);
-
-		List<String> lines = wrap(o.description(), (DESC_W - 24) / 0.9F);
-		int ly = DESC_Y + 21;
-		for (int i = 0; i < Math.min(2, lines.size()); i++) {
-			UiUtil.scaled(g, this.font, lines.get(i), DESC_X + 12, ly + i * 9, 0.9F, 0xFFE6E6EE, false);
-		}
-		if (o.bonus() != null) {
-			int by = DESC_Y + DESC_H - 14;
-			int half = (DESC_W - 24) / 2;
-			UiUtil.fit(g, this.font, "Avantage : " + o.bonus(), DESC_X + 12, by, half - 4, 0xFF7BE59A, false);
-			UiUtil.fit(g, this.font, "Malus : " + o.malus(), DESC_X + 12 + half, by, half, 0xFFEE8080, false);
+		float dy = pressed ? 1.5F : hover ? -1.0F : 0.0F;
+		int frame = !ok ? 2 : hover ? 1 : 0;
+		blit(g, START, b.x, b.y + dy, 182, 56, 0, frame * 56, 182, 56, 182, 168, pressed ? 0xFFD0C0C0 : 0xFFFFFFFF);
+		blit(g, ANCHOR, b.x + 15, b.y + 14 + dy, 24, 28, 0, 0, 48, 56, 48, 56, ok ? 0xFFFFFFFF : 0xFF8C8478);
+		int color = ok ? 0xFFFFFFFF : 0xFFB8ACA4;
+		int edge = ok ? 0xFF4A0804 : 0xFF2A1410;
+		Component l1 = bold("COMMENCER");
+		Component l2 = bold("L'AVENTURE");
+		float sc = Math.min(1.45F, 116.0F / Math.max(this.font.width(l1), this.font.width(l2)));
+		float cx = b.x + 117;
+		float lh = 9.5F * sc;
+		float y0 = b.y + 28 + dy - lh;
+		centeredOutlined(g, l1, cx, y0 - 1, sc, color, edge);
+		centeredOutlined(g, l2, cx, y0 + lh + 1, sc, color, edge);
+		if (!ok) {
+			Component hint = bold("Choisis d'abord ta faction");
+			float hs = 0.9F;
+			int a = 170 + (int) (85 * pulse);
+			centeredOutlined(g, hint, b.x + b.w / 2.0F, b.y - 12, hs, alpha(a, 0xFFE27A), alpha(a, 0x2A1606));
 		}
 	}
 
@@ -408,25 +814,5 @@ public class SelectionScreen extends Screen {
 			out.add(line.toString());
 		}
 		return out;
-	}
-
-	private void drawButton(GuiGraphicsExtractor g, int mx, int my) {
-		boolean ready = ready();
-		boolean hover = ready && UiUtil.inside(mx, my, BTN_X, BTN_Y, BTN_W, BTN_H);
-		if (ready) {
-			g.outline(BTN_X - 2, BTN_Y - 2, BTN_W + 4, BTN_H + 4, hover ? 0xAAFFB02E : 0x66FFB02E);
-			g.fillGradient(BTN_X, BTN_Y, BTN_X + BTN_W, BTN_Y + BTN_H, hover ? 0xFFF03A26 : 0xFFD42A1C, hover ? 0xFFA01408 : 0xFF7A0E06);
-			g.outline(BTN_X, BTN_Y, BTN_W, BTN_H, FRAME_GOLD);
-			g.outline(BTN_X + 1, BTN_Y + 1, BTN_W - 2, BTN_H - 2, 0x88FFE08A);
-			UiUtil.centeredScaled(g, this.font, "Commencer l'aventure", BTN_X + BTN_W / 2, BTN_Y + 11, 1.0F, 0xFFFFFFFF, true);
-		} else {
-			int count = 0;
-			for (int s : selected) {
-				if (s >= 0) count++;
-			}
-			g.fill(BTN_X, BTN_Y, BTN_X + BTN_W, BTN_Y + BTN_H, 0xCC1A1620);
-			g.outline(BTN_X, BTN_Y, BTN_W, BTN_H, 0xFF5A4A3A);
-			UiUtil.centeredScaled(g, this.font, "Choix : " + count + " / 3", BTN_X + BTN_W / 2, BTN_Y + 11, 1.0F, 0xFF8A8490, false);
-		}
 	}
 }

@@ -17,13 +17,11 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
  * Coque des membres du joueur pour le Haki : mêmes cubes et mêmes coordonnées de texture que le modèle du joueur
  * (skin 64x64), légèrement gonflés pour passer par-dessus la peau et les manches. Les parties portent les noms du
  * modèle du joueur : leur pose est copiée à chaque image (elles suivent parfaitement les mouvements).
- * Variantes : bras larges / fins (skins "slim"), et 3 épaisseurs : Koka (0,28 px), arcs du Haki des Rois (0,7 px),
- * yeux (tête, 0,52 px).
+ * Variantes : bras larges / fins (skins "slim"), et 2 épaisseurs : arcs du Haki des Rois (0,7 px), yeux (tête, 0,62 px).
+ * (Le Haki de l'Armement n'utilise plus de coque : il est dessiné dans le skin, voir buso/BusoSkin.)
  * setupAnim(masque) : 1 = bras, 2 = jambes, 4 = tête, 8 = torse.
  */
 public class HakiArmModel extends Model<Integer> {
-	public static final ModelLayerLocation KOKA_WIDE = new ModelLayerLocation(MinePiece.id("haki_koka_wide"), "main");
-	public static final ModelLayerLocation KOKA_SLIM = new ModelLayerLocation(MinePiece.id("haki_koka_slim"), "main");
 	public static final ModelLayerLocation ARCS_WIDE = new ModelLayerLocation(MinePiece.id("haki_arcs_wide"), "main");
 	public static final ModelLayerLocation ARCS_SLIM = new ModelLayerLocation(MinePiece.id("haki_arcs_slim"), "main");
 	public static final ModelLayerLocation EYES = new ModelLayerLocation(MinePiece.id("haki_eyes"), "main");
@@ -54,8 +52,6 @@ public class HakiArmModel extends Model<Integer> {
 	}
 
 	public static void register() {
-		ModelLayerRegistry.registerModelLayer(KOKA_WIDE, () -> create(false, 0.28F, false, true));
-		ModelLayerRegistry.registerModelLayer(KOKA_SLIM, () -> create(true, 0.28F, false, true));
 		ModelLayerRegistry.registerModelLayer(ARCS_WIDE, () -> create(false, 0.7F, false, false));
 		ModelLayerRegistry.registerModelLayer(ARCS_SLIM, () -> create(true, 0.7F, false, false));
 		ModelLayerRegistry.registerModelLayer(EYES, () -> create(false, 0.62F, true, false));

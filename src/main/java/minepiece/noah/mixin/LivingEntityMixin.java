@@ -55,4 +55,31 @@ public abstract class LivingEntityMixin {
 	private float minepiece$giraffeResistance(float amount, ServerLevel level, DamageSource source) {
 		return minepiece.noah.ability.giraffe.GiraffeAbilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
 	}
+
+	/** Stats du joueur attaquant (Épée, Pistolet, Fruit, Mêlée), voir stats/StatSystem. */
+	@ModifyVariable(
+			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+			at = @At("HEAD"),
+			argsOnly = true)
+	private float minepiece$attackerStats(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.stats.StatSystem.modifyDamage((LivingEntity) (Object) this, level, source, amount);
+	}
+
+	/** Haki de l'Armement : coups de poing durcis (bonus), résistance physique du porteur. */
+	@ModifyVariable(
+			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+			at = @At("HEAD"),
+			argsOnly = true)
+	private float minepiece$busoshoku(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.haki.Busoshoku.modifyDamage((LivingEntity) (Object) this, level, source, amount);
+	}
+
+	/** Bara Bara no Mi : les lames passent entre les morceaux du corps (sauf Haki de l'Armement). */
+	@ModifyVariable(
+			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+			at = @At("HEAD"),
+			argsOnly = true)
+	private float minepiece$baraSlash(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.ability.bara.BaraAbilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
+	}
 }

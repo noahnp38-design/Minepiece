@@ -136,8 +136,7 @@ public final class CrewManager {
 			return;
 		}
 		if (!CrewLogo.valid(logo)) {
-			fail(player, "Logo invalide.");
-			return;
+			logo = CrewLogo.preset(faction, 0);   // logo choisi automatiquement (plus d'éditeur de bannière)
 		}
 		Crew crew = new Crew(UUID.randomUUID(), name, faction, player.getUUID(), logo.clone());
 		crew.members.put(player.getUUID(), player.getName().getString());
@@ -163,13 +162,8 @@ public final class CrewManager {
 			fail(player, error);
 			return;
 		}
-		if (!CrewLogo.valid(logo)) {
-			fail(player, "Logo invalide.");
-			return;
-		}
 		boolean renamed = !name.equals(crew.name);
-		crew.name = name;
-		crew.logo = logo.clone();
+		crew.name = name;   // le logo n'est plus modifiable : on garde celui de l'équipage
 		save();
 		if (renamed) {
 			broadcast(crew, "§6Ton équipage s'appelle désormais §e" + name + "§6.");

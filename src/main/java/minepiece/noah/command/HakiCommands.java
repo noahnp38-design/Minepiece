@@ -46,7 +46,7 @@ public final class HakiCommands {
 			sb.append("\n§7").append(HakiData.name(t)).append(" §8: §f").append(m).append("/").append(HakiData.MAX[t]).append(" §e").append(HakiData.levelName(t, m))
 					.append(" §8(XP ").append(HakiData.xp(p, t)).append(")");
 		}
-		sb.append("\n§8Touches : J Armement, K Observation (Maj+K Vision du futur), L Rois (maintenir), R esquive");
+		sb.append("\n§8Touches : J Armement, K Observation (Maj+K Vision du futur), L Rois (maintenir) ; esquive automatique avec l'Observation");
 		source.sendSuccess(() -> Component.literal(sb.toString()), false);
 		return 1;
 	}

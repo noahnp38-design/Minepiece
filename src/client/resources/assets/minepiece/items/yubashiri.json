@@ -1,0 +1,27 @@
+{
+ "model": {
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/yubashiri"}}],
+  "fallback": {
+   "type": "minecraft:range_dispatch",
+   "property": "minepiece:buso_coat",
+   "entries": [
+     {"threshold": 0.0417, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_1"}},
+     {"threshold": 0.1250, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_2"}},
+     {"threshold": 0.2083, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_3"}},
+     {"threshold": 0.2917, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_4"}},
+     {"threshold": 0.3750, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_5"}},
+     {"threshold": 0.4583, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_6"}},
+     {"threshold": 0.5417, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_7"}},
+     {"threshold": 0.6250, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_8"}},
+     {"threshold": 0.7083, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_9"}},
+     {"threshold": 0.7917, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_10"}},
+     {"threshold": 0.8750, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_11"}},
+     {"threshold": 0.9583, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_koka_12"}},
+     {"threshold": 1.5, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/yubashiri_king"}}
+   ],
+   "fallback": {"type": "minecraft:model", "model": "minepiece:item/yubashiri"}
+  }
+ }
+}

@@ -84,7 +84,7 @@ public class MarineEntity extends PathfinderMob {
 	@Override
 	protected void registerGoals() {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
-		this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15, false));
+		addAttackGoal();
 		this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.9));
 		this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
 		this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
@@ -99,6 +99,11 @@ public class MarineEntity extends PathfinderMob {
 				(target, level) -> target instanceof Enemy));
 		// 4 : riposte contre un joueur neutre qui l'a frappé.
 		this.targetSelector.addGoal(4, new RetaliateGoal(this));
+	}
+
+	/** Attaque du Marine (au sabre). Les Marines spécialisés (ex. tireurs) remplacent ce goal. */
+	protected void addAttackGoal() {
+		this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15, false));
 	}
 
 	/** Riposte : cible le joueur neutre qui a frappé le Marine, et le poursuit tant que la colère dure. */
@@ -162,11 +167,72 @@ public class MarineEntity extends PathfinderMob {
 
 	// ------------------------------------------------------------------ apparition
 
+	/** Taille d'une patrouille naturelle (le Marine qui apparaît compris). */
+	public static final int PATROL_SIZE = 5;
+
+	/**
+	 * Patrouille mixte : quand un Marine au sabre apparaît naturellement, il fait apparaître ses compagnons autour de lui.
+	 * Au total 5 Marines : 3 sabres + 2 tireurs, ou 2 sabres + 3 tireurs (une chance sur deux).
+	 */
+	@Override
+	public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
+			EntitySpawnReason reason, net.minecraft.world.entity.SpawnGroupData groupData) {
+		net.minecraft.world.entity.SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, groupData);
+		boolean natural = reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION;
+		if (natural && this.getClass() == MarineEntity.class && !(groupData instanceof PatrolMember)) {
+			spawnPatrol(level, difficulty, reason);
+		}
+		return data;
+	}
+
+	/** Marqueur : ce Marine fait partie d'une patrouille (il ne fait pas apparaître la sienne). */
+	private static final class PatrolMember implements net.minecraft.world.entity.SpawnGroupData {}
+
+	private void spawnPatrol(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty, EntitySpawnReason reason) {
+		RandomSource random = this.getRandom();
+		int gunners = random.nextBoolean() ? 2 : 3;
+		int swords = PATROL_SIZE - gunners - 1; // le Marine actuel compte comme un sabre
+		for (int i = 0; i < PATROL_SIZE - 1; i++) {
+			EntityType<? extends MarineEntity> type = i < swords ? ModEntities.MARINE : ModEntities.MARINE_GUNNER;
+			BlockPos pos = companionSpot(level, random);
+			if (pos == null) {
+				continue;
+			}
+			MarineEntity mate = type.create(level.getLevel(), reason);
+			if (mate == null) {
+				continue;
+			}
+			mate.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, random.nextFloat() * 360.0F, 0.0F);
+			mate.finalizeSpawn(level, difficulty, reason, new PatrolMember());
+			level.addFreshEntityWithPassengers(mate);
+		}
+	}
+
+	/** Une place sur la terre ferme à 3 blocs au plus du Marine (dans un chunk chargé), ou null. */
+	private BlockPos companionSpot(ServerLevelAccessor level, RandomSource random) {
+		for (int tries = 0; tries < 8; tries++) {
+			int x = this.getBlockX() + random.nextInt(7) - 3;
+			int z = this.getBlockZ() + random.nextInt(7) - 3;
+			if (!level.hasChunk(x >> 4, z >> 4)) {
+				continue;
+			}
+			int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			if (Math.abs(y - this.getBlockY()) > 4) {
+				continue;
+			}
+			BlockPos pos = new BlockPos(x, y, z);
+			if (level.getBlockState(pos.below()).getFluidState().isEmpty() && level.getBlockState(pos).isAir()) {
+				return pos;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Apparition naturelle : en plein jour (luminosité > 8), sur un sol où les mobs peuvent apparaître. Les spawners et
 	 * les oeufs ne sont pas limités par la lumière.
 	 */
-	public static boolean checkSpawnRules(EntityType<MarineEntity> type, ServerLevelAccessor level, EntitySpawnReason reason,
+	public static <T extends Mob> boolean checkSpawnRules(EntityType<T> type, ServerLevelAccessor level, EntitySpawnReason reason,
 			BlockPos pos, RandomSource random) {
 		if (reason == EntitySpawnReason.SPAWNER || reason == EntitySpawnReason.TRIAL_SPAWNER) {
 			return Mob.checkMobSpawnRules(type, level, reason, pos, random);

@@ -1,98 +1,97 @@
 package minepiece.noah.ability.mera;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import minepiece.noah.ability.FruitAbilities;
 import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
-import minepiece.noah.sound.ModSounds;
+import minepiece.noah.network.MeraFxPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Pouvoirs du Mera Mera no Mi (fruit du Feu).
- * Slot 0 = Fire Gun (un appui lance 3,2 s de tir), slot 1 = Hiken (préparation puis tir), slot 2 = Dai Enkai : Entei (maintenir = charger, relâcher = tirer).
+ * Mera Mera no Mi (fruit du Feu, Portgas D. Ace) — refonte complète. Quatre techniques :
+ *  - W Higan : salve de balles de feu tirées de l'index (rapide, précise, dégâts modérés, petites explosions) ;
+ *  - X Hibashira : immense colonne de flammes qui jaillit du sol au point visé (contrôle de zone, projection en l'air) ;
+ *  - C Hiken : énorme coup de poing, un poing de feu géant traverse les ennemis puis explose sur un obstacle ;
+ *  - V Dai Enkai : Entei (maintenir) : un soleil se forme au-dessus du lanceur, grossit, est lancé puis explose
+ *    (cratère, incendies) ; compatible avec les clashs (ex. Raigo du Goro Goro no Mi).
+ * Le serveur calcule tout (positions, collisions, dégâts, terrain) ; les flammes 3D sont rendues côté client
+ * (client/mera) à partir de MeraFxPayload et de la pose synchronisée (MeraPose). Passif : corps de flammes.
  */
 public final class MeraAbilities {
-	private enum Type { FIRE_GUN, HIKEN, ENTEI }
-
-	/** Attaque en cours pour un joueur (une seule à la fois). */
+	/** Technique en cours de préparation pour un joueur (une seule à la fois). */
 	private static final class Cast {
-		final Type type;
 		final int slot;
 		final long start;
 		boolean held = true;
-		int shots = 0;
-		/** Boule de feu 3D de l'Entei (visuel seulement). Passée au projectile au tir, sinon supprimée avec l'attaque. */
-		FireballVisual visual;
+		int shots;
+		Vec3 target;
 
-		Cast(Type type, int slot, long start) {
-			this.type = type;
+		Cast(int slot, long start) {
 			this.slot = slot;
 			this.start = start;
 		}
 	}
 
 	private static final Map<UUID, Cast> CASTS = new HashMap<>();
-	private static final List<ActiveEffect> EFFECTS = new ArrayList<>();
-	private static final List<ActiveEffect> PENDING = new ArrayList<>();
-	/** Pour chaque joueur : tick de jeu avant lequel le son du Fire Gun ne doit pas être relancé (évite les sons superposés). */
-	private static final Map<UUID, Long> FIRE_GUN_SOUND_UNTIL = new HashMap<>();
+	/** Effets d origine de l Entei (projectile, boule 3D qui éclate, onde, brasier, blocs détruits) : vivent plusieurs ticks. */
+	private static final java.util.List<ActiveEffect> EFFECTS = new java.util.ArrayList<>();
+	private static final java.util.List<ActiveEffect> PENDING = new java.util.ArrayList<>();
 
 	private MeraAbilities() {}
 
 	public static void init() {
 		MeraConfig.load();
-		// Rien de visuel ne doit rester dans le monde sauvegardé.
+		PayloadTypeRegistry.clientboundPlay().register(MeraFxPayload.TYPE, MeraFxPayload.CODEC);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			FireballVisual.cleanupAll();
-			FireGunVisual.cleanupAll();
-			HikenVisual.cleanupAll();
-			FIRE_GUN_SOUND_UNTIL.clear();
+			cleanupAll();
 		});
-		ServerLifecycleEvents.SERVER_STARTED.register(FireballVisual::killStray);
+		// anciens visuels du Mera (entités d'affichage, versions précédentes du mod) restés après un crash : nettoyés
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			try {
+				server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+						"kill @e[tag=minepiece_fx]");
+			} catch (Exception ignored) {
+				// rien à nettoyer
+			}
+		});
 	}
 
+	public static void cleanupAll() {
+		CASTS.clear();
+		EFFECTS.clear();
+		PENDING.clear();
+		Higan.cleanupAll();
+		Hibashira.cleanupAll();
+		Hiken.cleanupAll();
+		Entei.cleanupAll();
+		MeraTerrain.cleanupAll();
+	}
+
+	/** Déconnexion / annulation : la technique en préparation s'arrête (ce qui est déjà lancé va au bout). */
 	public static void forget(UUID player) {
-		FIRE_GUN_SOUND_UNTIL.remove(player);
-		Cast cast = CASTS.remove(player);
-		if (cast != null) {
-			dispose(cast);
-		}
-	}
-
-	/** Main droite levée pendant la charge de l'Entei (synchronisé aux clients ; ne change rien si l'état est déjà bon). */
-	private static void setRaisedHand(ServerPlayer player, boolean raised) {
-		if (Boolean.TRUE.equals(player.getAttached(ModAttachments.RAISE_HAND)) != raised) {
-			player.setAttached(ModAttachments.RAISE_HAND, raised);
-		}
-	}
-
-	/** Supprime le visuel 3D d'une attaque terminée ou annulée (sans effet si le projectile l'a repris). */
-	private static void dispose(Cast cast) {
-		if (cast.visual != null) {
-			cast.visual.remove();
-			cast.visual = null;
-		}
+		CASTS.remove(player);
+		Entei.cancelCharge(player);
 	}
 
 	// ------------------------------------------------------------------ passif
@@ -107,223 +106,161 @@ public final class MeraAbilities {
 		}
 	}
 
-	// ------------------------------------------------------------------ début / fin d'une attaque
+	// ------------------------------------------------------------------ touches
 
-	/** Touche pressée. @return true si l'attaque démarre (sa recharge sera lancée par l'attaque elle-même). */
+	/** Touche pressée (slot 0..3 : W X C V). @return true si la technique démarre (elle lance elle-même sa recharge). */
 	public static boolean start(ServerPlayer player, ServerLevel level, int slot) {
-		if (CASTS.containsKey(player.getUUID())) {
-			return false; // une seule attaque à la fois
+		if (CASTS.containsKey(player.getUUID()) || Entei.charging(player.getUUID())) {
+			return false;   // une technique à la fois
 		}
-		Type type = switch (slot) {
-			case 0 -> Type.FIRE_GUN;
-			case 1 -> Type.HIKEN;
-			case 2 -> Type.ENTEI;
-			default -> null;
-		};
-		if (type == null) {
-			return false;
+		MeraConfig cfg = MeraConfig.get();
+		long now = level.getGameTime();
+		switch (slot) {
+			case 0 -> {
+				MeraPose.set(player, MeraPose.HIGAN);
+				player.causeFoodExhaustion(cfg.higanExhaustion);
+			}
+			case 1 -> {
+				MeraPose.set(player, MeraPose.HIBASHIRA);
+				player.causeFoodExhaustion(cfg.hibashiraExhaustion);
+				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLAZE_AMBIENT, SoundSource.PLAYERS, 1.5F, 0.5F);
+			}
+			case 2 -> {
+				MeraPose.set(player, MeraPose.HIKEN);
+				player.causeFoodExhaustion(cfg.hikenExhaustion);
+				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.6F, 0.55F);
+			}
+			case 3 -> {
+				// Dai Enkai : Entei d origine (main droite levée, boule de feu 3D : voir Entei)
+				if (!Entei.start(player, level)) {
+					return false;
+				}
+				player.causeFoodExhaustion(cfg.enteiExhaustion);
+				return true;
+			}
+			default -> {
+				return false;
+			}
 		}
-		CASTS.put(player.getUUID(), new Cast(type, slot, level.getGameTime()));
-		if (type == Type.HIKEN) {
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE,
-					SoundSource.PLAYERS, 1.5F, 0.6F);
-		}
+		CASTS.put(player.getUUID(), new Cast(slot, now));
 		return true;
 	}
 
-	/** Touche relâchée : arrête le Fire Gun, ou tire l'Entei chargé. */
+	/** Touche relâchée : seul l'Entei (maintenu) s'en sert. */
 	public static void release(ServerPlayer player, int slot) {
-		Cast cast = CASTS.get(player.getUUID());
-		if (cast != null && cast.slot == slot) {
-			cast.held = false;
+		if (slot == 3) {
+			Entei.release(player);
 		}
 	}
 
 	// ------------------------------------------------------------------ tick serveur
 
 	public static void tick(MinecraftServer server) {
-		Iterator<Map.Entry<UUID, Cast>> it = CASTS.entrySet().iterator();
-		while (it.hasNext()) {
-			Map.Entry<UUID, Cast> entry = it.next();
-			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			if (player == null || !player.isAlive() || player.isSpectator()
-					|| player.getAttached(ModAttachments.FRUIT) != DevilFruit.MERA_MERA_NO_MI
-					|| !(player.level() instanceof ServerLevel level)) {
-				dispose(entry.getValue());
-				if (player != null) {
-					setRaisedHand(player, false);
+		MeraConfig cfg = MeraConfig.get();
+		for (Iterator<Map.Entry<UUID, Cast>> it = CASTS.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<UUID, Cast> e = it.next();
+			ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+			Cast c = e.getValue();
+			if (p == null || !p.isAlive() || p.isSpectator() || p.getAttached(ModAttachments.FRUIT) != DevilFruit.MERA_MERA_NO_MI
+					|| !(p.level() instanceof ServerLevel level)) {
+				if (p != null) {
+					MeraPose.clear(p);
 				}
 				it.remove();
 				continue;
 			}
-			boolean keep = switch (entry.getValue().type) {
-				case FIRE_GUN -> tickFireGun(player, level, entry.getValue());
-				case HIKEN -> tickHiken(player, level, entry.getValue());
-				case ENTEI -> tickEntei(player, level, entry.getValue());
+			int age = (int) (level.getGameTime() - c.start);
+			boolean keep = switch (c.slot) {
+				case 0 -> tickHigan(p, level, c, age, cfg);
+				case 1 -> tickHibashira(p, level, c, age, cfg);
+				case 2 -> tickHiken(p, level, c, age, cfg);
+				default -> false;
 			};
-			if (entry.getValue().type == Type.ENTEI) {
-				setRaisedHand(player, keep && entry.getValue().held);
-			}
 			if (!keep) {
-				dispose(entry.getValue());
 				it.remove();
 			}
 		}
-
+		Higan.tick(server);
+		Hibashira.tick(server);
+		Hiken.tick(server);
+		Entei.tick(server);
 		EFFECTS.addAll(PENDING);
 		PENDING.clear();
 		EFFECTS.removeIf(effect -> !effect.tick(server));
+		MeraTerrain.tick();
 	}
 
-	// ------------------------------------------------------------------ 1. Fire Gun
-
-	private static boolean tickFireGun(ServerPlayer player, ServerLevel level, Cast cast) {
-		MeraConfig cfg = MeraConfig.get();
-		long age = level.getGameTime() - cast.start;
-		// Un appui lance le tir ; il dure exactement fireGunDurationTicks (3,2 s), que la touche reste appuyée ou non.
-		if (age >= cfg.fireGunDurationTicks) {
-			FruitAbilities.startCooldown(player, cast.slot, DevilFruit.MERA_MERA_NO_MI.cooldownTicks(cast.slot));
+	private static boolean tickHigan(ServerPlayer p, ServerLevel level, Cast c, int age, MeraConfig cfg) {
+		int k = age - MeraPose.HIGAN_FIRST;
+		if (k >= 0 && k % MeraPose.HIGAN_INTERVAL == 0 && c.shots < cfg.higanShots) {
+			Higan.fire(p, level, c.shots);
+			c.shots++;
+			if (c.shots == cfg.higanShots) {
+				FruitAbilities.startCooldown(p, 0, cfg.higanCooldownTicks);
+			}
+		}
+		if (c.shots >= cfg.higanShots && k >= cfg.higanShots * MeraPose.HIGAN_INTERVAL + 4) {
+			MeraPose.clear(p);
 			return false;
-		}
-
-		// Petites flammes aux deux mains pendant tout le tir.
-		for (int side = -1; side <= 1; side += 2) {
-			Vec3 hand = handPos(player, side);
-			level.sendParticles(ParticleTypes.FLAME, hand.x, hand.y, hand.z, 1, 0.05, 0.05, 0.05, 0.01);
-		}
-
-		if (age % cfg.fireGunIntervalTicks == 0 && canSchedule()) {
-			Vec3 hand = handPos(player, (cast.shots++ % 2 == 0) ? 1 : -1);
-			// On vise le point regardé (30 blocs devant) depuis la main : les tirs arrivent dans le viseur.
-			Vec3 aim = player.getEyePosition().add(player.getLookAngle().scale(30.0));
-			RandomSource random = level.getRandom();
-			Vec3 dir = aim.subtract(hand).normalize().add(
-					(random.nextDouble() - 0.5) * 0.04, (random.nextDouble() - 0.5) * 0.04, (random.nextDouble() - 0.5) * 0.04)
-					.normalize();
-			schedule(new FireProjectile(level, player.getUUID(), FireProjectile.Kind.BULLET, hand,
-					dir.scale(cfg.fireGunSpeed), 0.4, (float) cfg.fireGunDamage, 0, 0, cfg.fireGunLifeTicks));
-			level.sendParticles(ParticleTypes.FLAME, hand.x, hand.y, hand.z, 4, 0.08, 0.08, 0.08, 0.03);
-			playFireGunSound(level, player, hand, cfg);
 		}
 		return true;
 	}
 
-	/**
-	 * Son du Fire Gun : joué une seule fois au lancement de la première balle, puis relancé seulement quand il est fini
-	 * si le joueur continue de tirer (le son dure 3,8 s alors qu'une balle part toutes les 2 ticks). Ni à chaque balle, ni
-	 * à chaque tick, et jamais deux fois en même temps pour un même joueur, même s'il retire tout de suite après.
-	 */
-	private static void playFireGunSound(ServerLevel level, ServerPlayer player, Vec3 at, MeraConfig cfg) {
-		long now = level.getGameTime();
-		Long until = FIRE_GUN_SOUND_UNTIL.get(player.getUUID());
-		if (until != null && now < until) {
-			return;
-		}
-		FIRE_GUN_SOUND_UNTIL.put(player.getUUID(), now + cfg.fireGunSoundIntervalTicks);
-		level.playSound(null, at.x, at.y, at.z, ModSounds.FIRE_GUN, SoundSource.PLAYERS, 0.8F, 1.0F);
-	}
-
-	// ------------------------------------------------------------------ 2. Hiken
-
-	private static boolean tickHiken(ServerPlayer player, ServerLevel level, Cast cast) {
-		MeraConfig cfg = MeraConfig.get();
-		int age = (int) (level.getGameTime() - cast.start);
-		double t = Math.min(1.0, age / (double) cfg.hikenWindupTicks);
-		Vec3 look = player.getLookAngle();
-
-		// Préparation : la boule grossit devant le bras, le joueur est ralenti.
-		double radius = Mth.lerp(t, 0.4, cfg.hikenRadius);
-		Vec3 ball = handPos(player, 1).add(look.scale(0.4 + radius));
-		if (age % 5 == 0) {
-			player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 8, 2, false, false));
-		}
-		if (age < cfg.hikenWindupTicks) {
-			fireball(level, ball, radius);
-			if (age % 4 == 0) {
-				level.playSound(null, ball.x, ball.y, ball.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.0F, 0.5F + (float) t);
-			}
-			return true;
-		}
-
-		// Lancement dans la direction visée.
-		if (canSchedule()) {
-			Vec3 aim = player.getEyePosition().add(look.scale(60.0));
-			Vec3 dir = aim.subtract(ball).normalize();
-			schedule(FireProjectile.hiken(level, player.getUUID(), ball,
-					dir.scale(cfg.hikenSpeed), cfg.hikenRadius, cfg.hikenBlastRadius, (float) cfg.hikenDamage, 60));
-		}
-		level.playSound(null, ball.x, ball.y, ball.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 2.0F, 0.5F);
-		level.sendParticles(ParticleTypes.FLAME, ball.x, ball.y, ball.z, 40, 0.5, 0.5, 0.5, 0.15);
-		FruitAbilities.startCooldown(player, cast.slot, DevilFruit.MERA_MERA_NO_MI.cooldownTicks(cast.slot));
-		return false;
-	}
-
-	// ------------------------------------------------------------------ 3. Dai Enkai : Entei
-
-	private static boolean tickEntei(ServerPlayer player, ServerLevel level, Cast cast) {
-		MeraConfig cfg = MeraConfig.get();
-		int age = (int) (level.getGameTime() - cast.start);
-		int charge = Math.min(age, cfg.enteiMaxChargeTicks);
-		double t = charge / (double) cfg.enteiMaxChargeTicks;
-		double radius = Mth.lerp(t, cfg.enteiMinRadius, cfg.enteiMaxRadius);
-
-		// La sphère 3D fait ~2,4 x le rayon de large (rayon visuel ~1,2 x) : on la monte pour qu'elle ne rentre pas dans la tête.
-		Vec3 ball = player.position().add(0, player.getBbHeight() + 1.0 + radius * 1.35, 0);
-		BlockPos ballPos = BlockPos.containing(ball);
-		if (!level.getBlockState(ballPos).getCollisionShape(level, ballPos).isEmpty()) {
-			ball = player.getEyePosition().add(0, 0.5, 0); // plafond au-dessus de la tête : la boule reste près du joueur
-		}
-
-		if (cast.held) {
-			if (age > cfg.enteiMaxChargeTicks + 200) {
-				return false; // sécurité : charge abandonnée (touche jamais relâchée)
-			}
-			// La boule 3D grossit, tourne, vibre et devient de plus en plus intense ; les particules l'habillent.
-			if (cast.visual == null) {
-				cast.visual = FireballVisual.create(level, ball, radius);
-			}
-			cast.visual.update(ball, radius, t);
-			FireFx.charge(level, ball, radius, t, age);
+	private static boolean tickHibashira(ServerPlayer p, ServerLevel level, Cast c, int age, MeraConfig cfg) {
+		if (age < MeraPose.PILLAR_RELEASE) {
+			Hibashira.windup(p, level, age);
 			if (age % 5 == 0) {
-				player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 8, 1, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 8, 2, false, false));
 			}
-			if (age % 8 == 0) {
-				level.playSound(null, ball.x, ball.y, ball.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS,
-						(float) (1.0 + t * 2.0), (float) (0.5 + t));
-			}
-			if (age % 4 == 0) {
-				player.sendSystemMessage(Component.literal("Dai Enkai : Entei - charge " + (int) (t * 100) + " %"), true);
-			}
-			return true;
 		}
-
-		// Relâché trop tôt : annulé, sans recharge.
-		if (charge < cfg.enteiMinChargeTicks) {
+		if (age == MeraPose.PILLAR_RELEASE) {
+			Hibashira.erupt(p, level);
+			FruitAbilities.startCooldown(p, 1, cfg.hibashiraCooldownTicks);
+			p.sendSystemMessage(Component.literal("§6Hibashira !"), true);
+		}
+		if (age >= MeraPose.PILLAR_LENGTH) {
+			MeraPose.clear(p);
 			return false;
 		}
-
-		// Tir : plus c'est chargé, plus c'est gros, puissant et destructeur.
-		if (canSchedule()) {
-			Vec3 aim = player.getEyePosition().add(player.getLookAngle().scale(80.0));
-			Vec3 dir = aim.subtract(ball).normalize();
-			double blast = Mth.lerp(t, cfg.enteiMinBlastRadius, cfg.enteiMaxBlastRadius);
-			float damage = (float) Mth.lerp(t, cfg.enteiMinDamage, cfg.enteiMaxDamage);
-			// La boule 3D devient le visuel du projectile (qui garde exactement les mêmes dégâts, hitbox et vitesse).
-			FireballVisual visual = cast.visual;
-			cast.visual = null;
-			if (visual != null) {
-				visual.launchFlash(dir);
-			}
-			schedule(new FireProjectile(level, player.getUUID(), FireProjectile.Kind.BIG, ball,
-					dir.scale(cfg.enteiSpeed), radius, 0, blast, damage, 120, visual));
-		}
-		level.playSound(null, ball.x, ball.y, ball.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 3.0F, 0.4F);
-		level.sendParticles(ParticleTypes.FLAME, ball.x, ball.y, ball.z, 80, radius * 0.5, radius * 0.5, radius * 0.5, 0.2);
-		FruitAbilities.startCooldown(player, cast.slot, DevilFruit.MERA_MERA_NO_MI.cooldownTicks(cast.slot));
-		return false;
+		return true;
 	}
 
-	// ------------------------------------------------------------------ utilitaires (partagés avec les projectiles / explosions)
+	private static boolean tickHiken(ServerPlayer p, ServerLevel level, Cast c, int age, MeraConfig cfg) {
+		if (age < MeraPose.HIKEN_PUNCH) {
+			if (age % 5 == 0) {
+				p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 8, 2, false, false));
+			}
+			if (age % 4 == 0) {
+				level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 1.2F, 0.6F + age * 0.04F);
+			}
+		}
+		if (age == MeraPose.HIKEN_PUNCH) {
+			Hiken.punch(p, level);
+			FruitAbilities.startCooldown(p, 2, cfg.hikenCooldownTicks);
+			p.sendSystemMessage(Component.literal("§6Hiken !"), true);
+		}
+		if (age >= MeraPose.HIKEN_LENGTH) {
+			MeraPose.clear(p);
+			return false;
+		}
+		return true;
+	}
+
+	// ------------------------------------------------------------------ boss / mobs / tests
+
+	/**
+	 * Lance directement un Dai Enkai : Entei déjà chargé pour n'importe quel lanceur (boss / mob qui maîtrise le feu,
+	 * tests en jeu). Même soleil, mêmes dégâts, même explosion et même compatibilité de clash que celui du joueur.
+	 * @param charge 0 (charge minimale) à 1 (charge maximale)
+	 */
+	public static boolean launchEntei(ServerLevel level, LivingEntity owner, Vec3 from, Vec3 direction, double charge) {
+		if (direction.lengthSqr() < 1.0E-6) {
+			return false;
+		}
+		return Entei.launchFor(level, owner, from, direction.normalize(), Math.max(0.0, Math.min(1.0, charge)));
+	}
+
+	// ------------------------------------------------------------------ utilitaires partagés
 
 	static boolean canSchedule() {
 		return EFFECTS.size() + PENDING.size() < MeraConfig.get().maxActiveEffects;
@@ -333,31 +270,42 @@ public final class MeraAbilities {
 		PENDING.add(effect);
 	}
 
-	/** Inflige des dégâts de feu à une cible, au nom du joueur (ou "feu" s'il s'est déconnecté). */
-	static void hurt(ServerLevel level, UUID owner, LivingEntity target, float amount, int fireSeconds) {
-		ServerPlayer player = level.getServer().getPlayerList().getPlayer(owner);
-		DamageSource source = player != null ? level.damageSources().playerAttack(player) : level.damageSources().inFire();
+	/** Inflige des dégâts de feu au nom du lanceur (joueur, mob, ou "feu" s'il est parti). Une seule source par coup. */
+	static void hurt(ServerLevel level, UUID owner, LivingEntity target, double amount, int burnSeconds) {
+		Entity src = level.getEntity(owner);
+		DamageSource source = src instanceof ServerPlayer sp ? level.damageSources().playerAttack(sp)
+				: src instanceof LivingEntity le ? level.damageSources().mobAttack(le) : level.damageSources().inFire();
 		target.hurtServer(level, source, (float) (amount * MeraConfig.get().damageMultiplier));
-		target.igniteForSeconds(fireSeconds);
-	}
-
-	/** Boule de feu visuelle : un nuage dense de flammes + fumée + gouttes de lave, proportionnel au rayon. */
-	static void fireball(ServerLevel level, Vec3 c, double radius) {
-		int flames = (int) Math.min(70, 6 + radius * 10);
-		level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, flames, radius * 0.4, radius * 0.4, radius * 0.4, 0.015);
-		level.sendParticles(ParticleTypes.SMALL_FLAME, c.x, c.y, c.z, flames / 2, radius * 0.5, radius * 0.5, radius * 0.5, 0.02);
-		level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, (int) Math.min(24, radius * 3), radius * 0.5, radius * 0.5, radius * 0.5, 0.01);
-		if (radius > 1.5) {
-			level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, (int) Math.min(8, radius), radius * 0.4, radius * 0.4, radius * 0.4, 0);
+		if (burnSeconds > 0) {
+			target.igniteForSeconds(burnSeconds);
 		}
 	}
 
-	/** Position d'une main du joueur (side = 1 : droite, -1 : gauche). */
-	private static Vec3 handPos(ServerPlayer player, int side) {
+	/** Vraie cible possible (pas le lanceur, vivante, pas spectatrice). */
+	static boolean target(LivingEntity e, UUID owner) {
+		return e.isAlive() && !e.isSpectator() && !e.getUUID().equals(owner);
+	}
+
+	/** Bout de l'index / poing du joueur (side = 1 : main droite, -1 : gauche), dans la direction du regard. */
+	static Vec3 handPos(LivingEntity player, int side, double forward) {
 		Vec3 look = player.getLookAngle();
 		Vec3 flat = new Vec3(look.x, 0, look.z);
 		flat = flat.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : flat.normalize();
-		Vec3 right = flat.cross(new Vec3(0, 1, 0)); // joueur tourné vers +z : sa droite est en -x
-		return player.getEyePosition().add(look.scale(0.6)).add(right.scale(0.4 * side)).add(0, -0.35, 0);
+		Vec3 right = flat.cross(new Vec3(0, 1, 0));
+		return player.getEyePosition().add(look.scale(forward)).add(right.scale(0.36 * side)).add(0, -0.3, 0);
+	}
+
+	/** Point visé (bloc touché par le regard, ou à range blocs devant). */
+	static Vec3 aim(LivingEntity player, double range) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 end = eye.add(player.getLookAngle().scale(range));
+		BlockHitResult hit = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		return hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
+	}
+
+	/** Identifiant réseau du lanceur (animations des mains côté client). */
+	static int netId(ServerLevel level, UUID owner) {
+		Entity e = level.getEntity(owner);
+		return e == null ? -1 : e.getId();
 	}
 }

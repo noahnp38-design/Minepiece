@@ -79,3 +79,12 @@ publishing {
 		// retrieving dependencies.
 	}
 }
+
+// Tests visuels en jeu (dev seulement, pas inclus dans le jar du mod) : ./gradlew runClientGameTest
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "minepiece-test"
+		enableGameTests = false
+	}
+}

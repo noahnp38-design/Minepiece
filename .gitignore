@@ -38,3 +38,10 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# copies du code et captures en jeu (trop lourdes pour le dépôt)
+MinePiece-src*.zip
+previews/
+tools/captures_*/
+tools/**/captures/
+tools/**/captures_jeu/

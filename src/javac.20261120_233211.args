@@ -1,0 +1,10 @@
+-d
+/tmp/out
+-cp
+../.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-clientOnly-1b0498e74c/26.3/minecraft-clientOnly-1b0498e74c-26.3.jar:../.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-common-1b0498e74c/26.3/minecraft-common-1b0498e74c-26.3.jar:
+-sourcepath
+main/java:client/java
+main/java/minepiece/noah/stats/StatSystem.java
+main/java/minepiece/noah/data/PlayerStats.java
+main/java/minepiece/noah/network/StatAllocatePayload.java
+client/java/minepiece/noah/client/ProfileScreen.java

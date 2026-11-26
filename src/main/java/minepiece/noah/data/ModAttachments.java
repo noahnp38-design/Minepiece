@@ -47,6 +47,18 @@ public final class ModAttachments {
 	);
 
 	/**
+	 * Points de statistiques (libres + placés dans HP / Épée / Pistolet / Fruit / Mêlée). Sauvegardés, gardés à la mort,
+	 * envoyés au joueur seul. Seul le serveur les modifie (voir stats/StatSystem).
+	 */
+	public static final AttachmentType<PlayerStats> STATS = AttachmentRegistry.<PlayerStats>create(
+			MinePiece.id("stats"),
+			builder -> builder
+					.persistent(PlayerStats.CODEC)
+					.copyOnDeath()
+					.syncWith(PlayerStats.STREAM_CODEC, AttachmentSyncPredicate.targetOnly())
+	);
+
+	/**
 	 * Prime du joueur (en berries). Absente = 0.
 	 * Sauvegardée, conservée à la mort et synchronisée (le client en a besoin pour l'interface du profil).
 	 */
@@ -155,6 +167,29 @@ public final class ModAttachments {
 			MinePiece.id("ishi_integrity"), builder -> builder.syncWith(ByteBufCodecs.FLOAT, AttachmentSyncPredicate.targetOnly())
 	);
 
+	/** Joueur : a déjà vaincu le Capitaine Kuro (condition « boss vaincu » pour la suite de l'aventure). */
+	public static final AttachmentType<Boolean> KURO_DEFEATED = AttachmentRegistry.<Boolean>create(
+			MinePiece.id("kuro_defeated"), builder -> builder.persistent(Codec.BOOL).copyOnDeath()
+	);
+
+	/** Monde : date (temps de jeu) de la dernière défaite de Kuro, par arène. */
+	public static final AttachmentType<java.util.Map<String, Long>> KURO_ARENAS = AttachmentRegistry.<java.util.Map<String, Long>>create(
+			MinePiece.id("kuro_arenas"), builder -> builder.persistent(Codec.unboundedMap(Codec.STRING, Codec.LONG))
+	);
+
+	/**
+	 * Bara Bara no Mi : technique en cours (corps morcelé), visible par tous. Non sauvegardée : une déconnexion, la mort
+	 * ou un changement de dimension rendent toujours au joueur son corps normal.
+	 */
+	public static final AttachmentType<minepiece.noah.ability.bara.BaraState> BARA = AttachmentRegistry.<minepiece.noah.ability.bara.BaraState>create(
+			MinePiece.id("bara"), builder -> builder.syncWith(minepiece.noah.ability.bara.BaraState.STREAM_CODEC, AttachmentSyncPredicate.all())
+	);
+
+	/** Gura Gura no Mi : technique en cours (animations, sphères, vagues), visible par tous. Non sauvegardée. */
+	public static final AttachmentType<minepiece.noah.ability.gura.GuraState> GURA = AttachmentRegistry.<minepiece.noah.ability.gura.GuraState>create(
+			MinePiece.id("gura"), builder -> builder.syncWith(minepiece.noah.ability.gura.GuraState.STREAM_CODEC, AttachmentSyncPredicate.all())
+	);
+
 	/** Monde : le village de départ a été traité (construit, ou monde déjà existant ignoré). */
 	public static final AttachmentType<Boolean> VILLAGE_DONE = AttachmentRegistry.<Boolean>create(
 			MinePiece.id("village_done"), builder -> builder.persistent(Codec.BOOL)
@@ -222,6 +257,20 @@ public final class ModAttachments {
 			builder -> builder.syncWith(minepiece.noah.ability.giraffe.GiraffeState.STREAM_CODEC, AttachmentSyncPredicate.all())
 	);
 
+	/**
+	 * Tori Tori no Mi, modèle Phénix : forme, transition, technique, mode de vol et régénération. Non sauvegardé (une
+	 * déconnexion ramène à la forme humaine), synchronisé à TOUS les clients (transformations, vol et flammes des autres).
+	 */
+	public static final AttachmentType<minepiece.noah.ability.phoenix.PhoenixState> PHOENIX = AttachmentRegistry.<minepiece.noah.ability.phoenix.PhoenixState>create(
+			MinePiece.id("phoenix"),
+			builder -> builder.syncWith(minepiece.noah.ability.phoenix.PhoenixState.STREAM_CODEC, AttachmentSyncPredicate.all())
+	);
+
+	/** Endurance de vol du phénix (pour mille, +2000 si épuisé), pour la HUD du joueur seulement. */
+	public static final AttachmentType<Integer> PHOENIX_STAMINA = AttachmentRegistry.<Integer>create(
+			MinePiece.id("phoenix_stamina"), builder -> builder.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly())
+	);
+
 	private ModAttachments() {}
 
 	/** Prime du joueur, 0 si elle n'a jamais été définie. */
@@ -242,6 +291,21 @@ public final class ModAttachments {
 		return value == null ? PlayerLevel.START : value;
 	}
 
+	/** Stats du joueur, vides si jamais définies. */
+	public static PlayerStats stats(AttachmentTarget target) {
+		PlayerStats value = target.getAttached(STATS);
+		return value == null ? PlayerStats.EMPTY : value;
+	}
+
 	/** Appelé au démarrage pour forcer le chargement de la classe. */
+	/**
+	 * Mera Mera no Mi : pose animée du joueur (temps de jeu du début * 8 + action, voir ability/mera/MeraPose). Non sauvegardée,
+	 * synchronisée à tous les clients (Higan, Hibashira, Hiken, charge et lancer de l Entei).
+	 */
+	public static final AttachmentType<Long> MERA_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("mera_pose"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
 	public static void init() {}
 }

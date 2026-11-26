@@ -1,0 +1,7 @@
+{
+  "type": "minepiece:baratie",
+  "biomes": "#minepiece:has_structure/baratie",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

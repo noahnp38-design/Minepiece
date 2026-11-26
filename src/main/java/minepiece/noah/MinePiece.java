@@ -34,7 +34,14 @@ public class MinePiece implements ModInitializer {
 		ModCreativeTabs.init();
 		ModSounds.init();
 		ModNetworking.init();
+		minepiece.noah.stats.StatSystem.init();
+		minepiece.noah.world.shells.ShellsTownProtection.init();
+		minepiece.noah.boss.kuro.KuroConfig.load();
+		minepiece.noah.boss.kuro.KuroArenas.init();
 		FruitAbilities.init();
+		// Clashs entre fruits du démon : APRÈS les fruits (son tick passe après le déplacement des attaques)
+		minepiece.noah.clash.ClashNet.init();
+		minepiece.noah.clash.ClashManager.init();
 		RaceEffects.init();
 		RacePowers.init();
 		ModCommands.init();

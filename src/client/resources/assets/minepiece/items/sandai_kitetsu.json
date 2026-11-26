@@ -1,76 +1,27 @@
 {
  "model": {
   "type": "minecraft:select",
-  "property": "minecraft:custom_model_data",
-  "index": 0,
-  "cases": [
-   {
-    "when": "buso",
-    "model": {
-     "type": "minecraft:range_dispatch",
-     "property": "minecraft:custom_model_data",
-     "index": 0,
-     "entries": [
-      {
-       "threshold": 0.0833,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_1"
-       }
-      },
-      {
-       "threshold": 0.25,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_2"
-       }
-      },
-      {
-       "threshold": 0.4167,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_3"
-       }
-      },
-      {
-       "threshold": 0.5833,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_4"
-       }
-      },
-      {
-       "threshold": 0.75,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_5"
-       }
-      },
-      {
-       "threshold": 0.9167,
-       "model": {
-        "type": "minecraft:model",
-        "model": "minepiece:item/haki/sandai_kitetsu_koka_6"
-       }
-      }
-     ],
-     "fallback": {
-      "type": "minecraft:model",
-      "model": "minepiece:item/sandai_kitetsu"
-     }
-    }
-   },
-   {
-    "when": "king",
-    "model": {
-     "type": "minecraft:model",
-     "model": "minepiece:item/haki/sandai_kitetsu_king"
-    }
-   }
-  ],
+  "property": "minecraft:display_context",
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/sandai_kitetsu"}}],
   "fallback": {
-   "type": "minecraft:model",
-   "model": "minepiece:item/sandai_kitetsu"
+   "type": "minecraft:range_dispatch",
+   "property": "minepiece:buso_coat",
+   "entries": [
+     {"threshold": 0.0417, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_1"}},
+     {"threshold": 0.1250, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_2"}},
+     {"threshold": 0.2083, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_3"}},
+     {"threshold": 0.2917, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_4"}},
+     {"threshold": 0.3750, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_5"}},
+     {"threshold": 0.4583, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_6"}},
+     {"threshold": 0.5417, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_7"}},
+     {"threshold": 0.6250, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_8"}},
+     {"threshold": 0.7083, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_9"}},
+     {"threshold": 0.7917, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_10"}},
+     {"threshold": 0.8750, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_11"}},
+     {"threshold": 0.9583, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_koka_12"}},
+     {"threshold": 1.5, "model": {"type": "minecraft:model", "model": "minepiece:item/haki/sandai_kitetsu_king"}}
+   ],
+   "fallback": {"type": "minecraft:model", "model": "minepiece:item/sandai_kitetsu"}
   }
  }
 }

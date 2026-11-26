@@ -19,9 +19,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * Les pouvoirs actifs (vol, planeur, particules...) sont dans RacePowers.
  */
 public final class RaceEffects {
-	/** Un joueur normal mesure 1.8 bloc. Pour faire 3 blocs : 3.0 / 1.8. */
-	public static final double GIANT_SCALE = 3.0 / 1.8;
-
 	/** Lunarien : dégâts reçus x0.7 (-30 %). Appliqué par LivingEntityMixin. */
 	public static final float LUNARIAN_DAMAGE_FACTOR = 0.7F;
 
@@ -55,9 +52,9 @@ public final class RaceEffects {
 			case FISHMAN -> List.of(new Mod("fishman_swim", Attributes.WATER_MOVEMENT_EFFICIENCY, 0.21, Operation.ADD_VALUE, false));
 
 			// Pas d'attribut : Humain (aucun bonus), Skypiéen et Lunarien (vol = RacePowers, -30 % de dégâts
-			// du Lunarien = LivingEntityMixin), Géant (taille et portée = apply()).
+			// du Lunarien = LivingEntityMixin).
 			// La respiration infinie et la vitesse de nage de l'Homme-Poisson sont dans RacePowers / RaceMovement.
-			case HUMAN, SKYPIEAN, GIANT, LUNARIAN -> List.of();
+			case HUMAN, SKYPIEAN, LUNARIAN -> List.of();
 		};
 	}
 
@@ -95,8 +92,8 @@ public final class RaceEffects {
 			removeModifier(player, mod);
 		}
 
-		// 2) Taille et portée
-		double scale = race == Race.GIANT ? GIANT_SCALE : DEFAULT_SCALE;
+		// 2) Taille et portée normales pour toutes les races (remet aussi à la normale les anciens Géants)
+		double scale = DEFAULT_SCALE;
 		set(player.getAttribute(Attributes.SCALE), scale);
 		set(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), DEFAULT_BLOCK_REACH * scale);
 		set(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), DEFAULT_ENTITY_REACH * scale);

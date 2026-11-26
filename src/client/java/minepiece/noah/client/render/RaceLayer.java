@@ -22,12 +22,14 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	private static final int FULL_BRIGHT = 0xF000F0;
 
 	// Teintes (ARGB) multipliees avec la peau du joueur.
-	private static final int TINT_FISHMAN = 0xFF70B8FF;   // bleute
 	private static final int TINT_LUNARIAN = 0xFFD9B08A;  // peau mate / halee
 
 	private final AvatarRenderer renderer;
 	private final RaceExtrasModel skypian;
-	private final RaceExtrasModel fishman;
+	/** Hommes-Poissons : tête, mains et ailerons de l espece (voir client/fishman). */
+	private final minepiece.noah.client.fishman.FishmanRenderer fishman;
+	/** Minks : oreilles et queue de lapin (voir client/mink). */
+	private final minepiece.noah.client.mink.MinkRenderer mink;
 	private final RaceExtrasModel lunarian;
 	private final RaceExtrasModel lunarianFlame;
 
@@ -35,7 +37,8 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		super(renderer);
 		this.renderer = renderer;
 		this.skypian = new RaceExtrasModel(context.bakeLayer(RaceModels.SKYPIEAN), true);
-		this.fishman = new RaceExtrasModel(context.bakeLayer(RaceModels.FISHMAN));
+		this.fishman = new minepiece.noah.client.fishman.FishmanRenderer(context);
+		this.mink = new minepiece.noah.client.mink.MinkRenderer(context);
 		this.lunarian = new RaceExtrasModel(context.bakeLayer(RaceModels.LUNARIAN), true);
 		this.lunarianFlame = new RaceExtrasModel(context.bakeLayer(RaceModels.LUNARIAN_FLAME));
 	}
@@ -50,10 +53,8 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 
 		switch (race) {
 			case SKYPIEAN -> extras(poseStack, nodeCollector, light, state, skypian, false);
-			case FISHMAN -> {
-				tint(poseStack, nodeCollector, light, state, TINT_FISHMAN);
-				extras(poseStack, nodeCollector, light, state, fishman, false);
-			}
+			case FISHMAN -> fishman.submit(poseStack, nodeCollector, light, state, this.getParentModel());
+			case MINK -> mink.submit(poseStack, nodeCollector, light, state, this.getParentModel());
 			case LUNARIAN -> {
 				tint(poseStack, nodeCollector, light, state, TINT_LUNARIAN);
 				extras(poseStack, nodeCollector, light, state, lunarian, false);

@@ -3,7 +3,17 @@
 	"package": "minepiece.noah.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"LivingEntityMixin"
+		"LivingEntityMixin",
+		"LevelProtectionMixin",
+		"ExplosionProtectionMixin",
+		"PhoenixKickMixin",
+		"PlayerBusoMixin",
+		"SafeZoneLevelMixin",
+		"SafeZoneServerLevelMixin",
+		"SafeZoneExplosionMixin",
+		"SafeZoneSpawnMixin",
+		"SafeZoneBlockItemMixin",
+		"SafeZoneCommandsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

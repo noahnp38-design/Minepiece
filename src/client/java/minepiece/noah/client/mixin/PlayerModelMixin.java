@@ -27,21 +27,133 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 			this.rightArm.yRot = 0.0F;
 			this.rightArm.zRot = 0.0F;
 		}
+		minepiece$bisentoPose(state);
 		minepiece$giraffePose(state);
+		minepiece$fishman(state);
+		minepiece$phoenixPose(state);
 		minepiece$iceArmPose(state);
 		minepiece$goroPose(state);
 		minepiece$ishiPose(state);
+		// Gura Gura no Mi : recul, coup de poing, frappe au sol, bras écartés, saisie de l'air
+		minepiece.noah.client.gura.GuraAnim.View gura = state.getData(minepiece.noah.client.gura.GuraAnim.KEY);
+		if (gura != null) {
+			minepiece.noah.client.gura.GuraAnim.pose(this, gura);
+		}
+		// Mera Mera no Mi : index pointé, bras croisés puis levés, coup de poing, bras levés et lancer du soleil
+		minepiece.noah.client.mera.MeraAnim.pose(this, state.getData(minepiece.noah.client.mera.MeraAnim.KEY));
+		// Bara Bara no Mi : membres détachés, en vol ou en rotation (après les autres poses : c'est elle qui décide)
+		minepiece.noah.client.bara.BaraAnim.View bara = state.getData(minepiece.noah.client.bara.BaraAnim.KEY);
+		if (bara != null) {
+			minepiece.noah.client.bara.BaraPose.apply(this, minepiece.noah.client.bara.BaraAnim.compute(bara));
+		}
 		// Haki : concentration, esquives, libération, imprégnation ; membres relâchés si évanoui
 		Integer hakiPose = state.getData(minepiece.noah.client.haki.HakiRenderData.POSE);
 		Float hakiTime = state.getData(minepiece.noah.client.haki.HakiRenderData.POSE_TIME);
 		if (hakiPose != null && hakiPose != 0 && hakiTime != null) {
-			minepiece.noah.client.haki.HakiPoseAnim.apply(this, hakiPose, hakiTime);
+			minepiece.noah.client.haki.HakiPoseAnim.apply(this, hakiPose, hakiTime, state.mainArm == net.minecraft.world.entity.HumanoidArm.LEFT);
 		}
 		Integer ko = state.getData(minepiece.noah.client.haki.HakiRenderData.KO);
 		Float koTime = state.getData(minepiece.noah.client.haki.HakiRenderData.KO_TIME);
 		if (ko != null && ko != 0 && koTime != null) {
 			minepiece.noah.client.haki.HakiPoseAnim.koLimbs(this, ko, koTime);
 		}
+		// Clash entre fruits du démon : bras tendus vers l attaque, tremblement lié au QTE (en dernier : prioritaire)
+		minepiece.noah.client.clash.ClashPose.apply(this, state.getData(minepiece.noah.client.clash.ClashPose.KEY));
+	}
+
+	/**
+	 * Bisento en main : même tenue que Barbe Blanche (bras en avant et écarté, la hampe reste verticale : HeldWeapons) et
+	 * même grand coup (bras levé derrière la tête puis abattu en diagonale).
+	 */
+	@Unique
+	private void minepiece$bisentoPose(AvatarRenderState state) {
+		for (boolean right : new boolean[] {true, false}) {
+			net.minecraft.world.item.ItemStack stack = right ? state.rightHandItemStack : state.leftHandItemStack;
+			if (stack == null || !stack.is(minepiece.noah.item.ModItems.BISENTO)) continue;
+			ModelPart arm = right ? this.rightArm : this.leftArm;
+			float m = right ? 1.0F : -1.0F;
+			boolean main = (state.mainArm == net.minecraft.world.entity.HumanoidArm.RIGHT) == right;
+			float a = main ? state.swingAnimation : 0.0F;
+			if (a > 0.0F) {
+				float up = a < 0.35F ? a / 0.35F : 1.0F - (a - 0.35F) / 0.65F;
+				float cut = net.minecraft.util.Mth.sin(net.minecraft.util.Mth.clamp((a - 0.3F) / 0.4F, 0.0F, 1.0F) * net.minecraft.util.Mth.PI);
+				arm.xRot = -2.6F * up - 0.6F * cut;
+				arm.yRot = 0.5F * cut * m;
+				arm.zRot = 0.2F * up * m;
+				this.body.yRot += 0.35F * cut * m;
+			} else {
+				arm.xRot = arm.xRot * 0.5F - 0.4F;
+				arm.yRot = 0.0F;
+				arm.zRot = 0.25F * m;
+			}
+		}
+	}
+
+	/**
+	 * Hommes-Poissons : en nage rapide sous l eau, les jambes restent jointes et battent ensemble comme une queue de poisson (visuel).
+	 */
+	@Unique
+	private void minepiece$fishman(AvatarRenderState state) {
+		if (state.getData(minepiece.noah.client.fishman.FishmanRenderData.SPECIES) == null || !state.isVisuallySwimming) {
+			return;
+		}
+		float k = Math.min(1.0F, state.swimAmount);
+		float kick = (float) Math.sin(state.ageInTicks * 0.42F) * 0.42F;
+		this.rightLeg.xRot += (kick - this.rightLeg.xRot) * k;
+		this.leftLeg.xRot += (kick * 0.92F - this.leftLeg.xRot) * k;
+		this.rightLeg.zRot += (0.04F - this.rightLeg.zRot) * k;
+		this.leftLeg.zRot += (-0.04F - this.leftLeg.zRot) * k;
+		this.rightLeg.yRot *= 1.0F - k;
+		this.leftLeg.yRot *= 1.0F - k;
+	}
+
+	/**
+	 * Tori Tori no Mi, modèle Phénix : bras cachés (remplacés par les ailes, pas de bras humains visibles à travers), jambes
+	 * et torse animés par les animations du .bbmodel (os leg_r / leg_l / body : coup de pied du Hoo-in, décollage...) ; en vol
+	 * les jambes ne « marchent » plus.
+	 */
+	@Unique
+	private void minepiece$phoenixPose(AvatarRenderState state) {
+		minepiece.noah.client.phoenix.PhoenixView v = state.getData(minepiece.noah.client.phoenix.PhoenixView.KEY);
+		boolean hide = v != null && !v.realInvisible && v.hideArms;
+		this.rightArm.visible = !hide;
+		this.leftArm.visible = !hide;
+		// les jambes s arrêtent au genou : en dessous, tarses d oiseau et serres (modèle hybride)
+		float talon = v == null || v.hybrid == null || v.realInvisible ? 0.0F : Math.min(1.0F, v.hybrid.scaleOf("talon_r"));
+		this.rightLeg.yScale = 1.0F - 0.55F * talon;
+		this.leftLeg.yScale = 1.0F - 0.55F * talon;
+		if (v == null || v.hybrid == null) {
+			return;
+		}
+		if (v.flight != 0) {
+			// en vol, les bras se plaquent le long du corps (profilé)
+			this.rightArm.xRot = 0.25F;
+			this.leftArm.xRot = 0.25F;
+			this.rightArm.zRot = 0.12F;
+			this.leftArm.zRot = -0.12F;
+			this.rightArm.yRot = 0.0F;
+			this.leftArm.yRot = 0.0F;
+			this.rightLeg.xRot = 0.0F;
+			this.leftLeg.xRot = 0.0F;
+			this.rightLeg.zRot = 0.0F;
+			this.leftLeg.zRot = 0.0F;
+		}
+		else {
+			// au sol : les jambes légèrement écartées (les serres ne se touchent pas)
+			this.rightLeg.zRot += 0.05F * talon;
+			this.leftLeg.zRot -= 0.05F * talon;
+		}
+		// Blockbench -> modèle du joueur : rotation de 180 degrés autour de Z (x et y opposés, z inchangé)
+		float d = (float) (Math.PI / 180.0);
+		this.rightLeg.xRot -= v.legR[0] * d;
+		this.rightLeg.yRot -= v.legR[1] * d;
+		this.rightLeg.zRot += v.legR[2] * d;
+		this.leftLeg.xRot -= v.legL[0] * d;
+		this.leftLeg.yRot -= v.legL[1] * d;
+		this.leftLeg.zRot += v.legL[2] * d;
+		this.body.xRot -= v.body[0] * d;
+		this.body.yRot -= v.body[1] * d;
+		this.body.zRot += v.body[2] * d;
 	}
 
 	/**

@@ -16,6 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class ModNetworking {
+	/** Touches W / X / V quand la page 2 des techniques est affichée : slots 20, 21, 22. */
+	public static final int PAGE2_BASE = 20;
+
 	private ModNetworking() {}
 
 	public static void init() {
@@ -24,8 +27,12 @@ public final class ModNetworking {
 		PayloadTypeRegistry.serverboundPlay().register(SelectionPayload.TYPE, SelectionPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UseAbilityPayload.TYPE, UseAbilityPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(WadoShakePayload.TYPE, WadoShakePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(KuroFxPayload.TYPE, KuroFxPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(GuraFxPayload.TYPE, GuraFxPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(GravityZonePayload.TYPE, GravityZonePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(FruitCooldownPayload.TYPE, FruitCooldownPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PhoenixFxPayload.TYPE, PhoenixFxPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(PhoenixFlightPayload.TYPE, PhoenixFlightPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(FruitChestStartPayload.TYPE, FruitChestStartPayload.CODEC);
 		minepiece.noah.chest.FruitChestSystem.init();
 		PayloadTypeRegistry.clientboundPlay().register(CrewSyncPayload.TYPE, CrewSyncPayload.CODEC);
@@ -54,10 +61,36 @@ public final class ModNetworking {
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 2);
 				}
+			} else if (slot == GiraffeAbilities.SLOT_CYCLE && context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.MERA_MERA_NO_MI) {
+				// Mera Mera no Mi : V = Dai Enkai : Entei, touche MAINTENUE (appui = charge, relâche = lancer)
+				if (payload.pressed()) {
+					FruitAbilities.use(context.player(), 3);
+				} else {
+					FruitAbilities.release(context.player(), 3);
+				}
+			} else if (slot == GiraffeAbilities.SLOT_CYCLE && context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.GURA_GURA_NO_MI) {
+				// Gura Gura no Mi : V = 4e technique (Kaishin : Tsunami)
+				if (payload.pressed()) {
+					FruitAbilities.use(context.player(), 3);
+				}
+			} else if ((slot == GiraffeAbilities.SLOT_CYCLE || slot == GiraffeAbilities.SLOT_HUMAN)
+					&& context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
+				// Tori Tori no Mi, modèle Phénix : V = forme suivante (humain, hybride, phénix), B = forme humaine
+				if (payload.pressed()) {
+					minepiece.noah.ability.phoenix.PhoenixAbilities.requestForm(context.player(), slot == GiraffeAbilities.SLOT_HUMAN);
+				}
 			} else if (slot == GiraffeAbilities.SLOT_CYCLE || slot == GiraffeAbilities.SLOT_HUMAN) {
 				// Touches V / B : changement de forme du Ushi Ushi no Mi (le serveur revérifie tout).
 				if (payload.pressed()) {
 					GiraffeAbilities.requestForm(context.player(), slot == GiraffeAbilities.SLOT_HUMAN);
+				}
+			} else if (slot >= PAGE2_BASE && slot < PAGE2_BASE + DevilFruit.ABILITY_COUNT) {
+				// Page 2 des techniques (Bara Bara no Mi) : techniques 4 à 6.
+				int real = DevilFruit.ABILITY_COUNT + slot - PAGE2_BASE;
+				if (payload.pressed()) {
+					FruitAbilities.use(context.player(), real);
+				} else {
+					FruitAbilities.release(context.player(), real);
 				}
 			} else if (slot >= DevilFruit.ABILITY_COUNT) {
 				// Touches Z / X / C (slots 3..5) : attaques du Suke Suke no Mi.
@@ -71,26 +104,38 @@ public final class ModNetworking {
 			}
 		});
 
-		// Réception du choix : on valide TOUT côté serveur (ne jamais faire confiance au client).
+		// Réception du choix du menu de création : on valide TOUT côté serveur (ne jamais faire confiance au client).
 		ServerPlayNetworking.registerGlobalReceiver(SelectionPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			if (player.hasAttached(ModAttachments.PROFILE)) {
-				return; // choix déjà fait, on ignore
+				return; // choix déjà enregistré : les validations suivantes (double clic, client modifié) sont ignorées
 			}
 
 			Race race = Race.byId(payload.race());
 			Faction faction = Faction.byId(payload.faction());
-			CombatStyle style = CombatStyle.byId(payload.combatStyle());
-			if (race == null || faction == null || style == null) {
-				return; // paquet invalide
+			if (race == null || !isStartingFaction(faction)) {
+				// paquet invalide (index inconnu, faction non proposée au départ) : rien n'est enregistré, on redemande
+				ServerPlayNetworking.send(player, new OpenSelectionPayload());
+				return;
 			}
 
-			player.setAttached(ModAttachments.PROFILE, new PlayerProfile(race, faction, style));
+			player.setAttached(ModAttachments.PROFILE, new PlayerProfile(race, faction, DEFAULT_COMBAT_STYLE));
+			minepiece.noah.haki.HakiData.lockStarting(player);   // nouveau personnage : ni Armement ni Observation au départ
 			RaceEffects.apply(player);
 			minepiece.noah.crew.CrewManager.sync(player);
 			player.sendSystemMessage(Component.literal(
-					"Bienvenue à Grand Line ! " + race.displayName() + " / "
-							+ faction.displayName() + " / " + style.displayName()));
+					"Bienvenue à Grand Line ! " + race.displayName() + " / " + faction.displayName()));
 		});
+	}
+
+	/**
+	 * Le style de combat n'est plus choisi dans le menu de création (il est géré ailleurs) ; le profil en exige un,
+	 * on enregistre donc cette valeur par défaut.
+	 */
+	public static final CombatStyle DEFAULT_COMBAT_STYLE = CombatStyle.SWORDSMAN;
+
+	/** Factions proposées dans le menu de création. Chasseur de primes et Civil n'y sont pas (systèmes conservés ailleurs). */
+	public static boolean isStartingFaction(Faction faction) {
+		return faction == Faction.PIRATE || faction == Faction.MARINE || faction == Faction.REVOLUTIONARY;
 	}
 }

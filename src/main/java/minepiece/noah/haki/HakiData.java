@@ -10,11 +10,12 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * Progression et état du Haki d'un joueur.
- * - Maîtrises : Armement 1 à 5 (avant-bras, bras, jambes, tête, corps entier), Observation 1 à 3, Rois 0 ou 1 (pour
- *   l'instant). Armement et Observation commencent au niveau 1, montent avec l'XP
+ * - Maîtrises : Armement 0 à 5 (durcissement des poings et des avant-bras de plus en plus solide : bonus et résistance), Observation 0 à 3, Rois 0 ou 1 (pour
+ *   l'instant). 0 = pas encore éveillé : AUCUN Haki au départ en survie (nouveau joueur, nouveau personnage) ; un Haki à 0
+ *   ne s'active pas et ne gagne pas d'XP. Une fois éveillé (/haki set, opérateurs), Armement et Observation montent avec l'XP
  *   (coups portés avec l'Armement, esquives réussies, temps d'Observation) ; le Haki des Rois est à 0 tant qu'il n'est
  *   pas éveillé (tirage rare au premier passage, ou /haki eveil), puis monte avec ses propres utilisations.
- * - En créatif (réglage creativeAllMastery) : tout est au niveau 3 pour tester toutes les techniques.
+ * - En créatif (réglage creativeAllMastery) : tout est au maximum pour tester toutes les techniques.
  */
 public final class HakiData {
 	public static final int ARM = 0;
@@ -27,13 +28,13 @@ public final class HakiData {
 	public static final int F_INFUSE = 8;
 	/** Haki des Rois maintenu (touche L enfoncée : éclairs qui assomment). */
 	public static final int F_KING_HOLD = 16;
-	/** Maîtrise maximale de chaque Haki (Armement 5 : avant-bras, bras, jambes, tête, corps entier ; Rois 1 pour l'instant). */
+	/** Maîtrise maximale de chaque Haki (Armement 5 : force du durcissement des poings ; Rois 1 pour l'instant). */
 	public static final int[] MAX = {5, 3, 1};
 
 	private static final String[] NAMES = {"Armement", "Observation", "Rois"};
 	private static final String[][] LEVELS = {
-			{"-", "Avant-bras", "Bras", "Jambes", "Tête", "Corps entier"},
-			{"-", "Détection des présences", "Esquives améliorées", "Vision du futur"},
+			{"Non éveillé", "Poings durcis", "Poings aguerris", "Poings d'acier", "Poings de fer noir", "Poings du maître"},
+			{"Non éveillé", "Détection des présences", "Esquives améliorées", "Vision du futur"},
 			{"Non éveillé", "Éclairs du Roi"}};
 
 	private HakiData() {}
@@ -46,13 +47,31 @@ public final class HakiData {
 		return LEVELS[type][Math.max(0, Math.min(MAX[type], mastery))];
 	}
 
-	/** Maîtrise enregistrée (sans le bonus du créatif). */
+	/** Maîtrise enregistrée (sans le bonus du créatif). Sans donnée (nouveau joueur) : 0 partout, aucun Haki éveillé. */
 	public static int storedMastery(Entity p, int type) {
 		Integer packed = p.getAttached(ModAttachments.HAKI_MASTERY);
 		if (packed == null) {
-			return type == KING ? 0 : 1;
+			return 0;
 		}
 		return Math.min(MAX[type], (packed >> (type * 4)) & 15);
+	}
+
+	/** Le Haki est éveillé (maîtrise 1 ou plus, ou créatif avec creativeAllMastery) : il peut s'activer. */
+	public static boolean unlocked(Player p, int type) {
+		return mastery(p, type) >= 1;
+	}
+
+	/**
+	 * Départ d'un nouveau personnage (menu de création) : Armement et Observation verrouillés (maîtrise et XP à 0). Le Haki
+	 * des Rois (tirage à la première connexion) n'est pas touché.
+	 */
+	public static void lockStarting(ServerPlayer p) {
+		p.setAttached(ModAttachments.HAKI_MASTERY, storedMastery(p, KING) << (KING * 4));
+		Long xp = p.getAttached(ModAttachments.HAKI_XP);
+		if (xp != null) {
+			p.setAttached(ModAttachments.HAKI_XP, xp & (0xFFFFFL << (KING * 20)));
+		}
+		refreshFlags(p);
 	}
 
 	/** Maîtrise utilisée par les techniques (créatif = 3 partout si le réglage est actif). */
@@ -81,7 +100,7 @@ public final class HakiData {
 	/** Ajoute de l'expérience ; passe au niveau suivant quand le seuil est atteint. */
 	public static void addXp(ServerPlayer p, int type, int amount) {
 		int m = storedMastery(p, type);
-		if (amount <= 0 || m >= MAX[type] || (type == KING && m == 0)) {
+		if (amount <= 0 || m >= MAX[type] || m == 0) {   // un Haki non éveillé ne progresse pas
 			return;
 		}
 		Long v = p.getAttached(ModAttachments.HAKI_XP);

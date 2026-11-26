@@ -259,10 +259,41 @@ public final class SukeAbilities {
 
 	// ------------------------------------------------------------------ tick
 
+	/**
+	 * Vraie invisibilité : l'effet vanilla ne fait que RÉDUIRE la portée de détection des monstres (ils voient encore un
+	 * joueur tout proche et gardent la cible qu'ils avaient déjà). Tant qu'un joueur est invisible grâce au fruit
+	 * (Disparition, Frappe fantôme, Voile), aucun monstre ne peut le prendre pour cible : chaque tick, les monstres qui
+	 * le ciblent dans 48 blocs l'oublient (cible classique ET mémoire d'attaque des monstres à cerveau, ex. piglins).
+	 */
+	private static void blindMobs(MinecraftServer server) {
+		boolean veil = !VEIL_UNTIL.isEmpty();
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (!p.hasEffect(MobEffects.INVISIBILITY)
+					|| !(INVISIBLE_UNTIL.containsKey(p.getUUID()) || DASHES.containsKey(p.getUUID()) || veil)) {
+				continue;
+			}
+			for (net.minecraft.world.entity.Mob mob : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+					p.getBoundingBox().inflate(48.0), m -> m.getTarget() == p || brainTargets(m, p))) {
+				mob.setTarget(null);
+				if (brainTargets(mob, p)) {
+					mob.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+				}
+				mob.getNavigation().stop();
+			}
+		}
+	}
+
+	/** Vrai si le cerveau du monstre gère la mémoire d'attaque ET vise ce joueur (les monstres simples ne l'ont pas). */
+	private static boolean brainTargets(net.minecraft.world.entity.Mob mob, ServerPlayer player) {
+		var type = net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET;
+		return mob.getBrain().hasMemoryValue(type) && mob.getBrain().getMemory(type).orElse(null) == player;
+	}
+
 	private static void tick(MinecraftServer server) {
 		if (INVISIBLE_UNTIL.isEmpty() && VEIL_UNTIL.isEmpty() && DASHES.isEmpty()) {
 			return;
 		}
+		blindMobs(server);
 		// Ruées
 		Iterator<Map.Entry<UUID, Dash>> dashes = DASHES.entrySet().iterator();
 		while (dashes.hasNext()) {

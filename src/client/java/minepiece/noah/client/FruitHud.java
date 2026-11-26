@@ -25,7 +25,7 @@ public final class FruitHud {
 			MinePiece.id("textures/gui/suke/vanish.png"),
 			MinePiece.id("textures/gui/suke/strike.png"),
 			MinePiece.id("textures/gui/suke/veil.png")};
-	private static final Identifier[] MERA_ICONS = icons("mera");
+	private static final Identifier[] MERA_ICONS = icons("mera", 4);
 	private static final Identifier[] HIE_ICONS = icons("hie");
 	private static final Identifier[] BOMU_ICONS = icons("bomu");
 	private static final Identifier[] SUPA_ICONS = icons("supa");
@@ -33,10 +33,17 @@ public final class FruitHud {
 	private static final Identifier[] ZUSHI_ICONS = icons("zushi");
 	private static final Identifier[] GORO_ICONS = icons("goro");
 	private static final Identifier[] ISHI_ICONS = icons("ishi");
+	private static final Identifier[] BARA_ICONS = icons("bara", 6);
+	private static final Identifier[] GURA_ICONS = icons("gura", 4);
+	private static final Identifier[] PHOENIX_ICONS = icons("phoenix");
 
 	private static Identifier[] icons(String prefix) {
-		Identifier[] out = new Identifier[3];
-		for (int i = 0; i < 3; i++) {
+		return icons(prefix, 3);
+	}
+
+	private static Identifier[] icons(String prefix, int n) {
+		Identifier[] out = new Identifier[n];
+		for (int i = 0; i < n; i++) {
 			out[i] = MinePiece.id("textures/gui/fruit/" + prefix + "_" + i + ".png");
 		}
 		return out;
@@ -53,6 +60,9 @@ public final class FruitHud {
 			case ZUSHI_ZUSHI_NO_MI -> ZUSHI_ICONS;
 			case GORO_GORO_NO_MI -> GORO_ICONS;
 			case ISHI_ISHI_NO_MI -> ISHI_ICONS;
+			case BARA_BARA_NO_MI -> BARA_ICONS;
+			case GURA_GURA_NO_MI -> GURA_ICONS;
+			case TORI_TORI_NO_MI_PHOENIX -> PHOENIX_ICONS;
 		};
 	}
 
@@ -68,13 +78,16 @@ public final class FruitHud {
 			case ZUSHI_ZUSHI_NO_MI -> 0xFFB45CFF;
 			case GORO_GORO_NO_MI -> 0xFF4AB8FF;
 			case ISHI_ISHI_NO_MI -> 0xFFB8A88A;
+			case BARA_BARA_NO_MI -> 0xFFFF6A3A;
+			case GURA_GURA_NO_MI -> 0xFFE8F4FF;
+			case TORI_TORI_NO_MI_PHOENIX -> 0xFF5EF2FF;
 		};
 	}
 	private static final int SIZE = 18;
 	private static final int GAP = 4;
 
-	private static final long[] READY_AT_NS = new long[DevilFruit.ABILITY_COUNT];
-	private static final long[] TOTAL_MS = {1, 1, 1};
+	private static final long[] READY_AT_NS = new long[DevilFruit.MAX_ABILITIES];
+	private static final long[] TOTAL_MS = {1, 1, 1, 1, 1, 1};
 
 	private FruitHud() {}
 
@@ -96,11 +109,16 @@ public final class FruitHud {
 		if (fruit == null) {
 			return;
 		}
-		int total = DevilFruit.ABILITY_COUNT * SIZE + (DevilFruit.ABILITY_COUNT - 1) * GAP;
+		int count = fruit.perPage();
+		int total = count * SIZE + (count - 1) * GAP;
 		int x0 = g.guiWidth() / 2 - 91 - 34 - total;
 		int y = g.guiHeight() - 2 - SIZE - 10;
-		for (int i = 0; i < DevilFruit.ABILITY_COUNT; i++) {
-			button(g, mc.font, fruit, x0 + i * (SIZE + GAP), y, i);
+		int page = fruit.pages() > 1 ? Math.min(AbilityKeys.page(), fruit.pages() - 1) : 0;
+		for (int i = 0; i < count && page * count + i < fruit.abilityCount(); i++) {
+			button(g, mc.font, fruit, x0 + i * (SIZE + GAP), y, page * count + i);
+		}
+		if (fruit.pages() > 1) {
+			g.text(mc.font, "Page " + (page + 1) + "/" + fruit.pages() + "  [" + AbilityKeys.pageLabel() + "]", x0, y - 11, accent(fruit), true);
 		}
 		if (fruit == DevilFruit.USHI_USHI_NO_MI) {
 			// Forme actuelle (la touche de transformation est modifiable dans les contrôles).
@@ -110,8 +128,41 @@ public final class FruitHud {
 				case minepiece.noah.ability.giraffe.GiraffeAnim.GIRAFFE -> "Girafe";
 				default -> "Humain";
 			};
-			g.text(mc.font, "Forme : " + form + "  [" + AbilityKeys.formLabel() + "]", x0, y - 11, 0xFFE8C98A, true);
+			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE8C98A);
 		}
+		if (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
+			var s = mc.player.getAttached(ModAttachments.PHOENIX);
+			int f = s == null ? 0 : s.form();
+			String form = switch (f) {
+				case minepiece.noah.ability.phoenix.PhoenixAnim.HYBRID -> "Hybride";
+				case minepiece.noah.ability.phoenix.PhoenixAnim.PHOENIX -> "Phénix";
+				default -> "Humaine";
+			};
+			int w = zoanBanner(g, mc.font, x0, y - 13, form, 0xFF5EF2FF);
+			// endurance de vol : fine jauge discrète sous le bandeau (seulement si elle n est pas pleine ou en vol)
+			Integer st = mc.player.getAttached(ModAttachments.PHOENIX_STAMINA);
+			boolean exhausted = st != null && st >= 2000;
+			float ratio = st == null ? 1.0F : Math.min(1000, st % 2000) / 1000.0F;
+			if (s != null && (s.flying() || ratio < 0.995F)) {
+				int bw = Math.max(w, 40);
+				g.fill(x0, y - 3, x0 + bw, y - 1, 0x99101820);
+				g.fill(x0, y - 3, x0 + Math.round(bw * ratio), y - 1, exhausted ? 0xFFE0503A : 0xFF5EF2FF);
+			}
+		}
+	}
+
+	/**
+	 * Petit bandeau discret de la forme des fruits Zoan (Humaine / Hybride / Phénix, Humain / Hybride / Girafe...), au-dessus
+	 * des techniques : fond sombre translucide, liseré de couleur, nom de la forme et touche de changement. Retourne la largeur.
+	 */
+	static int zoanBanner(GuiGraphicsExtractor g, Font font, int x, int y, String form, int accent) {
+		String key = "[" + AbilityKeys.formLabel() + "]";
+		int w = 6 + font.width(form) + 5 + font.width(key) + 4;
+		g.fill(x, y - 1, x + w, y + 9, 0x8C0A1620);
+		g.fill(x, y - 1, x + 2, y + 9, accent);
+		g.text(font, form, x + 6, y, accent, true);
+		g.text(font, key, x + 6 + font.width(form) + 5, y, 0xFF8A98A4, true);
+		return w;
 	}
 
 	private static void button(GuiGraphicsExtractor g, Font font, DevilFruit fruit, int x, int y, int slot) {
@@ -119,7 +170,9 @@ public final class FruitHud {
 		boolean ready = remainingMs <= 0;
 		float fraction = ready ? 0.0F : Math.min(1.0F, remainingMs / (float) TOTAL_MS[slot]);
 
-		if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI || fruit == DevilFruit.GORO_GORO_NO_MI || fruit == DevilFruit.ISHI_ISHI_NO_MI) {
+		if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI || fruit == DevilFruit.GORO_GORO_NO_MI || fruit == DevilFruit.ISHI_ISHI_NO_MI
+				|| fruit == DevilFruit.BARA_BARA_NO_MI || fruit == DevilFruit.GURA_GURA_NO_MI || fruit == DevilFruit.MERA_MERA_NO_MI
+				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
 			g.blit(RenderPipelines.GUI_TEXTURED, iconsOf(fruit)[slot], x, y, 0, 0, SIZE, SIZE, 16, 16, 16, 16);
 		} else {
@@ -139,7 +192,9 @@ public final class FruitHud {
 			g.text(font, t, x + (SIZE - font.width(t)) / 2, y + (SIZE - 8) / 2, 0xFFFFFFFF, true);
 		}
 		// Touche sous l'icône.
-		String key = AbilityKeys.label(slot);
+		// (4e case du Gura Gura no Mi : touche V, la même que le changement de forme des autres fruits)
+		int inPage = slot % fruit.perPage();
+		String key = inPage == 3 ? AbilityKeys.formLabel() : AbilityKeys.label(inPage);
 		g.text(font, key, x + (SIZE - font.width(key)) / 2, y + SIZE + 1, ready ? 0xFFB8FFF6 : 0xFF8A98A4, true);
 	}
 }

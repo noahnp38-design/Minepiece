@@ -53,6 +53,9 @@ public final class ZushiTerrain {
 		if (!level.getWorldBorder().isWithinBounds(pos)) {
 			return false;
 		}
+		if (minepiece.noah.world.village.SafeZone.isProtected(level, pos)) {
+			return false;   // zone sûre du village de départ : les fruits ne touchent pas au terrain
+		}
 		if (owner == null) {
 			return true;
 		}

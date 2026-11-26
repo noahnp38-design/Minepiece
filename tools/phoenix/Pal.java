@@ -1,0 +1,28 @@
+/** Palette du phénix (bleus des creux aux reflets, ors, serres). */
+public interface Pal {
+	int ABYSS = 0x081A45;
+	int DEEP = 0x0B2F6B;
+	int ROYAL = 0x1446A8;
+	int AZURE = 0x1E7FD8;
+	int LAGOON = 0x19A7D9;
+	int TURQ = 0x2ED3D0;
+	int CYAN = 0x5EF2FF;
+	int PALE = 0xB8FBFF;
+	int WHITE_BLUE = 0xE8FFFF;
+	int EMBER = 0x7A2E06;
+	int DARK_ORANGE = 0xB24A0C;
+	int ORANGE = 0xE9821B;
+	int GOLD = 0xF5B623;
+	int YELLOW = 0xFFD84A;
+	int CREAM = 0xFFF1A8;
+	int WHITE_GOLD = 0xFFFFF0;
+	int TALON_DARK = 0x7A4A0E;
+	int TALON = 0xC98A1A;
+	int TALON_MID = 0xE8B33A;
+	int TALON_LIGHT = 0xFFDD6A;
+	int CLAW = 0xEDE6D3;
+	int CLAW_DARK = 0x9C927C;
+	int[] BLUE_RAMP = {ABYSS, DEEP, ROYAL, AZURE, LAGOON, TURQ, CYAN, PALE, WHITE_BLUE};
+	int[] GOLD_RAMP = {EMBER, DARK_ORANGE, ORANGE, GOLD, YELLOW, CREAM, WHITE_GOLD};
+	int[] TALON_RAMP = {TALON_DARK, TALON, TALON_MID, TALON_LIGHT, CREAM};
+}

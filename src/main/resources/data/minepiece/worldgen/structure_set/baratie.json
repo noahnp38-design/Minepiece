@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 731904157,
+    "separation": 12,
+    "spacing": 36,
+    "exclusion_zone": {
+      "other_set": "minepiece:shells_town",
+      "chunk_count": 10
+    }
+  },
+  "structures": [
+    {
+      "structure": "minepiece:baratie",
+      "weight": 1
+    }
+  ]
+}

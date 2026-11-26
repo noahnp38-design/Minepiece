@@ -8,15 +8,15 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
- * Remplace le décor du menu principal par l'image MINEPIECE - PIRATE EDITION.
+ * Remplace le décor du menu principal par l'image SHOOKPIECE - PIRATE EDITION (source : tools/title/shookpiece_title.png).
  * Les boutons, les 3 icônes, le splash, la version et le copyright restent ceux de Minecraft :
  * ils sont dessinés par le jeu PAR-DESSUS cette image et restent donc pleinement fonctionnels.
  */
 public final class TitleBackground {
 	/** Image du décor. Pour la changer, remplace simplement ce fichier (même nom) et mets à jour les tailles ci-dessous. */
 	public static final Identifier TEXTURE = MinePiece.id("textures/gui/title/background.png");
-	public static final int TEXTURE_WIDTH = 1672;
-	public static final int TEXTURE_HEIGHT = 941;
+	public static final int TEXTURE_WIDTH = 1732;
+	public static final int TEXTURE_HEIGHT = 908;
 
 	/**
 	 * Quand la fenêtre n'a pas le même format que l'image, on rogne l'image (au lieu de la déformer).

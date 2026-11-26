@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/yoru",
+ "textures": {
+  "0": "minepiece:item/haki/yoru_king",
+  "particle": "minepiece:item/haki/yoru_king"
+ }
+}

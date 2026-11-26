@@ -19,6 +19,13 @@ public final class WadoShake {
 
 	private WadoShake() {}
 
+	/** Lance une secousse depuis le client (effets du boss Kuro). */
+	public static void start(int ticks, int strength) {
+		total = Math.max(1, ticks);
+		left = total;
+		intensity = strength;
+	}
+
 	public static void init() {
 		ClientPlayNetworking.registerGlobalReceiver(WadoShakePayload.TYPE, (payload, context) -> {
 			total = Math.max(1, payload.ticks());

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.Entity;
  */
 public final class HakiPose {
 	public static final int NONE = 0;
-	public static final int ARM_FOCUS = 1;       // concentration : poings serrés devant, le Haki recouvre les bras
+	public static final int ARM_FOCUS = 1;       // Armement : garde poings serrés pendant que le noir se propage (BusoTimeline)
 	public static final int OBS_FOCUS = 2;       // tête inclinée, yeux fermés, perception
 	public static final int KING_ROAR = 3;       // posture imposante, tête levée, torse bombé
 	public static final int DODGE_LEFT = 4;      // buste vers la gauche (attaque venant de la droite)
@@ -33,7 +33,7 @@ public final class HakiPose {
 	/** Durée (ticks) de chaque pose : même table côté client. */
 	public static int duration(int pose) {
 		return switch (pose & 15) {
-			case ARM_FOCUS -> 22;
+			case ARM_FOCUS -> BusoTimeline.POSE;
 			case OBS_FOCUS -> 18;
 			case KING_ROAR -> 32;
 			case DODGE_LEFT, DODGE_RIGHT, DODGE_BACK, DODGE_DUCK -> (pose & PERFECT) != 0 ? 14 : 11;

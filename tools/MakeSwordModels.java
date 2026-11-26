@@ -1,0 +1,1199 @@
+/*
+ * Modèles Blockbench des sabres : Yoru (Dracule Mihawk) et les quatre sabres de Roronoa Zoro (Yubashiri, Wado Ichimonji,
+ * Shisui, Sandai Kitetsu, tous construits comme Yubashiri), refaits d'après les références (répliques, anime, anciens modèles) :
+ * cubes au format libre (rotations quelconques, comme ACE et le bisento) et texture peinte ici, intégrée
+ * au .bbmodel. Le fichier s'ouvre tel quel dans Blockbench (Fichier > Ouvrir le modèle).
+ *
+ *   java tools/MakeSwordModels.java yoru        (depuis la racine du projet ; réutilise MakeAce.java du même dossier)
+ *   java tools/MakeSwordModels.java yubashiri   (et wado_ichimonji, shisui, sandai_kitetsu)
+ *   java tools/MakeSwordModels.java yoru <aperçu.png>   (écrit aussi des vues de face, de profil et de la garde)
+ *
+ * Produit tools/<nom>/<Nom>_ShookPiece.bbmodel et tools/<nom>/<nom>_texture.png. Ensuite :
+ *   java tools/MakeWeaponItem.java <nom>      -> modèle d'objet + texture du jeu
+ *   java tools/MakeBusoSwords.java <nom>      -> Haki de l'Armement et des Rois
+ *
+ * Repère Blockbench : l'épée est debout, lame vers +y, garde au centre (y = 0), dos de la lame côté -x, tranchant côté +x,
+ * plat de la lame face à ±z. Chaque tranche de lame a sa propre zone de texture (la vague de Haki part de la garde).
+ */
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+public class MakeSwordModels {
+	static final Path ROOT = Path.of(System.getProperty("user.dir"));
+	static final int TEX = 512;
+
+	/** Couleur d'un point de face : u de gauche à droite (vers +x sur les faces nord / sud), v de haut en bas, en unités. */
+	interface Paint { int at(double u, double v, double w, double h); }
+
+	static final String[] FACES = {"north", "east", "south", "west", "up", "down"};
+
+	static final class Box {
+		String name, group;
+		double[] from, to, origin, rot = {0, 0, 0};
+		final Map<String, Paint> paint = new LinkedHashMap<>();
+		final Map<String, String> key = new HashMap<>();      // zone de texture partagée
+		final Set<String> mirror = new HashSet<>();            // face nord : même image que la face sud, vue de derrière
+		final Map<String, int[]> uv = new HashMap<>();
+
+		Box rot(double x, double y, double z) { rot = new double[] {x, y, z}; return this; }
+		Box origin(double x, double y, double z) { origin = new double[] {x, y, z}; return this; }
+		/** Faces nord et sud : une seule image (sud), la face nord la montre dans le même sens le long de x. */
+		Box ns(Paint p) {
+			String k = "ns#" + System.identityHashCode(this);
+			paint.put("south", p); key.put("south", k);
+			paint.put("north", p); key.put("north", k); mirror.add("north");
+			return this;
+		}
+		Box face(String f, Paint p) { paint.put(f, p); return this; }
+		Box sides(Paint p) { for (String f : new String[] {"east", "west", "up", "down"}) paint.put(f, p); return this; }
+		Box all(Paint p) { for (String f : FACES) paint.put(f, p); return this; }
+		/** Toutes les faces dans une même zone (motif qui se répète : poignée...). */
+		Box allShared(String k, Paint p) { for (String f : FACES) { paint.put(f, p); key.put(f, k); } return this; }
+		Box sharedFaces(String k, Paint p, String... fs) { for (String f : fs) { paint.put(f, p); key.put(f, k); } return this; }
+		Box no(String... fs) { for (String f : fs) { paint.remove(f); key.remove(f); mirror.remove(f); } return this; }
+
+		double[] dims(String f) {
+			double sx = to[0] - from[0], sy = to[1] - from[1], sz = to[2] - from[2];
+			return switch (f) {
+				case "north", "south" -> new double[] {sx, sy};
+				case "east", "west" -> new double[] {sz, sy};
+				default -> new double[] {sx, sz};
+			};
+		}
+	}
+
+	final List<Box> boxes = new ArrayList<>();
+	final List<String> groups = new ArrayList<>();
+	String group = "";
+
+	Box box(String name, double x0, double y0, double z0, double x1, double y1, double z1) {
+		Box b = new Box();
+		b.name = name;
+		b.group = group;
+		b.from = new double[] {Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)};
+		b.to = new double[] {Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1)};
+		b.origin = new double[] {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2};
+		boxes.add(b);
+		if (!groups.contains(group)) groups.add(group);
+		return b;
+	}
+
+	/** Pavé centré en (cx, cy, cz), demi-tailles (hx, hy, hz). */
+	Box cbox(String name, double cx, double cy, double cz, double hx, double hy, double hz) {
+		return box(name, cx - hx, cy - hy, cz - hz, cx + hx, cy + hy, cz + hz);
+	}
+
+	// =================================================================================================== couleurs
+
+	static int argb(int a, double r, double g, double b) {
+		return (a << 24) | (cl(r) << 16) | (cl(g) << 8) | cl(b);
+	}
+	static int cl(double v) { return (int) Math.max(0, Math.min(255, Math.round(v))); }
+	static int hex(int h) { return 0xFF000000 | h; }
+	static int mix(int a, int b, double t) {
+		t = Math.max(0, Math.min(1, t));
+		int aa = a >>> 24, ba = b >>> 24;
+		return argb((int) Math.round(aa + (ba - aa) * t),
+				((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t,
+				((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t,
+				(a & 255) + ((b & 255) - (a & 255)) * t);
+	}
+	static int mul(int c, double f) {
+		return argb(c >>> 24, ((c >> 16) & 255) * f, ((c >> 8) & 255) * f, (c & 255) * f);
+	}
+	static final int CLEAR = 0x00000000;
+	static double smooth(double e0, double e1, double x) {
+		double t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+		return t * t * (3 - 2 * t);
+	}
+	static double hash(int x, int y, int s) {
+		int n = x * 374761393 + y * 668265263 + s * 1442695041;
+		n = (n ^ (n >>> 13)) * 1274126177;
+		return ((n ^ (n >>> 16)) & 0x7FFFFFFF) / (double) 0x7FFFFFFF;
+	}
+	/** Bruit de valeur lissé (0..1). */
+	static double noise(double x, double y, int s) {
+		int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
+		double fx = x - xi, fy = y - yi;
+		fx = fx * fx * (3 - 2 * fx);
+		fy = fy * fy * (3 - 2 * fy);
+		double a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+		return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+	}
+	static int grain(int c, double u, double v, double amount, int seed) {
+		double n = noise(u * 9, v * 9, seed) * 0.6 + noise(u * 23, v * 23, seed + 7) * 0.4;
+		return mul(c, 1 + (n - 0.5) * amount);
+	}
+
+	// =================================================================================================== motifs
+
+	/** Distance d'un point à une ligne brisée (points x, y alternés). */
+	static double dist(double[] pts, double x, double y) {
+		double best = 1e9;
+		for (int i = 0; i + 3 < pts.length; i += 2) {
+			double ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
+			if (Math.min(ax, bx) - 0.6 > x || Math.max(ax, bx) + 0.6 < x) continue;
+			double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+			double t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+			double ex = ax + t * dx - x, ey = ay + t * dy - y;
+			best = Math.min(best, ex * ex + ey * ey);
+		}
+		return Math.sqrt(best);
+	}
+
+	/** Écriture en boucles (trochoïde) le long d'une bande : x de x0 à x1, centrée en yc, demi-hauteur a. */
+	static double[] script(double x0, double x1, double yc, double a, double pitch, double phase) {
+		List<Double> l = new ArrayList<>();
+		double k = pitch / (2 * Math.PI);
+		for (double t = phase; ; t += 0.08) {
+			double x = x0 + k * t - 0.55 * a * Math.sin(t) - k * phase;
+			if (x > x1) break;
+			double y = yc + a * Math.cos(t) * (0.75 + 0.25 * Math.sin(t * 0.37 + 1.3));
+			l.add(x); l.add(y);
+		}
+		double[] r = new double[l.size()];
+		for (int i = 0; i < r.length; i++) r[i] = l.get(i);
+		return r;
+	}
+
+	/** Gravure : creux sombre, liseré clair dessous (relief éclairé par le haut). */
+	static int engrave(int base, double d, double dBelow, double lw, int dark, int light) {
+		if (d < lw) return mix(base, dark, 0.85 * (1 - smooth(lw * 0.5, lw, d)) + 0.15);
+		if (dBelow < lw * 0.8) return mix(base, light, 0.55);
+		return base;
+	}
+
+	// =================================================================================================== pierres
+
+	/** Pierre ronde (fond transparent hors du disque) : facettes, bord sombre, reflet. */
+	static Paint gem(int light, int base, int dark) {
+		return (u, v, w, h) -> {
+			double r = Math.min(w, h) / 2, x = (u - w / 2) / r, y = (v - h / 2) / r, d = Math.hypot(x, y);
+			if (d > 1.0) return CLEAR;
+			double ang = Math.atan2(y, x);
+			double facet = 0.5 + 0.5 * Math.cos(ang * 4 + (d < 0.5 ? 0.8 : 0));
+			int c = mix(base, light, Math.max(0, 0.55 - 0.6 * Math.hypot(x + 0.3, y + 0.35)) + facet * 0.18);
+			c = mix(c, dark, smooth(0.62, 1.0, d) * 0.85);
+			if (Math.hypot(x + 0.38, y + 0.38) < 0.2) c = mix(c, hex(0xFFFFFF), 0.85);
+			else if (Math.hypot(x - 0.35, y - 0.4) < 0.14) c = mix(c, light, 0.6);
+			return c;
+		};
+	}
+
+	/** Sertissure : disque d'or avec un filet sombre au bord. */
+	static Paint setting(int gl, int gb, int gd) {
+		return (u, v, w, h) -> {
+			double r = Math.min(w, h) / 2, x = (u - w / 2) / r, y = (v - h / 2) / r, d = Math.hypot(x, y);
+			if (d > 1.0) return CLEAR;
+			int c = mix(gb, gl, 0.5 - 0.5 * (x + y) * 0.7);
+			if (d > 0.84) c = mix(c, gd, 0.8);
+			return c;
+		};
+	}
+
+	/** Pierre sertie sur une face : sertissure, pierre, petit dôme (vers +z si front, vers -z sinon). */
+	void jewel(String name, double cx, double cy, double zFace, boolean front, double dia, int[] stone, int[] gold) {
+		double s = front ? 1 : -1;
+		double r = dia / 2;
+		Box set = box(name + " - sertissure", cx - r - 0.18, cy - r - 0.18, zFace, cx + r + 0.18, cy + r + 0.18, zFace + s * 0.12);
+		set.face(front ? "south" : "north", setting(gold[0], gold[1], gold[2]));
+		Box g = box(name, cx - r, cy - r, zFace, cx + r, cy + r, zFace + s * 0.3);
+		g.face(front ? "south" : "north", gem(stone[0], stone[1], stone[2]));
+		Box dome = box(name + " - dôme", cx - r * 0.62, cy - r * 0.62, zFace, cx + r * 0.62, cy + r * 0.62, zFace + s * 0.42);
+		dome.face(front ? "south" : "north", gem(stone[0], mix(stone[1], stone[0], 0.25), stone[1]));
+	}
+
+	// =================================================================================================== YORU
+
+	static final int[] Y_GOLD = {hex(0xE6CB78), hex(0xB8963F), hex(0x5E4818)};
+	static final int[] SAPHIR = {hex(0x9CC8FF), hex(0x1F4FD0), hex(0x081A66)};
+	static final int[] EMERAUDE = {hex(0x8CF0C0), hex(0x169A64), hex(0x064028)};
+
+	/** Or ancien : dégradé (bombé), brossé, filet sombre sur le bord. */
+	static Paint gold(int[] g, double edge) {
+		return (u, v, w, h) -> {
+			double t = v / h;
+			double prof = 1 - Math.abs(t - 0.42) * 2;
+			int c = mix(g[1], g[0], 0.15 + 0.6 * Math.pow(Math.max(0, prof), 0.8));
+			c = mix(c, g[2], smooth(0.75, 1.0, t) * 0.35);
+			c = grain(c, u * 0.4, v * 3, 0.12, 11);
+			double e = Math.min(Math.min(u, w - u), Math.min(v, h - v));
+			if (e < edge) c = mix(c, g[2], 0.75);
+			else if (e < edge * 2) c = mix(c, g[0], 0.3);
+			return c;
+		};
+	}
+
+	void yoru() {
+		final double L = 66;               // longueur de lame (de la garde à la pointe)
+		final double BZ = 0.3;             // demi-épaisseur de la lame
+		Paint goldBar = gold(Y_GOLD, 0.11);
+
+		// ---- lame : tranches qui suivent le dos courbé, le tranchant (côté +x) s'élargit vers la pointe
+		group = "Lame";
+		double[] T = slices(MakeSwordModels::yoruWidth, 58, L);
+		int N = T.length - 1;
+		for (int i = 0; i < N; i++) {
+			double ta = T[i], tb = T[i + 1], tm = (ta + tb) / 2;
+			double[] A = {yoruSpine(ta), ta * L}, B = {yoruSpine(tb), tb * L};
+			double dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+			double wm = yoruWidth(tm);
+			if (wm < 0.05) continue;
+			double nx = dy / len, ny = -dx / len;
+			double cx = (A[0] + B[0]) / 2 + nx * wm / 2, cy = (A[1] + B[1]) / 2 + ny * wm / 2;
+			double half = len / 2 + (i == 0 ? 0.6 : 0.12);
+			double s0 = ta * L, s1 = tb * L;
+			final double fw = wm;
+			Box b = cbox(String.format(Locale.ROOT, "Lame %02d", i + 1), cx, cy, 0, wm / 2, half, BZ - 0.01 * (i % 3));
+			b.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
+			b.ns((u, v, w, h) -> yoruBlade(u, v, w, h, fw, s1 - v * (s1 - s0) / h));
+			b.face("east", (u, v, w, h) -> grain(hex(0x9AA3B0), u, v, 0.1, 3));
+			b.face("west", (u, v, w, h) -> grain(hex(0x252A35), u, v, 0.1, 4));
+			if (i == N - 1) b.face("up", (u, v, w, h) -> hex(0x7C8592));
+		}
+
+		// ---- plaque dorée sur le talon de la lame, une pierre à chaque bout (deux faces)
+		group = "Plaque de lame";
+		Box pl = box("Plaque dorée du talon", -0.72, 1.2, -BZ - 0.14, 0.72, 17.4, BZ + 0.14);
+		pl.ns((u, v, w, h) -> {
+			int c = goldBar.at(u, v, w, h);
+			double inX = 0.26, inY = 1.55;
+			if (u > inX && u < w - inX && v > inY && v < h - inY) {
+				int rec = grain(hex(0x2A2416), u, v, 0.2, 5);
+				double wave = w / 2 + 0.2 * Math.sin((v - inY) * 2.6);
+				double d = Math.abs(u - wave);
+				c = d < 0.07 ? mix(Y_GOLD[0], Y_GOLD[1], 0.4) : d < 0.12 ? mix(rec, Y_GOLD[1], 0.5) : rec;
+			}
+			return c;
+		});
+		pl.sides(goldBar);
+		for (int side = 0; side < 2; side++) {
+			boolean f = side == 0;
+			double z = f ? BZ + 0.14 : -BZ - 0.14;
+			jewel("Pierre bleue de plaque (bas" + (f ? ", avant)" : ", arrière)"), 0, 2.15, z, f, 0.9, SAPHIR, Y_GOLD);
+			jewel("Pierre bleue de plaque (haut" + (f ? ", avant)" : ", arrière)"), 0, 16.45, z, f, 0.9, SAPHIR, Y_GOLD);
+		}
+
+		// ---- garde : traverse gravée, extrémités en croissant (cornes recourbées vers l'extérieur), pierres
+		group = "Garde";
+		final double BH = 1.6, BD = 0.8, BX = 12.4;
+		Box bar = box("Traverse gravée", -BX, -BH, -BD, BX, BH, BD);
+		double[] scriptTop = script(0.2, 2 * BX - 0.2, BH * 0.95, BH * 0.42, 1.05, 0.0);
+		bar.ns((u, v, w, h) -> {
+			int c = goldBar.at(u, v, w, h);
+			if (v < 0.32 || v > h - 0.32) return c;
+			// bande gravée entre deux filets
+			if (Math.abs(v - 0.42) < 0.06 || Math.abs(v - (h - 0.42)) < 0.06) return mix(c, Y_GOLD[2], 0.7);
+			double d = dist(scriptTop, u, v), db = dist(scriptTop, u, v - 0.09);
+			return engrave(c, d, db, 0.075, hex(0x3A2C0E), Y_GOLD[0]);
+		});
+		bar.sides(goldBar);
+		for (int s = -1; s <= 1; s += 2) {
+			String cote = s < 0 ? "gauche" : "droite";
+			final int sgn = s;
+			double ex = s * 12.95;
+			Box stem = box("Extrémité " + cote, ex - 0.68, -2.1, -0.72, ex + 0.68, 2.1, 0.72);
+			stem.ns((u, v, w, h) -> {
+				int c = goldBar.at(u, v, w, h);
+				// volute en C
+				double cx = w / 2, cy = h / 2;
+				double d = Math.abs(Math.hypot((u - cx) * 1.3, v - cy) - 0.75);
+				double ang = Math.atan2(v - cy, (u - cx) * sgn);
+				if (d < 0.08 && Math.abs(ang) > 0.9) return mix(c, hex(0x3A2C0E), 0.8);
+				return c;
+			});
+			stem.sides(goldBar);
+			for (int up = -1; up <= 1; up += 2) {
+				// corne : trois segments qui s'ouvrent vers l'extérieur
+				double px = ex, py = up * 1.55;
+				double[] ang = {14, 38, 64}, len = {1.35, 1.25, 1.15}, wid = {1.25, 1.0, 0.72};
+				for (int k = 0; k < 3; k++) {
+					double a = Math.toRadians(ang[k]);
+					double dx = s * Math.sin(a), dy = up * Math.cos(a);
+					double cx = px + dx * len[k] / 2, cy = py + dy * len[k] / 2;
+					Box hb = cbox("Corne " + cote + (up > 0 ? " haute " : " basse ") + (k + 1), cx, cy, 0, wid[k] / 2, len[k] / 2 + 0.18, 0.62 - 0.06 * k);
+					hb.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
+					final int kk = k;
+					hb.ns((u, v, w, h) -> {
+						int c = goldBar.at(u, v, w, h);
+						if (kk < 2 && Math.abs(u - w * 0.5) < 0.06) c = mix(c, hex(0x3A2C0E), 0.6);
+						return c;
+					});
+					hb.sides(goldBar);
+					px += dx * len[k];
+					py += dy * len[k];
+				}
+			}
+		}
+		for (int side = 0; side < 2; side++) {
+			boolean f = side == 0;
+			double z = f ? BD : -BD;
+			String sf = f ? " (avant)" : " (arrière)";
+			jewel("Saphir central" + sf, 0, 0, z, f, 2.0, SAPHIR, Y_GOLD);
+			for (int s = -1; s <= 1; s += 2) {
+				String c = s < 0 ? " gauche" : " droite";
+				jewel("Petit saphir" + c + sf, s * 1.75, 0, z, f, 1.05, SAPHIR, Y_GOLD);
+				jewel("Émeraude" + c + sf, s * 10.25, 0, z, f, 0.95, EMERAUDE, Y_GOLD);
+				jewel("Saphir d'extrémité" + c + sf, s * 11.75, 0, z, f, 1.45, SAPHIR, Y_GOLD);
+			}
+		}
+
+		// ---- poignée blanche (huit pans : deux pavés, dont un tourné de 45°), virole dorée, pommeau saphir
+		group = "Poignée";
+		Paint wrap = (u, v, w, h) -> {
+			double shade = 0.86 + 0.14 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			double band = ((v + u * 0.55) / 1.3) % 1.0;
+			if (band < 0) band += 1;
+			int c = hex(0xF0EEE6);
+			if (band < 0.09) c = hex(0xB5B1A6);
+			else if (band < 0.2) c = mix(c, hex(0xFFFFFF), 0.5);
+			else if (band > 0.85) c = mix(c, hex(0xD8D5CC), (band - 0.85) / 0.15);
+			return grain(mul(c, shade), u, v, 0.08, 6);
+		};
+		box("Poignée blanche", -1.22, -25.6, -1.22, 1.22, -1.6, 1.22).allShared("yoru_poignee", wrap).no("up", "down");
+		box("Poignée blanche (pans)", -1.22, -25.6, -1.22, 1.22, -1.6, 1.22).rot(0, 45, 0).allShared("yoru_poignee", wrap).no("up", "down");
+		Paint collar = (u, v, w, h) -> {
+			int c = gold(Y_GOLD, 0.06).at(u, v, w, h);
+			if (Math.abs(v - h * 0.3) < 0.07 || Math.abs(v - h * 0.7) < 0.07) c = mix(c, Y_GOLD[2], 0.7);
+			return c;
+		};
+		box("Virole dorée", -1.42, -27.5, -1.42, 1.42, -25.5, 1.42).allShared("yoru_virole", collar);
+		box("Virole dorée (pans)", -1.42, -27.5, -1.42, 1.42, -25.5, 1.42).rot(0, 45, 0).allShared("yoru_virole", collar);
+		Paint pommel = (u, v, w, h) -> {
+			double t = v / h, x = u / w;
+			int c = mix(SAPHIR[1], SAPHIR[0], Math.max(0, 0.7 - Math.hypot(x - 0.35, t - 0.3) * 1.4));
+			c = mix(c, SAPHIR[2], smooth(0.55, 1.0, t) * 0.8);
+			if (Math.hypot(x - 0.3, t - 0.25) < 0.1) c = mix(c, hex(0xFFFFFF), 0.8);
+			return c;
+		};
+		box("Pommeau saphir", -1.22, -29.4, -1.22, 1.22, -27.5, 1.22).allShared("yoru_pommeau", pommel);
+		box("Pommeau saphir (pans)", -1.22, -29.4, -1.22, 1.22, -27.5, 1.22).rot(0, 45, 0).allShared("yoru_pommeau", pommel);
+		box("Pommeau saphir (bout)", -0.8, -30.2, -0.8, 0.8, -29.3, 0.8).allShared("yoru_pommeau_bout", pommel);
+		box("Pommeau saphir (bout, pans)", -0.8, -30.2, -0.8, 0.8, -29.3, 0.8).rot(0, 45, 0).allShared("yoru_pommeau_bout", pommel);
+	}
+
+
+	/**
+	 * Découpage de la lame (t de 0 à 1) : n tranches plus serrées vers la pointe, puis chaque tranche est coupée en deux tant
+	 * que la largeur y change de plus de 0,18 (pointe, kissaki : pas de marches d'escalier sur le tranchant).
+	 */
+	static double[] slices(java.util.function.DoubleUnaryOperator width, int n, double L) {
+		List<Double> t = new ArrayList<>();
+		for (int i = 0; i <= n; i++) t.add(tOf(i / (double) n));
+		for (int pass = 0; pass < 5; pass++) {
+			List<Double> r = new ArrayList<>();
+			r.add(t.get(0));
+			for (int i = 1; i < t.size(); i++) {
+				double a = t.get(i - 1), b = t.get(i);
+				if (Math.abs(width.applyAsDouble(a) - width.applyAsDouble(b)) > 0.18 && (b - a) * L > 0.25) r.add((a + b) / 2);
+				r.add(b);
+			}
+			t = r;
+		}
+		double[] out = new double[t.size()];
+		for (int i = 0; i < out.length; i++) out[i] = t.get(i);
+		return out;
+	}
+	/** Répartition des tranches : plus serrées vers la pointe. */
+	static double tOf(double x) { return 1 - Math.pow(1 - x, 1.35); }
+
+	/** Dos de Yoru (côté -x) : droit près de la garde, puis se recourbe vers -x jusqu'à la pointe. */
+	static double yoruSpine(double t) { return -1.7 - 11.5 * Math.pow(t, 2.6); }
+
+	/** Largeur de Yoru : étroite à la garde, large aux trois quarts, le tranchant remonte en arc jusqu'à la pointe. */
+	static double yoruWidth(double t) {
+		final double W0 = 3.4, WM = 7.2, TM = 0.74;
+		if (t <= TM) return W0 + (WM - W0) * Math.pow(Math.sin(Math.PI / 2 * t / TM), 1.4);
+		double k = (t - TM) / (1 - TM);
+		return WM * Math.sqrt(Math.max(0, 1 - k * k));
+	}
+
+	/** Lame noire de Yoru : reflets bleutés, biseau gris vers le tranchant (+x), fil clair. */
+	static int yoruBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u;                       // distance au tranchant
+		double bevel = Math.max(0.55, fullW * 0.2);
+		int body = mix(hex(0x12141A), hex(0x1E2331), 0.35 + 0.4 * Math.sin(Math.PI * u / w * 0.8));
+		body = mix(body, hex(0x2B3242), 0.25 * smooth(0.4, 0.0, Math.abs(u / w - 0.28)));
+		body = grain(body, s * 0.25, u * 0.25, 0.18, 2);
+		int c = body;
+		if (e < bevel) c = mix(hex(0x3A414E), hex(0x6E7684), 1 - e / bevel);
+		if (e < bevel && e > bevel - 0.08) c = mix(c, hex(0x0D0F14), 0.6);
+		if (e < 0.16) c = hex(0xA7B0BC);
+		if (u < 0.1) c = mix(c, hex(0x3A4252), 0.5);
+		return c;
+	}
+
+	// =================================================================================================== YUBASHIRI
+
+	static final int[] B_GOLD = {hex(0xDCCB7E), hex(0xA8994E), hex(0x5A4F22)};
+
+	void yubashiri() {
+		final double L = 64, BZ = 0.28;
+		Paint brass = gold(B_GOLD, 0.08);
+
+		// ---- lame : noire, hamon blanc ondulé le long du tranchant (+x), kissaki
+		group = "Lame";
+		double[] T = slices(MakeSwordModels::yubaWidth, 52, L);
+		int N = T.length - 1;
+		for (int i = 0; i < N; i++) {
+			double ta = T[i], tb = T[i + 1], tm = (ta + tb) / 2;
+			double[] A = {yubaSpine(ta), ta * L}, B = {yubaSpine(tb), tb * L};
+			double dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+			double wm = yubaWidth(tm);
+			if (wm < 0.05) continue;
+			double nx = dy / len, ny = -dx / len;
+			double cx = (A[0] + B[0]) / 2 + nx * wm / 2, cy = (A[1] + B[1]) / 2 + ny * wm / 2;
+			double half = len / 2 + (i == 0 ? 0.6 : 0.12);
+			double s0 = ta * L, s1 = tb * L;
+			final double fw = wm;
+			Box b = cbox(String.format(Locale.ROOT, "Lame %02d", i + 1), cx, cy, 0, wm / 2, half, BZ - 0.01 * (i % 3));
+			b.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
+			b.ns((u, v, w, h) -> yubaBlade(u, v, w, h, fw, s1 - v * (s1 - s0) / h));
+			b.face("east", (u, v, w, h) -> grain(hex(0xE4E8EC), u, v, 0.06, 3));
+			b.face("west", (u, v, w, h) -> grain(hex(0x2A2D33), u, v, 0.1, 4));
+			if (i == N - 1) b.face("up", (u, v, w, h) -> hex(0xC9CED4));
+		}
+
+		// ---- habaki (laiton guilloché), seppa, tsuba en croix ajourée
+		group = "Habaki et tsuba";
+		Paint knurl = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			double a = ((u + v) / 0.32) % 1.0, b = ((u - v + 100) / 0.32) % 1.0;
+			if (a < 0.2 || b < 0.2) c = mix(c, B_GOLD[2], 0.45);
+			else if (a < 0.35 || b < 0.35) c = mix(c, B_GOLD[0], 0.3);
+			return c;
+		};
+		Box hab = box("Habaki guilloché", -1.78, -0.2, -0.62, 1.78, 2.7, 0.62);
+		hab.ns(knurl);
+		hab.sides(brass);
+		Paint seppa = gold(B_GOLD, 0.04);
+		box("Seppa (lame)", -1.95, -0.35, -1.45, 1.95, -0.2, 1.45).all(seppa);
+		box("Seppa (poignée)", -1.85, -1.45, -1.35, 1.85, -1.3, 1.35).all(seppa);
+		// tsuba : plaque en croix (deux barres) ; ses grandes faces (haut / bas) portent les jours en demi-lune
+		final double TA = 3.25, TB = 2.0;
+		Paint tsubaFaceX = tsuba(brass, TA, TB, true);
+		Paint tsubaFaceZ = tsuba(brass, TA, TB, false);
+		Box tx = box("Tsuba (bras gauche-droite)", -TA, -1.3, -TB, TA, -0.35, TB);
+		tx.face("up", tsubaFaceX).face("down", tsubaFaceX).face("north", brass).face("south", brass).face("east", brass).face("west", brass);
+		Box tz = box("Tsuba (bras avant-arrière)", -TB, -1.28, -TA, TB, -0.37, TA);
+		tz.face("up", tsubaFaceZ).face("down", tsubaFaceZ).face("north", brass).face("south", brass).face("east", brass).face("west", brass);
+
+		// ---- poignée : tressage noir, fuchi, bague dorée, menuki, kashira
+		group = "Poignée";
+		Paint ito = (u, v, w, h) -> {
+			double shade = 0.8 + 0.2 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			double p = 0.5;
+			double a = ((v + u) / p) % 1.0, b = ((v - u + 100) / p) % 1.0;
+			boolean cellA = ((int) Math.floor((v + u) / p) + (int) Math.floor((v - u + 100) / p)) % 2 == 0;
+			double ridge = cellA ? Math.sin(Math.PI * a) : Math.sin(Math.PI * b);
+			int c = mix(hex(0x0E0F11), hex(0x3A3C42), 0.15 + 0.6 * ridge * ridge);
+			return grain(mul(c, shade), u, v, 0.12, 8);
+		};
+		box("Tsuka tressée", -1.28, -25.6, -0.85, 1.28, -1.45, 0.85).allShared("yuba_tsuka", ito).no("up", "down");
+		box("Tsuka tressée (arrondi)", -1.02, -25.6, -1.08, 1.02, -1.45, 1.08).allShared("yuba_tsuka", ito).no("up", "down");
+		Paint ring = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(v - h / 2) < 0.06) c = mix(c, B_GOLD[2], 0.6);
+			return c;
+		};
+		box("Fuchi", -1.4, -2.7, -0.98, 1.4, -1.45, 0.98).allShared("yuba_fuchi", ring);
+		box("Fuchi (arrondi)", -1.14, -2.7, -1.2, 1.14, -1.45, 1.2).allShared("yuba_fuchi", ring);
+		box("Bague dorée", -1.36, -9.3, -0.93, 1.36, -8.4, 0.93).allShared("yuba_bague", ring);
+		box("Bague dorée (arrondi)", -1.1, -9.3, -1.16, 1.1, -8.4, 1.16).allShared("yuba_bague", ring);
+		for (int side = 0; side < 2; side++) {
+			boolean f = side == 0;
+			double z = f ? 1.08 : -1.08;
+			Box rv = box("Mekugi doré" + (f ? " (avant)" : " (arrière)"), -0.42, -15.2, z, 0.42, -14.36, z + (f ? 0.14 : -0.14));
+			rv.face(f ? "south" : "north", setting(B_GOLD[0], B_GOLD[1], B_GOLD[2]));
+			Box rv2 = box("Mekugi doré (dôme" + (f ? ", avant)" : ", arrière)"), -0.26, -15.04, z, 0.26, -14.52, z + (f ? 0.22 : -0.22));
+			rv2.face(f ? "south" : "north", setting(B_GOLD[0], mix(B_GOLD[1], B_GOLD[0], 0.4), B_GOLD[1]));
+		}
+		Paint kashira = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(u - w / 2) < 0.32 && v > h * 0.45 && v < h - 0.15) c = mix(c, hex(0x1A1708), 0.8);
+			return c;
+		};
+		Box ka = box("Kashira", -1.36, -27.4, -0.92, 1.36, -25.5, 0.92);
+		ka.ns(kashira);
+		ka.sides(brass);
+		box("Kashira (arrondi)", -1.1, -27.4, -1.14, 1.1, -25.5, 1.14).all(brass);
+		box("Kashira (bout)", -0.95, -27.75, -0.75, 0.95, -27.3, 0.75).all(brass);
+	}
+
+	/** Face de la tsuba : bord en relief, jours en demi-lune dans chaque bras, trou de soie au centre. */
+	static Paint tsuba(Paint brass, double ta, double tb, boolean alongX) {
+		return (u, v, w, h) -> {
+			// coordonnées centrées : a le long du bras, b en travers
+			double a = (alongX ? u - w / 2 : v - h / 2), b = (alongX ? v - h / 2 : u - w / 2);
+			int c = brass.at(u, v, w, h);
+			double edge = Math.min(Math.min(u, w - u), Math.min(v, h - v));
+			if (edge < 0.22) c = mix(c, B_GOLD[0], 0.35);
+			if (edge < 0.08) c = mix(c, B_GOLD[2], 0.7);
+			// jours : demi-disque, côté plat vers le centre
+			double ax = Math.abs(a), r = 0.62;
+			if (ax > 2.05 && ax < 2.05 + r && Math.hypot(ax - 2.05, b) < r) return mix(hex(0x0B0A06), c, 0.12);
+			if (ax > 2.0 && ax < 2.12 && Math.abs(b) < r + 0.1) c = mix(c, B_GOLD[2], 0.6);
+			return c;
+		};
+	}
+
+	static double yubaSpine(double t) { return -1.5 - 3.0 * Math.pow(t, 1.7); }
+
+	static double yubaWidth(double t) {
+		final double TK = 0.935;
+		double base = 3.0 - 0.5 * t;
+		if (t <= TK) return base;
+		double k = (t - TK) / (1 - TK);
+		return base * Math.sqrt(Math.max(0, 1 - k * k));
+	}
+
+	/** Lame de Yubashiri : acier noir, arête (shinogi), hamon blanc en festons le long du tranchant. */
+	static int yubaBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u;
+		double hamon = fullW * 0.27 + fullW * 0.16 * Math.abs(Math.sin(Math.PI * s / 2.05));
+		int body = u < w * 0.36 ? hex(0x1B1D22) : hex(0x272A31);
+		body = grain(body, s * 0.3, u * 0.3, 0.16, 2);
+		if (Math.abs(u - w * 0.36) < 0.07) body = hex(0x41454E);
+		int c = body;
+		if (e < hamon + 0.07) {
+			int white = mix(hex(0xB9BEC6), hex(0xE9ECEF), smooth(hamon, 0.0, e));
+			white = grain(white, s * 0.5, u * 0.5, 0.08, 9);
+			c = mix(body, white, smooth(hamon + 0.07, hamon - 0.05, e));
+		}
+		if (e < 0.12) c = hex(0xF6F8FA);
+		return c;
+	}
+
+	// =================================================================================================== sabres de Zoro
+	// Wado Ichimonji, Shisui, Sandai Kitetsu : même construction que Yubashiri (lame en tranches, habaki, seppa, tsuba,
+	// tsuka tressée à deux pavés, fuchi, bague, menuki, kashira), avec les couleurs, le hamon et la garde de chaque sabre.
+
+	interface BladePaint { int at(double u, double v, double w, double h, double fullW, double s); }
+	interface XZPaint { int at(double x, double z); }
+
+	static final int[] W_GOLD = {hex(0xE6D27C), hex(0xB79F45), hex(0x5C4C1C)};
+	static final int[] S_GOLD = {hex(0xD4B468), hex(0xA88A52), hex(0x5F4E2F)};   // ors de la texture d'origine de Shisui
+	static final int[] K_GOLD = {hex(0xF2C564), hex(0xC48F30), hex(0x5E3D10)};
+
+	static double katanaWidth(double t, double w0, double w1) {
+		final double TK = 0.935;
+		double base = w0 + (w1 - w0) * t;
+		if (t <= TK) return base;
+		double k = (t - TK) / (1 - TK);
+		return base * Math.sqrt(Math.max(0, 1 - k * k));
+	}
+
+	/** Lame de katana : dos côté -x (courbure sori vers -x), tranchant côté +x, kissaki arrondi. */
+	void katanaBlade(double L, double sori, double w0, double w1, BladePaint bp, int edge, int spine, int tip) {
+		final double BZ = 0.28;
+		group = "Lame";
+		double[] T = slices(t -> katanaWidth(t, w0, w1), 52, L);
+		int N = T.length - 1;
+		for (int i = 0; i < N; i++) {
+			double ta = T[i], tb = T[i + 1], tm = (ta + tb) / 2;
+			double[] A = {-w0 / 2 - sori * Math.pow(ta, 1.7), ta * L}, B = {-w0 / 2 - sori * Math.pow(tb, 1.7), tb * L};
+			double dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+			double wm = katanaWidth(tm, w0, w1);
+			if (wm < 0.05) continue;
+			double nx = dy / len, ny = -dx / len;
+			double cx = (A[0] + B[0]) / 2 + nx * wm / 2, cy = (A[1] + B[1]) / 2 + ny * wm / 2;
+			double half = len / 2 + (i == 0 ? 0.6 : 0.12);
+			double s0 = ta * L, s1 = tb * L;
+			final double fw = wm;
+			Box b = cbox(String.format(Locale.ROOT, "Lame %02d", i + 1), cx, cy, 0, wm / 2, half, BZ - 0.01 * (i % 3));
+			b.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
+			b.ns((u, v, w, h) -> bp.at(u, v, w, h, fw, s1 - v * (s1 - s0) / h));
+			b.face("east", (u, v, w, h) -> grain(edge, u, v, 0.06, 3));
+			b.face("west", (u, v, w, h) -> grain(spine, u, v, 0.1, 4));
+			if (i == N - 1) b.face("up", (u, v, w, h) -> tip);
+		}
+	}
+
+	/** Habaki, seppa, tsuka (deux pavés), fuchi, bague, menuki (une face de chaque côté), kashira : cotes de Yubashiri. */
+	void katanaMounts(String nom, int[] g, Paint habakiFace, Paint itoFlat, Paint itoSide, Paint menuki, double menukiR) {
+		katanaMounts(nom, g, habakiFace, itoFlat, itoSide, menuki, menukiR, true, 1.95, 1.45);
+	}
+
+	/** Même chose ; menuki null : pas de menuki ; band : bague dorée au tiers de la tsuka ; seppa : demi-tailles du seppa côté lame. */
+	void katanaMounts(String nom, int[] g, Paint habakiFace, Paint itoFlat, Paint itoSide, Paint menuki, double menukiR, boolean band,
+			double seppaX, double seppaZ) {
+		Paint brass = gold(g, 0.08);
+		group = "Habaki et tsuba";
+		Box hab = box("Habaki", -1.78, -0.2, -0.62, 1.78, 2.7, 0.62);
+		hab.ns(habakiFace);
+		hab.sides(brass);
+		Paint seppa = gold(g, 0.04);
+		box("Seppa (lame)", -seppaX, -0.35, -seppaZ, seppaX, -0.2, seppaZ).all(seppa);
+		box("Seppa (poignée)", -seppaX + 0.1, -1.45, -seppaZ + 0.1, seppaX - 0.1, -1.3, seppaZ - 0.1).all(seppa);
+
+		group = "Poignée";
+		box("Tsuka tressée", -1.28, -25.6, -0.85, 1.28, -1.45, 0.85)
+				.sharedFaces(nom + "_tsuka", itoFlat, "north", "south").sharedFaces(nom + "_tsuka_cote", itoSide, "east", "west");
+		box("Tsuka tressée (arrondi)", -1.02, -25.6, -1.08, 1.02, -1.45, 1.08)
+				.sharedFaces(nom + "_tsuka", itoFlat, "north", "south").sharedFaces(nom + "_tsuka_cote", itoSide, "east", "west");
+		Paint ring = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(v - h / 2) < 0.06) c = mix(c, g[2], 0.6);
+			return c;
+		};
+		box("Fuchi", -1.4, -2.7, -0.98, 1.4, -1.45, 0.98).allShared(nom + "_fuchi", ring);
+		box("Fuchi (arrondi)", -1.14, -2.7, -1.2, 1.14, -1.45, 1.2).allShared(nom + "_fuchi", ring);
+		if (band) {
+			box("Bague dorée", -1.36, -9.3, -0.93, 1.36, -8.4, 0.93).allShared(nom + "_bague", ring);
+			box("Bague dorée (arrondi)", -1.1, -9.3, -1.16, 1.1, -8.4, 1.16).allShared(nom + "_bague", ring);
+		}
+		for (int side = 0; side < 2 && menuki != null; side++) {
+			boolean f = side == 0;
+			double z = f ? 1.08 : -1.08, yc = -14.78;
+			String sf = f ? " (avant)" : " (arrière)";
+			box("Menuki" + sf, -menukiR, yc - menukiR, z, menukiR, yc + menukiR, z + (f ? 0.14 : -0.14))
+					.face(f ? "south" : "north", menuki);
+			double r2 = Math.min(0.26, menukiR * 0.4);
+			box("Menuki (cœur" + (f ? ", avant)" : ", arrière)"), -r2, yc - r2, z, r2, yc + r2, z + (f ? 0.22 : -0.22))
+					.face(f ? "south" : "north", setting(g[0], mix(g[1], g[0], 0.4), g[1]));
+		}
+		Paint kashira = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(u - w / 2) < 0.32 && v > h * 0.45 && v < h - 0.15) c = mix(c, hex(0x1A1708), 0.8);
+			return c;
+		};
+		Box ka = box("Kashira", -1.36, -27.4, -0.92, 1.36, -25.5, 0.92);
+		ka.ns(kashira);
+		ka.sides(brass);
+		box("Kashira (arrondi)", -1.1, -27.4, -1.14, 1.1, -25.5, 1.14).all(brass);
+		box("Kashira (bout)", -0.95, -27.75, -0.75, 0.95, -27.3, 0.75).all(brass);
+	}
+
+	/**
+	 * Tsuba à contour quelconque (polygone x, z, autour de l'axe de la lame) : murets le long du contour (pavés tournés
+	 * autour de y, ce qui donne la vraie silhouette vue de côté) et plaque intérieure dont les faces haut / bas sont
+	 * découpées par transparence.
+	 */
+	void tsubaPlate(String name, double[] poly, Paint wall, XZPaint top) {
+		group = "Habaki et tsuba";
+		int n = poly.length / 2;
+		final double y0 = -1.3, y1 = -0.35, T = 0.28;
+		for (int i = 0; i < n; i++) {
+			double ax = poly[2 * i], az = poly[2 * i + 1], bx = poly[2 * ((i + 1) % n)], bz = poly[2 * ((i + 1) % n) + 1];
+			double dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+			if (l < 1e-6) continue;
+			double mx = (ax + bx) / 2, mz = (az + bz) / 2;
+			double nx = dz / l, nz = -dx / l;
+			if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }            // normale vers l'extérieur
+			Box b = cbox(String.format(Locale.ROOT, "%s - bord %02d", name, i + 1), mx - nx * T / 2, (y0 + y1) / 2, mz - nz * T / 2,
+					l / 2 + 0.05, (y1 - y0) / 2, T / 2);
+			b.rot(0, Math.toDegrees(Math.atan2(-dz, dx)), 0);
+			b.allShared(name + "_bord", wall);
+		}
+		double x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+		for (int i = 0; i < n; i++) {
+			x0 = Math.min(x0, poly[2 * i]); x1 = Math.max(x1, poly[2 * i]);
+			z0 = Math.min(z0, poly[2 * i + 1]); z1 = Math.max(z1, poly[2 * i + 1]);
+		}
+		final double fx0 = x0, fz0 = z0, fz1 = z1;
+		Box p = box(name + " - plaque", x0, y0 + 0.05, z0, x1, y1 - 0.05, z1);
+		p.face("up", (u, v, w, h) -> inside(poly, fx0 + u, fz0 + v) ? top.at(fx0 + u, fz0 + v) : CLEAR);
+		p.face("down", (u, v, w, h) -> inside(poly, fx0 + u, fz1 - v) ? top.at(fx0 + u, fz1 - v) : CLEAR);
+	}
+
+	static boolean inside(double[] poly, double x, double z) {
+		boolean in = false;
+		int n = poly.length / 2;
+		for (int i = 0, j = n - 1; i < n; j = i++) {
+			double xi = poly[2 * i], zi = poly[2 * i + 1], xj = poly[2 * j], zj = poly[2 * j + 1];
+			if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) in = !in;
+		}
+		return in;
+	}
+
+	/** Distance au contour fermé. */
+	static double edgeDist(double[] poly, double x, double z) {
+		double[] closed = Arrays.copyOf(poly, poly.length + 2);
+		closed[poly.length] = poly[0];
+		closed[poly.length + 1] = poly[1];
+		return dist(closed, x, z);
+	}
+
+	static double[] circle(double r, int n) {
+		double[] p = new double[2 * n];
+		for (int i = 0; i < n; i++) {
+			double a = 2 * Math.PI * (i + 0.5) / n;
+			p[2 * i] = r * Math.cos(a);
+			p[2 * i + 1] = r * Math.sin(a);
+		}
+		return p;
+	}
+
+	/** Tressage hishigami : losanges (peau de raie ou laque) dans des fenêtres entre les croisements du cordon. */
+	static Paint hishigami(int ito, int itoLight, int dia, int diaLight, double P) {
+		return (u, v, w, h) -> {
+			double shade = 0.8 + 0.2 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			double cv = (Math.floor(v / P) + 0.5) * P;
+			double du = Math.abs(u - w / 2) / (w * 0.36), dv = Math.abs(v - cv) / (P * 0.42);
+			double q = du + dv;
+			if (q < 1) {
+				int c = dia;
+				if (hash((int) Math.floor(u * 9), (int) Math.floor(v * 9), 21) > 0.82) c = mix(c, diaLight, 0.6);
+				c = mix(c, mix(dia, hex(0x000000), 0.5), smooth(0.7, 1.0, q) * 0.7);
+				return mul(c, shade);
+			}
+			double a = ((v + u) / 0.3) % 1.0, b = ((v - u + 100) / 0.3) % 1.0;
+			boolean first = (v > cv) ^ (u > w / 2);
+			double ridge = first ? Math.sin(Math.PI * a) : Math.sin(Math.PI * b);
+			int c = mix(mul(ito, 0.55), itoLight, 0.25 + 0.65 * ridge * ridge);
+			if (q < 1.12) c = mix(c, mul(ito, 0.4), 0.55);
+			return grain(mul(c, shade), u, v, 0.1, 8);
+		};
+	}
+
+	/** Cordon seul (côtés étroits de la tsuka). */
+	static Paint itoOnly(int ito, int itoLight) {
+		return (u, v, w, h) -> {
+			double a = ((v + u) / 0.3) % 1.0, b = ((v - u + 100) / 0.3) % 1.0;
+			boolean first = ((int) Math.floor(v / 0.55)) % 2 == 0;
+			double ridge = first ? Math.sin(Math.PI * a) : Math.sin(Math.PI * b);
+			return grain(mix(mul(ito, 0.55), itoLight, 0.25 + 0.65 * ridge * ridge), u, v, 0.1, 8);
+		};
+	}
+
+	// ---------------------------------------------------------------------------------------------- Wado Ichimonji
+
+	void wado() {
+		int[] g = W_GOLD;
+		katanaBlade(64, 3.4, 3.0, 2.45, MakeSwordModels::wadoBlade, hex(0xEEF1F4), hex(0x4E545C), hex(0xD9DDE2));
+		Paint brass = gold(g, 0.08);
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			double a = ((u * 0.55 + v) / 0.42) % 1.0;
+			if (a < 0.14) c = mix(c, g[2], 0.45);
+			else if (a < 0.26) c = mix(c, g[0], 0.3);
+			return c;
+		};
+		// tsuba ronde : bord doré, bande sombre à rayons dorés, cœur doré
+		final double R = 3.05;
+		Paint flat = gold(g, 0.0);
+		tsubaPlate("Tsuba ronde", circle(R, 36), gold(g, 0.0), (x, z) -> {
+			double r = Math.hypot(x, z), ang = Math.atan2(z, x);
+			int c = flat.at(x + 4, z + 4, 8, 8);
+			if (r > R - 0.5) return r > R - 0.12 ? mix(c, g[2], 0.6) : mix(c, g[0], 0.35);
+			if (r > R - 0.62) return mix(c, g[2], 0.7);
+			if (r > 1.6) {
+				int dark = grain(hex(0x24231C), x, z, 0.25, 12);
+				double f = ((ang / (2 * Math.PI) * 16) % 1.0 + 1) % 1.0;
+				if (Math.abs(f - 0.5) * 2 * Math.PI / 16 * r > Math.PI / 16 * r - 0.07) return mix(dark, g[1], 0.8);
+				return dark;
+			}
+			if (r > 1.45) return mix(c, g[2], 0.7);
+			if (Math.abs(r - 1.1) < 0.05) return mix(c, g[2], 0.5);
+			return c;
+		});
+		katanaMounts("wado", g, habaki, hishigami(hex(0xF1EFE8), hex(0xFFFFFF), hex(0x141416), hex(0x3A3A40), 1.15),
+				itoOnly(hex(0xF1EFE8), hex(0xFFFFFF)), setting(g[0], g[1], g[2]), 0.42);
+	}
+
+	/** Lame de la Wado : acier poli clair, arête brillante, hamon droit (suguha) blanc à peine ondulé. */
+	static int wadoBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u, ridge = w * 0.36;
+		double hamon = fullW * 0.24 + fullW * 0.035 * Math.sin(s * 0.8) + fullW * 0.02 * Math.sin(s * 2.3 + 1);
+		int body = u < ridge ? mix(hex(0x5E646D), hex(0x7A808A), u / ridge)
+				: mix(hex(0x9AA0A9), hex(0xBCC1C8), (u - ridge) / Math.max(0.01, w - ridge));
+		body = grain(body, s * 0.3, u * 0.3, 0.08, 2);
+		if (Math.abs(u - ridge) < 0.06) body = hex(0xDDE1E6);
+		int c = body;
+		if (e < hamon + 0.07) c = mix(body, mix(hex(0xD8DCE1), hex(0xF2F4F6), smooth(hamon, 0, e)), smooth(hamon + 0.07, hamon - 0.05, e));
+		if (e < 0.1) c = hex(0xFAFBFC);
+		if (u < 0.09) c = hex(0x4E545C);
+		return c;
+	}
+
+	// ---------------------------------------------------------------------------------------------- Shisui
+
+	/**
+	 * Shisui, d'après le modèle d'origine du mod : lame noire bleutée, bande rouge à dents sur le DOS (côté concave, à
+	 * l'opposé du tranchant), rainure en pointillés, biseau gris côté tranchant ; tsuba dorée octogonale en gradins, percée
+	 * de quatre jours autour du centre (barres sombres dans les bras gauche et droit) ; tsuka noire à losanges blancs en
+	 * relief séparés par des anneaux bleu nuit, sans bague ni menuki.
+	 */
+	void shisui() {
+		int[] g = S_GOLD;
+		katanaBlade(66, 2.8, 3.2, 2.6, MakeSwordModels::shisuiBlade, hex(0x8E8C9C), hex(0x40384E), hex(0x5A5568));
+		Paint brass = gold(g, 0.08);
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(v - 0.35) < 0.06 || Math.abs(v - (h - 0.35)) < 0.06) c = mix(c, g[2], 0.6);
+			return c;
+		};
+		// tsuba : bras en gradins (bras gauche-droite un peu plus longs), épaulements aux diagonales, quatre jours
+		final double K = 1.25;
+		final double AX = 3.35 * K, AZ = 3.05 * K, TW = 0.9 * K, SH = 2.55 * K, CH = 0.3 * K;
+		double[] tsuba = {
+				AX, -TW, AX, TW, SH, TW, SH, SH - CH, SH - CH, SH, TW, SH, TW, AZ, -TW, AZ, -TW, SH, -SH + CH, SH, -SH, SH - CH,
+				-SH, TW, -AX, TW, -AX, -TW, -SH, -TW, -SH, -SH + CH, -SH + CH, -SH, -TW, -SH, -TW, -AZ, TW, -AZ, TW, -SH,
+				SH - CH, -SH, SH, -SH + CH, SH, -TW};
+		final double W0 = 1.22 * K, W1 = 1.95 * K, WT = 0.75 * K;      // jours : de W0 à W1 depuis l'axe, demi-largeur WT
+		final double B0 = 2.13 * K, B1 = 2.55 * K, BT = 0.65 * K;      // barres sombres (bras gauche et droit)
+		Paint flat = gold(g, 0.0);
+		tsubaPlate("Tsuba octogonale", tsuba, gold(g, 0.0), (x, z) -> {
+			double ax = Math.abs(x), az = Math.abs(z);
+			boolean win = (ax > W0 && ax < W1 && az < WT) || (az > W0 && az < W1 && ax < WT);
+			if (win) return CLEAR;
+			double d = edgeDist(tsuba, x, z);
+			int c = flat.at(x + 5, z + 5, 10, 10);
+			if (ax > B0 && ax < B1 && az < BT) return grain(g[2], x, z, 0.2, 15);
+			double dw = Math.min(Math.max(Math.abs(ax - (W0 + W1) / 2) - (W1 - W0) / 2, az - WT),
+					Math.max(Math.abs(az - (W0 + W1) / 2) - (W1 - W0) / 2, ax - WT));
+			if (d < 0.1 || (dw > 0 && dw < 0.1)) return mix(c, g[2], 0.65);       // filet sombre au bord et autour des jours
+			if (d < 0.26) return mix(c, g[0], 0.3);
+			return c;
+		});
+		// parois des jours (vues à travers) et barres sombres en relief
+		for (int qd = 0; qd < 4; qd++) {
+			double cs = Math.cos(qd * Math.PI / 2), sn = Math.sin(qd * Math.PI / 2);
+			double mid = (W0 + W1) / 2, half = (W1 - W0) / 2;
+			Paint wall = gold(g, 0.0);
+			// parois radiales (côtés du jour) puis tangentielles (fond et entrée)
+			for (int sgn = -1; sgn <= 1; sgn += 2) {
+				double px = mid * cs - sgn * WT * sn, pz = mid * sn + sgn * WT * cs;
+				cbox("Tsuba - paroi de jour " + (qd + 1) + (sgn < 0 ? "a" : "b"), px, -0.825, pz, half * Math.abs(cs) + 0.03 * Math.abs(sn),
+						0.4, half * Math.abs(sn) + 0.03 * Math.abs(cs)).allShared("shisui_paroi", wall);
+				double qx = (mid + sgn * half) * cs, qz = (mid + sgn * half) * sn;
+				cbox("Tsuba - paroi de jour " + (qd + 1) + (sgn < 0 ? "c" : "d"), qx, -0.825, qz, WT * Math.abs(sn) + 0.03 * Math.abs(cs),
+						0.4, WT * Math.abs(cs) + 0.03 * Math.abs(sn)).allShared("shisui_paroi", wall);
+			}
+		}
+		for (int sgn = -1; sgn <= 1; sgn += 2)
+			box("Tsuba - barre sombre " + (sgn < 0 ? "gauche" : "droite"), sgn * B0, -1.34, -BT, sgn * B1, -0.31, BT)
+					.allShared("shisui_barre", (u, v, w, h) -> grain(g[2], u, v, 0.2, 15));
+
+		// tsuka : fond noir, losanges blancs en relief (avant et arrière), anneaux bleu nuit entre les losanges
+		katanaMounts("shisui", g, habaki, itoOnly(hex(0x1E1E23), hex(0x34343C)), itoOnly(hex(0x17171D), hex(0x2C2C34)), null, 0, false,
+				1.55, 1.2);
+		group = "Poignée";
+		final double Y0 = -25.1, Y1 = -3.2;
+		final int ND = 15;
+		double step = (Y1 - Y0) / ND, dh = step / 2 / Math.sqrt(2) * 1.02;   // carré tourné de 45° : pointe contre pointe
+		Paint dia = (u, v, w, h) -> {
+			// carré vu tourné de 45° : la diagonale haut-gauche est éclairée, la bas-droite ombrée
+			int c = hex(0xF0F0F0);
+			if (u + v > w * 1.1) c = hex(0xC3C3C9);
+			if (Math.min(Math.min(u, w - u), Math.min(v, h - v)) < 0.06) c = hex(0x8E8E98);
+			return c;
+		};
+		Paint ringP = (u, v, w, h) -> grain(hex(0x221F29), u, v, 0.15, 16);
+		for (int i = 0; i < ND; i++) {
+			double yc = Y0 + (i + 0.5) * step;
+			for (int side = 0; side < 2; side++) {
+				boolean f = side == 0;
+				double z = f ? 1.08 : -1.08;
+				box("Losange blanc " + (i + 1) + (f ? " (avant)" : " (arrière)"), -dh, yc - dh, z, dh, yc + dh, z + (f ? 0.07 : -0.07))
+						.rot(0, 0, 45).origin(0, yc, z).face(f ? "south" : "north", dia)
+						.sharedFaces("shisui_losange_bord", (u, v, w, h) -> hex(0xC3C3C9), "east", "west", "up", "down");
+			}
+			if (i > 0) {
+				double yr = Y0 + i * step;
+				box("Anneau bleu nuit " + i, -1.31, yr - 0.08, -0.88, 1.31, yr + 0.08, 0.88).allShared("shisui_anneau", ringP);
+				box("Anneau bleu nuit " + i + " (arrondi)", -1.05, yr - 0.08, -1.12, 1.05, yr + 0.08, 1.12).allShared("shisui_anneau", ringP);
+			}
+		}
+	}
+
+	/** Lame de Shisui (dos côté u = 0) : filet violet, filet et bande rouges à dents tournées vers le plat, rainure en pointillés, biseau gris. */
+	static int shisuiBlade(double u, double v, double w, double h, double fullW, double s) {
+		double k = s / 5.2;
+		int idx = (int) Math.floor(k);
+		double fr = k - idx;
+		double tooth = fr < 0.62 ? fr / 0.62 : (1 - fr) / 0.38;           // dent dissymétrique, pointe vers le plat
+		double amp = 0.75 + 0.25 * hash(idx, 0, 31);
+		double red = fullW * 0.2 + fullW * 0.14 * tooth * amp + fullW * 0.015 * Math.sin(s * 7.3);
+		int body = grain(mix(hex(0x1E2030), hex(0x272A3C), 0.5 + 0.5 * Math.sin(Math.PI * u / w)), s * 0.3, u * 0.3, 0.14, 2);
+		double groove = w * 0.62;
+		if (Math.abs(u - groove) < 0.08 && ((s / 2.4) % 1.0 + 1) % 1.0 < 0.62) body = hex(0x443D5F);
+		int c = body;
+		if (u < red + 0.05) c = mix(body, mix(hex(0x982A42), hex(0xA92E48), u / Math.max(0.01, red)), smooth(red + 0.05, red - 0.04, u));
+		if (u < 0.2) c = hex(0xB93049);
+		if (u < 0.08) c = hex(0x40384E);
+		double e = w - u, bev = fullW * 0.17;
+		if (e < bev) c = mix(hex(0x585665), hex(0x8A8496), 1 - e / bev);
+		if (e < 0.07) c = hex(0xB9B6C4);
+		return c;
+	}
+
+	// ---------------------------------------------------------------------------------------------- Sandai Kitetsu
+
+	void kitetsu() {
+		int[] g = K_GOLD;
+		katanaBlade(64, 3.0, 3.0, 2.5, MakeSwordModels::kitetsuBlade, hex(0xE6E9EC), hex(0x26282E), hex(0xC6CBD0));
+		Paint brass = gold(g, 0.08);
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			double a = (v / 0.3) % 1.0;
+			if (a < 0.28) c = mix(c, g[2], 0.55);
+			else if (a < 0.45) c = mix(c, g[0], 0.35);
+			return c;
+		};
+		// tsuba à quatre lobes (mokko) : bord doré, laque rouge à volutes noires dans les lobes, cœur doré
+		double[] mokko = new double[2 * 64];
+		for (int i = 0; i < 64; i++) {
+			double a = 2 * Math.PI * (i + 0.5) / 64, dx = Math.cos(a), dz = Math.sin(a), r = 1.9;
+			for (int k = 0; k < 4; k++) {
+				double cx = 1.7 * Math.cos(k * Math.PI / 2), cz = 1.7 * Math.sin(k * Math.PI / 2), R = 1.55;
+				double b = dx * cx + dz * cz, disc = b * b - (cx * cx + cz * cz) + R * R;
+				if (disc >= 0) r = Math.max(r, b + Math.sqrt(disc));
+			}
+			mokko[2 * i] = r * dx;
+			mokko[2 * i + 1] = r * dz;
+		}
+		Paint flat = gold(g, 0.0);
+		tsubaPlate("Tsuba mokko", mokko, gold(g, 0.0), (x, z) -> {
+			double d = edgeDist(mokko, x, z), r = Math.hypot(x, z);
+			int c = flat.at(x + 4, z + 4, 8, 8);
+			if (d < 0.1) return mix(c, g[2], 0.6);
+			if (d < 0.3) return mix(c, g[0], 0.3);
+			if (d < 0.38) return mix(c, g[2], 0.6);
+			if (r > 2.05) {
+				int lac = grain(hex(0x7E1A24), x, z, 0.22, 14);
+				// volute noire au centre de chaque lobe
+				double ang = Math.atan2(z, x), lobe = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
+				double lx = 1.75 * Math.cos(lobe), lz = 1.75 * Math.sin(lobe);
+				double rr = Math.hypot(x - lx, z - lz);
+				if (Math.abs(rr - 0.55) < 0.09 && Math.cos(Math.atan2(z - lz, x - lx) - lobe) > -0.3) return hex(0x140C0C);
+				return lac;
+			}
+			if (r > 1.92) return mix(c, g[2], 0.6);
+			return c;
+		});
+		katanaMounts("kitetsu", g, habaki, hishigami(hex(0x16151A), hex(0x3A3840), hex(0xA8222C), hex(0xD8606A), 1.15),
+				itoOnly(hex(0x16151A), hex(0x3A3840)), setting(g[0], g[1], g[2]), 0.42);
+	}
+
+	/** Lame du Kitetsu : noire, hamon gris argent en vagues irrégulières (notare-midare). */
+	static int kitetsuBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u, ridge = w * 0.36;
+		double hamon = fullW * 0.22 + fullW * 0.12 * (0.5 + 0.5 * Math.sin(2 * Math.PI * s / 2.7))
+				+ fullW * 0.05 * Math.sin(2 * Math.PI * s / 0.95 + 1.7);
+		int body = u < ridge ? hex(0x14151A) : hex(0x202228);
+		body = grain(body, s * 0.3, u * 0.3, 0.16, 2);
+		if (Math.abs(u - ridge) < 0.06) body = hex(0x3C3F47);
+		int c = body;
+		if (e < hamon + 0.07) c = mix(body, mix(hex(0x8F959D), hex(0xD3D7DC), smooth(hamon, 0, e)), smooth(hamon + 0.07, hamon - 0.05, e));
+		if (e < 0.1) c = hex(0xEDEFF2);
+		return c;
+	}
+
+	// =================================================================================================== écriture
+
+	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
+		// zones de texture
+		Map<String, double[]> sizeU = new LinkedHashMap<>();       // clé -> taille (unités)
+		Map<String, Paint> paintOf = new HashMap<>();
+		for (Box b : boxes)
+			for (Map.Entry<String, Paint> e : b.paint.entrySet()) {
+				String k = b.key.containsKey(e.getKey()) ? b.key.get(e.getKey()) : b.name + "#" + e.getKey() + "#" + System.identityHashCode(b);
+				if (!sizeU.containsKey(k)) { sizeU.put(k, b.dims(e.getKey())); paintOf.put(k, e.getValue()); }
+			}
+		double D = 12;
+		Map<String, int[]> rect = null;
+		while (rect == null) {
+			rect = pack(sizeU, D);
+			if (rect == null) D *= 0.92;
+		}
+		BufferedImage img = new BufferedImage(TEX, TEX, BufferedImage.TYPE_INT_ARGB);
+		for (Map.Entry<String, int[]> e : rect.entrySet()) {
+			int[] r = e.getValue();
+			double[] s = sizeU.get(e.getKey());
+			Paint p = paintOf.get(e.getKey());
+			for (int y = -1; y <= r[3]; y++)
+				for (int x = -1; x <= r[2]; x++) {
+					int cx = Math.max(0, Math.min(r[2] - 1, x)), cy = Math.max(0, Math.min(r[3] - 1, y));
+					double u = (cx + 0.5) / r[2] * s[0], v = (cy + 0.5) / r[3] * s[1];
+					int px = r[0] + x, py = r[1] + y;
+					if (px >= 0 && py >= 0 && px < TEX && py < TEX) img.setRGB(px, py, p.at(u, v, s[0], s[1]));
+				}
+		}
+		for (Box b : boxes)
+			for (String f : b.paint.keySet()) {
+				String k = b.key.containsKey(f) ? b.key.get(f) : b.name + "#" + f + "#" + System.identityHashCode(b);
+				int[] r = rect.get(k);
+				b.uv.put(f, b.mirror.contains(f) ? new int[] {r[0] + r[2], r[1], r[0], r[1] + r[3]} : new int[] {r[0], r[1], r[0] + r[2], r[1] + r[3]});
+			}
+		ByteArrayOutputStream bo = new ByteArrayOutputStream();
+		ImageIO.write(img, "png", bo);
+		Files.write(png, bo.toByteArray());
+
+		// .bbmodel
+		StringBuilder els = new StringBuilder();
+		Map<String, List<String>> children = new LinkedHashMap<>();
+		int idx = 0;
+		for (Box b : boxes) {
+			String uuid = UUID.nameUUIDFromBytes((nom + "/" + idx++ + "/" + b.name).getBytes(StandardCharsets.UTF_8)).toString();
+			children.computeIfAbsent(b.group, g -> new ArrayList<>()).add(uuid);
+			StringBuilder fs = new StringBuilder();
+			for (String f : FACES) {
+				if (fs.length() > 0) fs.append(",");
+				int[] uv = b.uv.get(f);
+				if (uv == null) fs.append("\"").append(f).append("\":{\"uv\":[0,0,0,0],\"texture\":null}");
+				else fs.append(String.format(Locale.ROOT, "\"%s\":{\"uv\":[%d,%d,%d,%d],\"texture\":0}", f, uv[0], uv[1], uv[2], uv[3]));
+			}
+			if (els.length() > 0) els.append(",\n");
+			els.append(String.format(Locale.ROOT,
+					"{\"name\":%s,\"type\":\"cube\",\"box_uv\":false,\"rescale\":false,\"locked\":false,\"render_order\":\"default\","
+							+ "\"from\":[%s,%s,%s],\"to\":[%s,%s,%s],\"autouv\":0,\"color\":%d,\"origin\":[%s,%s,%s],\"rotation\":[%s,%s,%s],"
+							+ "\"faces\":{%s},\"uuid\":\"%s\"}",
+					q(b.name), n(b.from[0]), n(b.from[1]), n(b.from[2]), n(b.to[0]), n(b.to[1]), n(b.to[2]), groups.indexOf(b.group) % 8,
+					n(b.origin[0]), n(b.origin[1]), n(b.origin[2]), n(b.rot[0]), n(b.rot[1]), n(b.rot[2]), fs, uuid));
+		}
+		StringBuilder out2 = new StringBuilder();
+		for (String g : groups) {
+			if (out2.length() > 0) out2.append(",");
+			String gu = UUID.nameUUIDFromBytes((nom + "/groupe/" + g).getBytes(StandardCharsets.UTF_8)).toString();
+			out2.append("{\"name\":").append(q(g)).append(",\"origin\":[0,0,0],\"color\":").append(groups.indexOf(g) % 8)
+					.append(",\"uuid\":\"").append(gu).append("\",\"export\":true,\"mirror_uv\":false,\"isOpen\":false,\"locked\":false,")
+					.append("\"visibility\":true,\"autouv\":0,\"children\":[");
+			List<String> ch = children.get(g);
+			for (int i = 0; i < ch.size(); i++) out2.append(i > 0 ? "," : "").append("\"").append(ch.get(i)).append("\"");
+			out2.append("]}");
+		}
+		String texUuid = UUID.nameUUIDFromBytes((nom + "/texture").getBytes(StandardCharsets.UTF_8)).toString();
+		String json = "{\"meta\":{\"format_version\":\"4.10\",\"model_format\":\"free\",\"box_uv\":false},"
+				+ "\"name\":" + q(title) + ",\"model_identifier\":\"" + nom + "\",\"visible_box\":[1,1,0],"
+				+ "\"resolution\":{\"width\":" + TEX + ",\"height\":" + TEX + "},\n\"elements\":[\n" + els + "\n],\n"
+				+ "\"outliner\":[" + out2 + "],\n"
+				+ "\"textures\":[{\"path\":\"\",\"name\":\"" + nom + "_texture.png\",\"folder\":\"\",\"namespace\":\"\",\"id\":\"0\","
+				+ "\"width\":" + TEX + ",\"height\":" + TEX + ",\"uv_width\":" + TEX + ",\"uv_height\":" + TEX + ",\"particle\":false,"
+				+ "\"render_mode\":\"default\",\"render_sides\":\"auto\",\"visible\":true,\"internal\":true,\"saved\":true,\"mode\":\"bitmap\","
+				+ "\"uuid\":\"" + texUuid + "\",\"source\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(bo.toByteArray()) + "\"}]}\n";
+		Files.writeString(out, json, StandardCharsets.UTF_8);
+		System.out.printf(Locale.ROOT, "%s : %d cubes, %d zones de texture, %.1f px par unité -> %s%n", nom, boxes.size(), rect.size(), D, out);
+		if (preview != null) ImageIO.write(preview(img), "png", preview.toFile());
+	}
+
+	/** Rangement en étagères (1 px de marge autour de chaque zone). null si ça ne tient pas. */
+	static Map<String, int[]> pack(Map<String, double[]> sizeU, double D) {
+		List<String> keys = new ArrayList<>(sizeU.keySet());
+		Map<String, int[]> wh = new HashMap<>();
+		for (String k : keys) {
+			double[] s = sizeU.get(k);
+			wh.put(k, new int[] {Math.max(1, (int) Math.ceil(s[0] * D)), Math.max(1, (int) Math.ceil(s[1] * D))});
+		}
+		keys.sort((a, b) -> wh.get(b)[1] != wh.get(a)[1] ? wh.get(b)[1] - wh.get(a)[1] : wh.get(b)[0] - wh.get(a)[0]);
+		Map<String, int[]> r = new LinkedHashMap<>();
+		int x = 0, y = 0, rowH = 0;
+		for (String k : keys) {
+			int[] s = wh.get(k);
+			if (s[0] + 2 > TEX) return null;
+			if (x + s[0] + 2 > TEX) { x = 0; y += rowH; rowH = 0; }
+			if (y + s[1] + 2 > TEX) return null;
+			r.put(k, new int[] {x + 1, y + 1, s[0], s[1]});
+			x += s[0] + 2;
+			rowH = Math.max(rowH, s[1] + 2);
+		}
+		return r;
+	}
+
+	/** Vue de face (caméra côté +z) et de profil (côté +x), avec tampon de profondeur. */
+	BufferedImage preview(BufferedImage tex) {
+		double[] min = {1e9, 1e9, 1e9}, max = {-1e9, -1e9, -1e9};
+		for (Box b : boxes) for (int i = 0; i < 3; i++) { min[i] = Math.min(min[i], b.from[i] - 3); max[i] = Math.max(max[i], b.to[i] + 3); }
+		double sc = 14;
+		int W = (int) ((max[1] - min[1]) * sc), Hf = (int) ((max[0] - min[0]) * sc), Hp = (int) ((max[2] - min[2]) * sc) + 40;
+		int Hb = 300;   // vue 3 : la garde vue du côté de la lame
+		BufferedImage out = new BufferedImage(W, Hf + Hp + Hb, BufferedImage.TYPE_INT_RGB);
+		for (int y = 0; y < out.getHeight(); y++) for (int x = 0; x < W; x++) out.setRGB(x, y, y < Hf ? 0x8FB8D8 : y < Hf + Hp ? 0x9CC49A : 0xC8B89A);
+		double[][] zb = new double[W][Hf + Hp + Hb];
+		for (double[] col : zb) Arrays.fill(col, -1e9);
+		for (int view = 0; view < 3; view++)
+			for (Box b : boxes) {
+				double[][] R = MakeAce.rotZYX(Math.toRadians(b.rot[0]), Math.toRadians(b.rot[1]), Math.toRadians(b.rot[2]));
+				for (String f : b.uv.keySet()) {
+					double[][] c = MakeAce.corners(f, b.from, b.to);
+					int[] uv = b.uv.get(f);
+					double[] nrm = MakeAce.mulv(R, MakeAce.normal(f));
+					if (view == 2 && (b.origin[1] > -0.25 || b.origin[1] < -3)) continue;
+					double light = 0.55 + 0.45 * Math.max(0, view == 0 ? nrm[2] * 0.8 + nrm[1] * 0.3 : view == 1 ? nrm[0] * 0.8 + nrm[1] * 0.3 : nrm[1] * 0.8 + nrm[0] * 0.3);
+					double[] dd = b.dims(f);
+					int steps = (int) Math.max(40, Math.max(dd[0], dd[1]) * sc * 1.6);
+					for (int i = 0; i <= steps; i++)
+						for (int j = 0; j <= steps; j++) {
+							double a = i / (double) steps, bb = j / (double) steps;
+							double[] p = new double[3];
+							for (int k = 0; k < 3; k++) {
+								double top = c[0][k] + (c[1][k] - c[0][k]) * a, bot = c[2][k] + (c[3][k] - c[2][k]) * a;
+								p[k] = top + (bot - top) * bb - b.origin[k];
+							}
+							p = MakeAce.mulv(R, p);
+							for (int k = 0; k < 3; k++) p[k] += b.origin[k];
+							int tu = (int) Math.floor(uv[0] + (uv[2] - uv[0]) * Math.min(0.999, a)), tv = (int) Math.floor(uv[1] + (uv[3] - uv[1]) * Math.min(0.999, bb));
+							tu = Math.max(0, Math.min(TEX - 1, tu)); tv = Math.max(0, Math.min(TEX - 1, tv));
+							int col = tex.getRGB(tu, tv);
+							if ((col >>> 24) < 26) continue;
+							// l'épée est couchée : y (longueur) vers la droite
+							int sx = (int) ((p[1] - min[1]) * sc);
+							int sy, depth;
+							double z;
+							if (view == 0) { sy = (int) ((max[0] - p[0]) * sc); z = p[2]; }
+							else if (view == 1) { sy = Hf + 20 + (int) ((max[2] - p[2]) * sc); z = p[0]; }
+							else { sx = W / 2 + (int) (p[0] * 36); sy = Hf + Hp + Hb / 2 + (int) (p[2] * 36); z = p[1]; }
+							if (sx < 0 || sy < 0 || sx >= W || sy >= out.getHeight()) continue;
+							if (z < zb[sx][sy]) continue;
+							zb[sx][sy] = z;
+							out.setRGB(sx, sy, mul(col, light) & 0xFFFFFF);
+						}
+				}
+			}
+		return out;
+	}
+
+	static String q(String s) {
+		StringBuilder b = new StringBuilder("\"");
+		for (char ch : s.toCharArray()) {
+			if (ch == '"' || ch == '\\') b.append('\\').append(ch);
+			else if (ch > 126) b.append(String.format("\\u%04x", (int) ch));
+			else b.append(ch);
+		}
+		return b.append('"').toString();
+	}
+
+	static String n(double v) {
+		String s = String.format(Locale.ROOT, "%.4f", v);
+		s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+		return s.equals("-0") ? "0" : s;
+	}
+
+	/** Armes de cet outil : nom de l'objet -> {fichier .bbmodel, titre Blockbench}. */
+	static final Map<String, String[]> SWORDS = new LinkedHashMap<>();
+	static {
+		SWORDS.put("yoru", new String[] {"Yoru_ShookPiece.bbmodel", "Yoru - Dracule Mihawk | ShookPiece"});
+		SWORDS.put("yubashiri", new String[] {"Yubashiri_ShookPiece.bbmodel", "Yubashiri - Roronoa Zoro | ShookPiece"});
+		SWORDS.put("wado_ichimonji", new String[] {"Wado_Ichimonji_ShookPiece.bbmodel", "Wado Ichimonji - Roronoa Zoro | ShookPiece"});
+		SWORDS.put("shisui", new String[] {"Shisui_ShookPiece.bbmodel", "Shisui - Roronoa Zoro | ShookPiece"});
+		SWORDS.put("sandai_kitetsu", new String[] {"Sandai_Kitetsu_ShookPiece.bbmodel", "Sandai Kitetsu - Roronoa Zoro | ShookPiece"});
+	}
+
+	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
+	static Path bbmodel(String nom) {
+		String[] s = SWORDS.get(nom);
+		return s == null ? null : ROOT.resolve("tools/" + nom + "/" + s[0]);
+	}
+
+	public static void main(String[] args) throws Exception {
+		String nom = args.length > 0 ? args[0] : "yoru";
+		if (!SWORDS.containsKey(nom)) throw new IllegalArgumentException("arme inconnue : " + nom + " (" + SWORDS.keySet() + ")");
+		MakeSwordModels m = new MakeSwordModels();
+		Path dir = ROOT.resolve("tools/" + nom);
+		Files.createDirectories(dir);
+		Path preview = args.length > 1 ? Path.of(args[1]) : null;
+		switch (nom) {
+			case "yoru" -> m.yoru();
+			case "yubashiri" -> m.yubashiri();
+			case "wado_ichimonji" -> m.wado();
+			case "shisui" -> m.shisui();
+			default -> m.kitetsu();
+		}
+		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);
+	}
+}

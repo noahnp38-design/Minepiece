@@ -25,7 +25,8 @@ public final class HakiConfig {
 	/** Délai avant que l'énergie remonte après la dernière dépense. */
 	public int energyRegenDelay = 30;
 
-	// ---- progression (XP nécessaire pour la maîtrise 2 puis 3 ; Armement / Observation commencent au niveau 1)
+	// ---- progression (XP nécessaire pour la maîtrise 2 puis 3 ; Armement / Observation commencent à 0 = non éveillés,
+	//      sans XP tant qu'ils ne sont pas éveillés avec /haki set)
 	/** XP pour passer aux maîtrises 2, 3, 4 et 5 de l'Armement. */
 	public int[] armXp = {250, 600, 1100, 1800};
 	public int[] obsXp = {200, 900};
@@ -34,11 +35,34 @@ public final class HakiConfig {
 	public double kingAwakenChance = 0.03;
 
 	// ---- Armement
+	// Durcissement des poings et des avant-bras (Busoshoku de base). Tableaux [5] indexés par la maîtrise 1..5.
+	/** Énergie consommée chaque seconde tant que le Haki est actif (réduite de 15 % par niveau de maîtrise au-delà du 1er). */
 	public double armDrainPerSecond = 1.6;
-	/** Bonus par maîtrise 1..5 (plus le corps est recouvert, plus il est résistant). */
-	public double[] armDamageBonus = {0.20, 0.30, 0.40, 0.50, 0.60};
-	public double[] armArmor = {2.0, 3.0, 4.5, 6.0, 8.0};
-	public double[] armToughness = {1.0, 1.5, 2.0, 3.0, 4.0};
+	/** Coût fixe de l'activation, et énergie minimale requise pour activer. */
+	public double armActivationCost = 6.0;
+	public double armMinEnergy = 10.0;
+	/** Énergie consommée par coup de poing porté avec le Haki. */
+	public double armHitCost = 0.8;
+	/** Après épuisement de la réserve : délai (ticks) avant de pouvoir réactiver l'Armement. */
+	public int armExhaustLock = 80;
+	/** Délai minimal (ticks) entre deux bascules de la touche (évite les clignotements). */
+	public int armToggleCooldown = 10;
+	/** Coups de poing (main vide) : multiplicateur et bonus fixe (multiplié par la charge de la barre d'attaque). */
+	public double[] armFistDamageMultiplier = {0.30, 0.40, 0.50, 0.65, 0.80};
+	public double[] armFistFlatBonus = {1.0, 1.5, 2.0, 2.5, 3.0};
+	/** Réduction des dégâts physiques reçus (coups, morsures, projectiles), plafonnée par armResistanceCap. */
+	public double[] armPhysicalResistance = {0.10, 0.13, 0.16, 0.20, 0.24};
+	public double armResistanceCap = 0.40;
+	/** Coup critique : recul supplémentaire de la cible, secousse de caméra de l'attaquant (0 = aucune, 1 = très légère, max 3). */
+	public double armCritKnockback = 0.55;
+	public int armCritCameraShake = 1;
+	/** Le Haki permet de toucher le corps réel des Logia (coups portés avec les poings recouverts). */
+	public boolean armPiercesLogia = true;
+	/**
+	 * Sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu) : la lame noircit (vague depuis la garde), et les coups portés
+	 * avec eux profitent du bonus de dégâts et touchent les Logia. Les autres armes ne sont pas recouvertes.
+	 */
+	public boolean armCoatWeapons = true;
 
 	// ---- Observation
 	public double obsDrainPerSecond = 1.2;
@@ -76,7 +100,9 @@ public final class HakiConfig {
 	public double infuseDamageBonus = 0.25;
 	public int clashWindow = 30;
 
-	public int configVersion = 2;
+	/** 3 : refonte du Haki de l'Armement (poings et avant-bras, bonus de coups de poing, résistance physique). */
+	// 4 : recouvrement des sabres du mod activé par défaut.
+	public int configVersion = 4;
 
 	private static HakiConfig instance = new HakiConfig();
 
@@ -116,6 +142,10 @@ public final class HakiConfig {
 		return a == null || a.length < 3 ? def : a;
 	}
 
+	private static double[] fix5(double[] a, double[] def) {
+		return a == null || a.length < 5 ? def : a;
+	}
+
 	private void sanitize() {
 		HakiConfig d = new HakiConfig();
 		energyMax = Math.max(10.0, energyMax);
@@ -123,9 +153,20 @@ public final class HakiConfig {
 		obsXp = obsXp == null || obsXp.length < 2 ? d.obsXp : obsXp;
 		kingXp = kingXp == null || kingXp.length < 2 ? d.kingXp : kingXp;
 		armXp = armXp.length < 4 ? d.armXp : armXp;
-		armDamageBonus = armDamageBonus == null || armDamageBonus.length < 5 ? d.armDamageBonus : armDamageBonus;
-		armArmor = armArmor == null || armArmor.length < 5 ? d.armArmor : armArmor;
-		armToughness = armToughness == null || armToughness.length < 5 ? d.armToughness : armToughness;
+		armFistDamageMultiplier = fix5(armFistDamageMultiplier, d.armFistDamageMultiplier);
+		armFistFlatBonus = fix5(armFistFlatBonus, d.armFistFlatBonus);
+		armPhysicalResistance = fix5(armPhysicalResistance, d.armPhysicalResistance);
+		armResistanceCap = Math.max(0.0, Math.min(0.9, armResistanceCap));
+		armCritCameraShake = Math.max(0, Math.min(3, armCritCameraShake));
+		armExhaustLock = Math.max(0, armExhaustLock);
+		armToggleCooldown = Math.max(0, armToggleCooldown);
+		armDrainPerSecond = Math.max(0.0, armDrainPerSecond);
+		armHitCost = Math.max(0.0, armHitCost);
+		armActivationCost = Math.max(0.0, armActivationCost);
+		if (configVersion < 4) {
+			armCoatWeapons = true;   // 4 : le Haki de l'Armement recouvre aussi les sabres du mod
+		}
+		configVersion = 4;
 		kingBoltInterval = Math.max(2, kingBoltInterval);
 		kingBoltTargets = Math.max(1, Math.min(10, kingBoltTargets));
 		obsRadius = fix(obsRadius, d.obsRadius);

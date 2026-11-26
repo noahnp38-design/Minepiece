@@ -18,6 +18,11 @@ public final class AbilityKeys {
 	/** Ushi Ushi no Mi : V = forme suivante (humain, hybride, girafe), B = retour à la forme humaine. */
 	private static KeyMapping formNext;
 	private static KeyMapping formHuman;
+	/** V enfoncée (pour envoyer son relâchement). */
+	private static boolean formDown;
+	/** Page des techniques (fruits à 6 techniques, ex. Bara Bara no Mi) : R par défaut. */
+	private static KeyMapping pageKey;
+	private static int page;
 
 	private AbilityKeys() {}
 
@@ -27,6 +32,7 @@ public final class AbilityKeys {
 		KEYS[2] = register("key.minepiece.ability_3", InputConstants.KEY_C);
 		formNext = register("key.minepiece.form_next", InputConstants.KEY_V);
 		formHuman = register("key.minepiece.form_human", InputConstants.KEY_B);
+		pageKey = register("key.minepiece.ability_page", InputConstants.KEY_R);
 
 		// Le serveur reçoit "pressé" et "relâché" : nécessaire pour les attaques maintenues (Fire Gun, charge de l'Entei).
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -36,9 +42,27 @@ public final class AbilityKeys {
 			}
 			while (formNext.consumeClick()) {
 				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_CYCLE, true));
+				formDown = true;
+			}
+			// Relâchement de V : sert aux techniques maintenues sur V (Dai Enkai : Entei du Mera Mera no Mi). Les autres
+			// usages de V (changement de forme, 4e technique du Gura) ignorent les relâchements.
+			if (formDown && !formNext.isDown()) {
+				formDown = false;
+				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_CYCLE, false));
 			}
 			while (formHuman.consumeClick()) {
 				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_HUMAN, true));
+			}
+			minepiece.noah.data.DevilFruit fruit = client.player.getAttached(minepiece.noah.data.ModAttachments.FRUIT);
+			int pages = fruit == null ? 1 : fruit.pages();
+			while (pageKey.consumeClick()) {
+				if (pages > 1) {
+					page = (page + 1) % pages;
+					client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§6Techniques : page " + (page + 1) + " / " + pages));
+				}
+			}
+			if (page >= pages) {
+				page = 0;
 			}
 			for (int slot = 0; slot < KEYS.length; slot++) {
 				boolean tapped = false;
@@ -48,14 +72,29 @@ public final class AbilityKeys {
 				boolean down = KEYS[slot].isDown();
 				if (tapped && !down && !DOWN[slot]) {
 					// Appui très bref, relâché avant la fin du tick : on envoie quand même appui + relâche.
-					ClientPlayNetworking.send(new UseAbilityPayload(slot, true));
-					ClientPlayNetworking.send(new UseAbilityPayload(slot, false));
+					ClientPlayNetworking.send(new UseAbilityPayload(wire(slot), true));
+					ClientPlayNetworking.send(new UseAbilityPayload(wire(slot), false));
 				} else if (down != DOWN[slot]) {
 					DOWN[slot] = down;
-					ClientPlayNetworking.send(new UseAbilityPayload(slot, down));
+					ClientPlayNetworking.send(new UseAbilityPayload(wire(slot), down));
 				}
 			}
 		});
+	}
+
+	/** Numéro envoyé au serveur : page 2 -> slots 20, 21, 22 (voir ModNetworking.PAGE2_BASE). */
+	private static int wire(int slot) {
+		return page == 0 ? slot : minepiece.noah.network.ModNetworking.PAGE2_BASE + slot;
+	}
+
+	/** Page affichée (0 ou 1). */
+	public static int page() {
+		return page;
+	}
+
+	/** Nom de la touche de changement de page (pour la HUD). */
+	public static String pageLabel() {
+		return pageKey == null ? "?" : pageKey.getTranslatedKeyMessage().getString();
 	}
 
 	/** Nom de la touche actuellement assignee a une attaque (pour la HUD). */

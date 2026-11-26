@@ -74,6 +74,21 @@ public final class ModItems {
 			props -> new DevilFruitItem(props, DevilFruit.ISHI_ISHI_NO_MI),
 			tiered("ishi_ishi_no_mi", Rarity.EPIC, 0xFFAA00));
 
+	/** Bara Bara no Mi : fruit Paramécia du Démembrement (Baggy), rare. Deux pages de techniques. Texture plate 64x64 (textures/item/bara_bara_no_mi.png). */
+	public static final Item BARA_BARA_NO_MI = register("bara_bara_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.BARA_BARA_NO_MI),
+			tiered("bara_bara_no_mi", Rarity.RARE, 0x5B8CFF));
+
+	/** Gura Gura no Mi : fruit Paramécia du Tremblement (Barbe Blanche), légendaire. Deux pages de techniques. Objet provisoire. */
+	public static final Item GURA_GURA_NO_MI = register("gura_gura_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.GURA_GURA_NO_MI),
+			tiered("gura_gura_no_mi", Rarity.EPIC, 0xFFAA00));
+
+	/** Tori Tori no Mi, modèle Phénix : fruit Zoan mythique de Marco, légendaire (modèle 3D : tools/phoenix). */
+	public static final Item TORI_TORI_NO_MI_PHOENIX = register("tori_tori_no_mi_phoenix",
+			props -> new DevilFruitItem(props, DevilFruit.TORI_TORI_NO_MI_PHOENIX),
+			tiered("tori_tori_no_mi_phoenix", Rarity.EPIC, 0x5EF2FF));
+
 	/** Coffre à Fruits (objet à tenir en main) et sa clé : voir minepiece.noah.chest. */
 	public static final Item FRUIT_CHEST = register("fruit_chest",
 			minepiece.noah.chest.FruitChestItem::new,
@@ -98,6 +113,59 @@ public final class ModItems {
 			net.minecraft.world.item.SpawnEggItem::new,
 			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE));
 
+	/** Oeuf d'apparition du Marine tireur. */
+	public static final Item MARINE_GUNNER_SPAWN_EGG = register("marine_gunner_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE_GUNNER));
+
+	/** Oeuf d'apparition du boss Capitaine Morgan. */
+	public static final Item MORGAN_SPAWN_EGG = register("morgan_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MORGAN));
+
+	/** Oeuf d'apparition de Gol D. Roger. */
+	public static final Item ROGER_SPAWN_EGG = register("roger_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.ROGER));
+
+	/** Oeuf d'apparition d'Edward Newgate « Barbe Blanche ». */
+	public static final Item WHITEBEARD_SPAWN_EGG = register("whitebeard_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.WHITEBEARD));
+
+	/** Oeuf d'apparition du boss Capitaine Kuro. */
+	public static final Item KURO_SPAWN_EGG = register("kuro_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.KURO));
+
+	/** Oeufs d'apparition des PNJ d'East Blue (NpcEntity). */
+	public static final Item ALVIDA_SPAWN_EGG = register("alvida_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.ALVIDA));
+	public static final Item ARLONG_SPAWN_EGG = register("arlong_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.ARLONG));
+	public static final Item KRIEG_SPAWN_EGG = register("krieg_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.KRIEG));
+	public static final Item SMOKER_SPAWN_EGG = register("smoker_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.SMOKER));
+	public static final Item TASHIGI_SPAWN_EGG = register("tashigi_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.TASHIGI));
+	public static final Item MAKINO_SPAWN_EGG = register("makino_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MAKINO));
+
+	/** Pistolet à silex de la Marine (modèle Blockbench : acier, noyer, bleu et or). Arme des Marines tireurs. */
+	public static final Item PISTOLET_SILEX_MARINE = register("pistolet_silex_marine", Item::new,
+			new Item.Properties().stacksTo(1));
+
+	/** Pistolet à silex pirate (même modèle, finition rouge). */
+	public static final Item PISTOLET_SILEX_PIRATE = register("pistolet_silex_pirate", Item::new,
+			new Item.Properties().stacksTo(1));
+
 	/** Sabre de la Marine : sabre d'abordage (dégâts et vitesse de l'épée en fer). Équipe les Marines. */
 	public static final Item MARINE_SABER = register("marine_saber", Item::new,
 			new Item.Properties().sword(ToolMaterial.IRON, 3.0F, -2.4F));
@@ -108,7 +176,7 @@ public final class ModItems {
 
 	/**
 	 * Wado Ichimonji, katana légendaire de Zoro (rareté épique) : 12 de dégâts (1 de base + 11), vitesse d'attaque 1,8
-	 * (4 - 2,2). Modèle 3D : models/item/wado_ichimonji.json (Blockbench, voir tools/make_wado.py). Pas d'attaque spéciale.
+	 * (4 - 2,2). Modèle Blockbench : tools/wado_ichimonji (tools/MakeSwordModels.java). Pas d'attaque spéciale.
 	 */
 	public static final Item WADO_ICHIMONJI = register("wado_ichimonji", Item::new,
 			new Item.Properties()
@@ -125,7 +193,7 @@ public final class ModItems {
 	/**
 	 * Shisui, le katana noir de Roronoa Zoro : 10 de dégâts (1 de base + 9) et vitesse d'attaque 1,6 (4 - 2,4).
 	 * Épée normale (pas encore de capacité spéciale). Enchantable comme une épée : elle est dans le tag minecraft:swords
-	 * (data/minecraft/tags/item/swords.json). Modèle 3D (fait sous Blockbench) : models/item/shisui.json.
+	 * (data/minecraft/tags/item/swords.json). Modèle Blockbench : tools/shisui (tools/MakeSwordModels.java).
 	 */
 	public static final Item SHISUI = register("shisui", Item::new,
 			new Item.Properties()
@@ -141,7 +209,7 @@ public final class ModItems {
 
 	/**
 	 * Sandai Kitetsu, le katana maudit de Roronoa Zoro (rareté épique) : 11 de dégâts (1 de base + 10), vitesse
-	 * d'attaque 1,8 (4 - 2,2). Modèle 3D converti depuis le Blockbench fourni (maillages -> tools/make_kitetsu.py),
+	 * d'attaque 1,8 (4 - 2,2). Modèle Blockbench : tools/sandai_kitetsu (tools/MakeSwordModels.java),
 	 * même prise en main que la Wado Ichimonji ; recouvrement du Haki de l'Armement et des Rois comme les autres sabres.
 	 */
 	public static final Item SANDAI_KITETSU = register("sandai_kitetsu", Item::new,
@@ -150,6 +218,63 @@ public final class ModItems {
 					.rarity(Rarity.EPIC)
 					.component(DataComponents.LORE, new ItemLore(List.of(
 							Component.literal("§7Katana maudit de Roronoa Zoro"),
+							Component.literal("§8L'un des 50 Ryô Wazamono")))));
+
+	/** Matériau d'ACE et du bisento : 3000 de durabilité, enchantables comme le diamant (15). */
+	private static final ToolMaterial LEGEND_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * ACE, le sabre de Gol D. Roger (rareté épique) : 13 de dégâts (1 + 12), vitesse d'attaque 1,8 (4 - 2,2).
+	 * Modèle 3D : models/item/ace.json, généré depuis le même Blockbench que celui tenu par Roger (tools/MakeWeaponItem.java).
+	 */
+	public static final Item ACE = register("ace", Item::new,
+			new Item.Properties()
+					.sword(LEGEND_MATERIAL, 12.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Gol D. Roger"),
+							Component.literal("§8Le Roi des Pirates")))));
+
+	/**
+	 * Bisento de Barbe Blanche (rareté épique) : 16 de dégâts (1 + 15), lent : vitesse d'attaque 0,9 (4 - 3,1).
+	 * Modèle 3D : models/item/bisento.json (tools/MakeWeaponItem.java).
+	 */
+	public static final Item BISENTO = register("bisento", Item::new,
+			new Item.Properties()
+					.sword(LEGEND_MATERIAL, 15.0F, -3.1F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Bisento d'Edward Newgate"),
+							Component.literal("§8L'homme le plus fort du monde")))));
+
+	/**
+	 * Yoru, l'épée noire de Dracule Mihawk (rareté épique) : 14 de dégâts (1 + 13), vitesse d'attaque 1,6 (4 - 2,4).
+	 * Modèle Blockbench : tools/yoru/Yoru_ShookPiece.bbmodel (tools/MakeSwordModels.java), converti par tools/MakeWeaponItem.java.
+	 */
+	public static final Item YORU = register("yoru", Item::new,
+			new Item.Properties()
+					.sword(LEGEND_MATERIAL, 13.0F, -2.4F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Épée noire de Dracule Mihawk"),
+							Component.literal("§8L'une des 12 Saijô Ô Wazamono")))));
+
+	/** Matériau de Yubashiri : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial YUBASHIRI_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Yubashiri, le katana léger de Roronoa Zoro (rareté épique) : 10 de dégâts (1 + 9), rapide : vitesse d'attaque 2,0
+	 * (4 - 2,0). Modèle Blockbench : tools/yubashiri/Yubashiri_ShookPiece.bbmodel (tools/MakeSwordModels.java), même prise en main
+	 * que le Kitetsu.
+	 */
+	public static final Item YUBASHIRI = register("yubashiri", Item::new,
+			new Item.Properties()
+					.sword(YUBASHIRI_MATERIAL, 9.0F, -2.0F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Katana de Roronoa Zoro"),
 							Component.literal("§8L'un des 50 Ryô Wazamono")))));
 
 	private ModItems() {}
@@ -165,8 +290,8 @@ public final class ModItems {
 	/** Palier d'affichage : "legendary" (Mera, Hie, Zushi), "rare" (Suke, Bomu, Ushi), sinon null (rareté normale). */
 	public static String tierOf(DevilFruit fruit) {
 		return switch (fruit) {
-			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI -> "LEGENDARY";
-			case SUKE_SUKE_NO_MI, BOMU_BOMU_NO_MI, USHI_USHI_NO_MI -> "RARE";
+			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, TORI_TORI_NO_MI_PHOENIX -> "LEGENDARY";
+			case SUKE_SUKE_NO_MI, BOMU_BOMU_NO_MI, USHI_USHI_NO_MI, BARA_BARA_NO_MI -> "RARE";
 			default -> null;
 		};
 	}
@@ -207,6 +332,9 @@ public final class ModItems {
 			case ZUSHI_ZUSHI_NO_MI -> ZUSHI_ZUSHI_NO_MI;
 			case GORO_GORO_NO_MI -> GORO_GORO_NO_MI;
 			case ISHI_ISHI_NO_MI -> ISHI_ISHI_NO_MI;
+			case BARA_BARA_NO_MI -> BARA_BARA_NO_MI;
+			case GURA_GURA_NO_MI -> GURA_GURA_NO_MI;
+			case TORI_TORI_NO_MI_PHOENIX -> TORI_TORI_NO_MI_PHOENIX;
 		};
 	}
 

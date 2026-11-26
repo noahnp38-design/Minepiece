@@ -47,6 +47,7 @@ public final class ModCommands {
 			BerryCommands.register(dispatcher);
 			SkyIslandCommands.register(dispatcher);
 			HakiCommands.register(dispatcher);
+			minepiece.noah.boss.kuro.KuroArenas.register(dispatcher);
 
 			// ---- /prime
 			dispatcher.register(Commands.literal("prime")
@@ -93,7 +94,7 @@ public final class ModCommands {
 		if (profile == null) {
 			// Pas encore de profil : on rouvre l'écran de choix complet.
 			ServerPlayNetworking.send(player, new OpenSelectionPayload());
-			source.sendFailure(Component.literal("Fais d'abord ton choix de départ (race, faction, style)."));
+			source.sendFailure(Component.literal("Fais d'abord ton choix de départ (race, faction)."));
 			return 0;
 		}
 		if (profile.race() == race) {

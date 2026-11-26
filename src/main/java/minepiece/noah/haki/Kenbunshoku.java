@@ -27,13 +27,17 @@ import net.minecraft.world.phys.Vec3;
  *   esquive coûte de l'endurance et a une recharge ; les explosions, le feu, la chute... ne s'esquivent pas.
  * - Maj + K (maîtrise 3) : Vision du futur (esquives quasi sûres et plus élégantes, ralenti visuel à l'esquive
  *   parfaite, trajectoires des projectiles et silhouettes fantômes côté client), consommation accrue.
- * - Touche R : esquive volontaire (pas chassé rapide dans la direction tenue).
+ * - Pas d'esquive volontaire (touche retirée) : l'Observation esquive toute seule, voir tryAutoDodge.
  */
 public final class Kenbunshoku {
 	private Kenbunshoku() {}
 
 	static void toggle(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
+		if (!HakiData.unlocked(p, HakiData.OBS) && !HakiData.has(p, HakiData.F_OBS)) {
+			p.sendSystemMessage(Component.literal("§8Tu n'as pas encore éveillé le Haki de l'Observation."), true);
+			return;
+		}
 		if (p.isShiftKeyDown()) {
 			toggleFuture(p);
 			return;

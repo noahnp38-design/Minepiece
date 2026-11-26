@@ -16,9 +16,9 @@ public enum DevilFruit {
 	),
 	MERA_MERA_NO_MI(
 			"Mera Mera no Mi",
-			"Fruit du Feu : ton corps est de flammes, immunisé au feu et aux attaques physiques.",
-			new String[] {"Fire Gun", "Hiken", "Dai Enkai : Entei"},
-			new int[] {100, 160, 900}, // Fire Gun : 100 ticks = 5 s de recharge, démarrée à la fin du tir
+			"Fruit du Feu (Logia, Portgas D. Ace) : ton corps est de flammes, immunisé au feu et aux attaques physiques. Quatre techniques : W Higan, X Hibashira, C Hiken, V Dai Enkai : Entei.",
+			new String[] {"Higan", "Hibashira", "Hiken", "Dai Enkai : Entei"},
+			new int[] {70, 260, 200, 900}, // W 3,5 s, X 13 s, C 10 s, V 45 s (affichage) ; valeurs réelles : config/minepiece-mera.json
 			true
 	),
 	SUKE_SUKE_NO_MI(
@@ -69,9 +69,33 @@ public enum DevilFruit {
 			new String[] {"Éruption rocheuse", "Poing colossal", "Titan de pierre"},
 			new int[] {140, 260, 1200}, // 7 s, 13 s, 60 s (après l'effondrement du titan) ; réglages : config/minepiece-ishi.json
 			false
+	),
+	BARA_BARA_NO_MI(
+			"Bara Bara no Mi",
+			"Fruit du Démembrement (Paramécia, Baggy) : sépare ton corps en morceaux et contrôle-les. Passif : insensible aux lames (sauf Haki de l'Armement). Deux pages de techniques.",
+			new String[] {"Poing fusée", "Rafale de membres", "Corps morcelé", "Bara Bara Festival", "Bara Bara Car", "Tornade Bara Bara"},
+			new int[] {100, 240, 400, 360, 300, 900}, // réglages, dégâts et niveaux de déblocage : config/minepiece-bara.json
+			false
+	),
+	GURA_GURA_NO_MI(
+			"Gura Gura no Mi",
+			"Fruit du Tremblement (Paramécia, Barbe Blanche) : fracture l'air, écrase, fait trembler la terre et soulève des tsunamis. Quatre techniques : W, X, C, V.",
+			new String[] {"Shima Yurashi", "Kabutowari", "Gekishin", "Kaishin : Tsunami"},
+			new int[] {240, 200, 320, 1200}, // W 12 s, X 10 s, C 16 s, V 60 s (ultime) ; réglages : config/minepiece-gura.json
+			false
+	),
+	TORI_TORI_NO_MI_PHOENIX(
+			"Tori Tori no Mi, modèle Phénix",
+			"Fruit Zoan mythique (Marco) : forme hybride puis phénix complet aux flammes bleues (V : forme suivante, B : forme humaine). Vol, régénération par les flammes bleues. Techniques : Blue Bird, Hoo-in, Tempête du Phénix.",
+			new String[] {"Blue Bird", "Hoo-in", "Tempête du Phénix"},
+			new int[] {50, 240, 400}, // affichage ; valeurs réelles (selon la maîtrise) : config/minepiece-phoenix.json
+			false
 	);
 
+	/** Techniques par page (touches W / X / V). */
 	public static final int ABILITY_COUNT = 3;
+	/** Nombre maximal de techniques d'un fruit (2 pages). */
+	public static final int MAX_ABILITIES = 6;
 	public static final Codec<DevilFruit> CODEC = EnumCodecs.of(DevilFruit.class);
 	public static final StreamCodec<ByteBuf, DevilFruit> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
@@ -93,5 +117,11 @@ public enum DevilFruit {
 	public String description() { return description; }
 	public String abilityName(int slot) { return abilityNames[slot]; }
 	public int cooldownTicks(int slot) { return cooldowns[slot]; }
+	/** Nombre de techniques (3, ou 6 sur deux pages). */
+	public int abilityCount() { return abilityNames.length; }
+	/** Techniques affichées par page : 4 (W, X, C, V) pour le Gura Gura no Mi, 3 (W, X, C) pour les autres fruits. */
+	public int perPage() { return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI ? 4 : ABILITY_COUNT; }
+	/** Nombre de pages de techniques. */
+	public int pages() { return (abilityNames.length + perPage() - 1) / perPage(); }
 	public boolean isLogia() { return logia; }
 }

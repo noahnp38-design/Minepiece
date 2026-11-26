@@ -6,7 +6,7 @@ import java.util.Locale;
 import com.mojang.blaze3d.platform.InputConstants;
 import minepiece.noah.MinePiece;
 import minepiece.noah.client.crew.ClientCrew;
-import minepiece.noah.client.crew.CrewEditScreen;
+import minepiece.noah.client.crew.CrewNameScreen;
 import minepiece.noah.client.crew.CrewInviteScreen;
 import minepiece.noah.crew.Crew;
 import minepiece.noah.crew.CrewLogo;
@@ -18,6 +18,10 @@ import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.data.PlayerLevel;
 import minepiece.noah.data.PlayerProfile;
+import minepiece.noah.data.PlayerStats;
+import minepiece.noah.network.StatAllocatePayload;
+import minepiece.noah.stats.StatSystem;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import minepiece.noah.item.ModItems;
 import minepiece.noah.level.LevelSystem;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,7 +38,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Interface du profil (touche O), en forme d'avis de recherche, avec 3 onglets :
- *  PROFIL (nom, faction, race, prime), NIVEAU (niveau et XP) et FRUIT (fruit du démon).
+ *  PROFIL, ÉQUIPAGE, FRUIT et STATS (points gagnés en montant de niveau).
  * Toutes les données sont lues en direct chaque image : l'écran se met à jour tout seul.
  */
 public class ProfileScreen extends Screen {
@@ -55,15 +59,15 @@ public class ProfileScreen extends Screen {
 	private static final int LINE = 0xFF8A6A38;
 
 	// Onglets : x et largeur de chaque emplacement dans la fenêtre.
-	private static final int[] TAB_X = {14, 60, 114};
-	private static final int[] TAB_WIDTH = {45, 52, 44};
+	private static final int[] TAB_X = {14, 60, 114, 160};
+	private static final int[] TAB_WIDTH = {45, 52, 44, 42};
 
 	// Contenu des onglets Niveau / Fruit : l'intérieur du cadre.
 	private static final int IX = 22;
 	private static final int IW = 172;
 
 	private enum Tab {
-		PROFILE("Profil"), CREW("Équipage"), FRUIT("Fruit");
+		PROFILE("Profil"), CREW("Équipage"), FRUIT("Fruit"), STATS("Stats");
 
 		final String label;
 
@@ -82,6 +86,8 @@ public class ProfileScreen extends Screen {
 	/** Action dangereuse en attente de confirmation (deuxième clic dans les 3 s). */
 	private String confirmKey;
 	private long confirmUntil;
+	/** Maj enfoncée au dernier clic (placer 5 points d'un coup). */
+	private boolean shiftClick;
 
 	public ProfileScreen() {
 		super(Component.literal("Profil"));
@@ -127,6 +133,7 @@ public class ProfileScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			this.shiftClick = event.hasShiftDown();
 			int mx = (int) event.x();
 			int my = (int) event.y();
 			for (Hot h : new java.util.ArrayList<>(this.hots)) {
@@ -182,6 +189,7 @@ public class ProfileScreen extends Screen {
 			case PROFILE -> drawProfile(g, player, px, py, mx, my);
 			case CREW -> drawCrew(g, player, px, py, cx, mx, my);
 			case FRUIT -> drawFruit(g, player, px, py, cx);
+			case STATS -> drawStats(g, player, px, py, cx, mx, my);
 		}
 
 		// ---- Aide
@@ -359,7 +367,7 @@ public class ProfileScreen extends Screen {
 		PlayerProfile profile = player.getAttached(ModAttachments.PROFILE);
 		Faction faction = profile == null ? Faction.PIRATE : profile.faction();
 		crewButton(g, cx - 60, py + 70, 120, 16, "Créer un équipage", mx, my,
-				() -> this.minecraft.gui.setScreen(new CrewEditScreen(true, "", CrewLogo.preset(faction, 0), faction)));
+				() -> this.minecraft.gui.setScreen(new CrewNameScreen(true, "", faction)));
 
 		g.text(this.font, "INVITATIONS", x0, py + 95, INK_LIGHT, false);
 		g.fill(x0, py + 105, x1, py + 106, LINE);
@@ -432,8 +440,8 @@ public class ProfileScreen extends Screen {
 		// ---- Actions (bandeau du bas)
 		int by = py + 184;
 		if (info.isCaptain()) {
-			crewButton(g, x0, by, 40, 14, "Modifier", mx, my, () -> this.minecraft.gui.setScreen(
-					new CrewEditScreen(false, info.name(), info.logo(), faction == null ? Faction.PIRATE : faction)));
+			crewButton(g, x0, by, 40, 14, "Renommer", mx, my, () -> this.minecraft.gui.setScreen(
+					new CrewNameScreen(false, info.name(), faction == null ? Faction.PIRATE : faction)));
 			crewButton(g, x0 + 44, by, 40, 14, "Inviter", mx, my, () -> this.minecraft.gui.setScreen(new CrewInviteScreen()));
 			crewButton(g, x0 + 88, by, 40, 14, label("leave", "Quitter"), mx, my,
 					confirm("leave", () -> ClientCrew.send(new CrewActionPayload(CrewActionPayload.LEAVE))));
@@ -470,6 +478,50 @@ public class ProfileScreen extends Screen {
 		float s = Math.min(1.0F, (w - 3) / (float) this.font.width(label));
 		UiUtil.centeredScaled(g, this.font, label, x + w / 2 + (w % 2 == 0 ? 0 : 1), y + (h - Math.round(8 * s)) / 2, s, INK, false);
 		this.hots.add(new Hot(x, y, w, h, action));
+	}
+
+	// ------------------------------------------------------------------ onglet STATS
+
+	private static final String[] STAT_NAMES = {"HP", "Épée", "Pistolet", "Fruit", "Mêlée"};
+
+	private static String statBonus(int stat, int value) {
+		return switch (stat) {
+			case PlayerStats.HP -> "+" + Math.round(value * StatSystem.HP_PER_POINT) + " PV max";
+			case PlayerStats.SWORD -> "+" + Math.round(value * StatSystem.SWORD_PER_POINT * 100) + " % dégâts au sabre";
+			case PlayerStats.GUN -> "+" + Math.round(value * StatSystem.GUN_PER_POINT * 100) + " % dégâts des tirs";
+			case PlayerStats.FRUIT -> "+" + Math.round(value * StatSystem.FRUIT_PER_POINT * 100) + " % dégâts du fruit";
+			default -> String.format(Locale.FRENCH, "+%.1f dégâts à mains nues", value * StatSystem.MELEE_PER_POINT);
+		};
+	}
+
+	private void drawStats(GuiGraphicsExtractor g, LocalPlayer player, int px, int py, int cx, int mx, int my) {
+		PlayerStats stats = ModAttachments.stats(player);
+		int x0 = px + IX;
+		int x1 = px + IX + IW;
+
+		UiUtil.centeredScaled(g, this.font, "STATS", cx, py + 33, 1.8F, INK, false);
+		g.fill(x0, py + 51, x1, py + 52, LINE);
+
+		String free = "Points à placer : " + stats.points();
+		UiUtil.centered(g, this.font, free, cx, py + 56, stats.points() > 0 ? 0xFF2E6B1E : INK_LIGHT, false);
+
+		for (int stat = 0; stat < PlayerStats.COUNT; stat++) {
+			int y = py + 69 + stat * 22;
+			int value = stats.get(stat);
+			g.fill(x0, y, x1, y + 20, 0x30603D18);
+			g.outline(x0, y, IW, 20, LINE);
+			g.text(this.font, STAT_NAMES[stat], x0 + 4, y + 2, INK, false);
+			UiUtil.scaled(g, this.font, statBonus(stat, value), x0 + 4, y + 12, 0.7F, INK_LIGHT, false);
+			String count = value + " / " + StatSystem.MAX_PER_STAT;
+			g.text(this.font, count, x1 - 22 - this.font.width(count), y + 6, INK, false);
+			if (stats.points() > 0 && value < StatSystem.MAX_PER_STAT) {
+				final int s = stat;
+				crewButton(g, x1 - 18, y + 3, 14, 14, "+", mx, my,
+						() -> ClientPlayNetworking.send(new StatAllocatePayload(s, this.shiftClick ? 5 : 1)));
+			}
+		}
+		UiUtil.centered(g, this.font, "Maj + clic : 5 points d'un coup", cx, py + 182, INK_LIGHT, false);
+		UiUtil.centered(g, this.font, "+" + StatSystem.POINTS_PER_LEVEL + " points par niveau", cx, py + 192, INK_LIGHT, false);
 	}
 
 	// ------------------------------------------------------------------ onglet FRUIT
@@ -523,9 +575,10 @@ public class ProfileScreen extends Screen {
 		// ---- Attaques (dans le bandeau du bas de l'affiche)
 		// Prévu pour plus tard : rang d'éveil, maîtrise, informations supplémentaires du fruit (à ajouter ici).
 		int ay = py + 180;
-		g.fill(x0 - 2, ay - 4, x1 + 2, ay + 31, 0x30603D18);
-		g.outline(x0 - 2, ay - 4, IW + 4, 35, LINE);
-		for (int slot = 0; slot < DevilFruit.ABILITY_COUNT; slot++) {
+		int shown = Math.min(fruit.abilityCount(), fruit.perPage());
+		g.fill(x0 - 2, ay - 4, x1 + 2, ay + 1 + shown * 10, 0x30603D18);
+		g.outline(x0 - 2, ay - 4, IW + 4, 5 + shown * 10, LINE);
+		for (int slot = 0; slot < shown; slot++) {
 			String cooldown = seconds(fruit.cooldownTicks(slot));
 			g.text(this.font, (slot + 1) + ".", x0 + 2, ay + slot * 10, INK_LIGHT, false);
 			UiUtil.fit(g, this.font, fruit.abilityName(slot), x0 + 13, ay + slot * 10, 100, INK, false);

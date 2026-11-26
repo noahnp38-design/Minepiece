@@ -83,6 +83,28 @@ public final class ModParticles {
 	/** Poussière des explosions (brun-gris). */
 	public static final SimpleParticleType STORM_DUST = register("storm_dust");
 
+	// ---- Tori Tori no Mi, modèle Phénix
+	/** Plume lumineuse bleue qui flotte (régénération, envol). */
+	public static final SimpleParticleType PHOENIX_FEATHER = register("phoenix_feather");
+	/** Étincelle de flamme bleue. */
+	public static final SimpleParticleType PHOENIX_SPARK = register("phoenix_spark");
+
+	// ---- Haki de l'Armement (impacts des poings durcis : sobres, sans aura)
+	/** Petit flash blanc très bref au point d'impact. */
+	public static final SimpleParticleType BUSO_FLASH = register("buso_flash");
+	/** Onde de choc très courte (anneau d'air qui s'élargit en 4 ticks). */
+	public static final SimpleParticleType BUSO_WAVE = register("buso_wave");
+	/** Éclat sombre projeté par l'impact. */
+	public static final SimpleParticleType BUSO_SHARD = register("buso_shard");
+	/** Anneau de pression du coup critique. */
+	public static final SimpleParticleType BUSO_RING = register("buso_ring");
+
+	// ---- Haki de l'Observation : yeux lumineux
+	/** Éclat rouge lumineux sur l'œil (2 ticks, renouvelé chaque tick). */
+	public static final SimpleParticleType OBS_GLOW = register("obs_glow");
+	/** Traînée de lumière laissée par l'œil quand la tête bouge. */
+	public static final SimpleParticleType OBS_TRAIL = register("obs_trail");
+
 	private static SimpleParticleType register(String name) {
 		return Registry.register(BuiltInRegistries.PARTICLE_TYPE, MinePiece.id(name), FabricParticleTypes.simple());
 	}

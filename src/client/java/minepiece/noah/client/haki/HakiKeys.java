@@ -12,7 +12,8 @@ import net.minecraft.client.Minecraft;
 
 /**
  * Touches du Haki (catégorie "MinePiece - Haki", toutes modifiables dans Options > Commandes) :
- * J Armement, K Observation, L Rois (à MAINTENIR : éclairs tant que la touche est enfoncée), R esquive.
+ * J Armement, K Observation, L Rois (à MAINTENIR : éclairs tant que la touche est enfoncée). Pas de touche d'esquive :
+ * l'esquive est automatique tant que l'Observation est active.
  * Maj + K = Vision du futur. Conflits : L est aussi la touche vanilla des Progrès et le profil MinePiece utilisait K (il passe sur O) ;
  * si deux touches restent identiques, l'appui est réservé au Haki pour ne pas ouvrir les deux à la fois.
  */
@@ -21,7 +22,6 @@ public final class HakiKeys {
 	private static KeyMapping armament;
 	private static KeyMapping observation;
 	private static KeyMapping conqueror;
-	private static KeyMapping dodge;
 	/** L est maintenue (Haki des Rois : éclairs tant que la touche est enfoncée). */
 	private static boolean kingDown;
 
@@ -31,7 +31,6 @@ public final class HakiKeys {
 		armament = register("key.minepiece.haki_armament", InputConstants.KEY_J);
 		observation = register("key.minepiece.haki_observation", InputConstants.KEY_K);
 		conqueror = register("key.minepiece.haki_conqueror", InputConstants.KEY_L);
-		dodge = register("key.minepiece.haki_dodge", InputConstants.KEY_R);
 
 		// début du tick : AVANT que Minecraft (Progrès) et le profil ne lisent les mêmes touches
 		ClientTickEvents.START_CLIENT_TICK.register(client -> {
@@ -70,11 +69,6 @@ public final class HakiKeys {
 					}
 				}
 			}
-			if (pressed(dodge)) {
-				var o = client.options;
-				int dir = o.keyLeft.isDown() ? 0 : o.keyRight.isDown() ? 1 : o.keyUp.isDown() ? 3 : 2;
-				send(3, dir);
-			}
 		});
 	}
 
@@ -102,8 +96,7 @@ public final class HakiKeys {
 		KeyMapping k = switch (i) {
 			case 0 -> armament;
 			case 1 -> observation;
-			case 2 -> conqueror;
-			default -> dodge;
+			default -> conqueror;
 		};
 		return k == null ? "?" : k.getTranslatedKeyMessage().getString();
 	}

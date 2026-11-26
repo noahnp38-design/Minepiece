@@ -40,6 +40,9 @@ public final class FruitAbilities {
 		minepiece.noah.ability.zushi.ZushiAbilities.init();
 		minepiece.noah.ability.goro.GoroAbilities.init();
 		minepiece.noah.ability.ishi.IshiAbilities.init();
+		minepiece.noah.ability.bara.BaraAbilities.init();
+		minepiece.noah.ability.gura.GuraAbilities.init();
+		minepiece.noah.ability.phoenix.PhoenixAbilities.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -73,7 +76,7 @@ public final class FruitAbilities {
 				return;
 			}
 			long now = player.level().getGameTime();
-			for (int slot = 0; slot < DevilFruit.ABILITY_COUNT; slot++) {
+			for (int slot = 0; slot < fruit.abilityCount(); slot++) {
 				if (ready[slot] > now) {
 					ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, (int) (ready[slot] - now), fruit.cooldownTicks(slot)));
 				}
@@ -91,6 +94,8 @@ public final class FruitAbilities {
 			minepiece.noah.ability.zushi.ZushiAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
 			minepiece.noah.ability.goro.GoroAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
 			minepiece.noah.ability.ishi.IshiAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
+			minepiece.noah.ability.bara.BaraAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.gura.GuraAbilities.forget(handler.getPlayer());
 		});
 	}
 
@@ -102,7 +107,7 @@ public final class FruitAbilities {
 			return;
 		}
 		long now = player.level().getGameTime();
-		for (int slot = 0; slot < DevilFruit.ABILITY_COUNT; slot++) {
+		for (int slot = 0; slot < fruit.abilityCount(); slot++) {
 			if (ready[slot] > now) {
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, (int) (ready[slot] - now), fruit.cooldownTicks(slot)));
 			}
@@ -115,7 +120,7 @@ public final class FruitAbilities {
 		if (ready != null) {
 			java.util.Arrays.fill(ready, 0L);
 		}
-		for (int slot = 0; slot < DevilFruit.ABILITY_COUNT; slot++) {
+		for (int slot = 0; slot < DevilFruit.MAX_ABILITIES; slot++) {
 			ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, 0, 1));
 		}
 	}
@@ -123,7 +128,7 @@ public final class FruitAbilities {
 	/** Appelé quand le client demande de lancer l'attaque n° slot (0, 1 ou 2). Tout est revérifié ici. */
 	public static void use(ServerPlayer player, int slot) {
 		DevilFruit fruit = player.getAttached(ModAttachments.FRUIT);
-		if (fruit == null || slot < 0 || slot >= DevilFruit.ABILITY_COUNT) {
+		if (fruit == null || slot < 0 || slot >= fruit.abilityCount()) {
 			return;
 		}
 		if (!player.isAlive() || player.isSpectator() || !(player.level() instanceof ServerLevel level)) {
@@ -138,7 +143,7 @@ public final class FruitAbilities {
 		}
 
 		long now = level.getGameTime();
-		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.ABILITY_COUNT]);
+		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.MAX_ABILITIES]);
 		if (now < ready[slot]) {
 			long seconds = (ready[slot] - now + 19) / 20;
 			player.sendSystemMessage(Component.literal(fruit.abilityName(slot) + " : encore " + seconds + " s"), true);
@@ -155,6 +160,9 @@ public final class FruitAbilities {
 			case ZUSHI_ZUSHI_NO_MI -> minepiece.noah.ability.zushi.ZushiAbilities.cast(player, level, slot);
 			case GORO_GORO_NO_MI -> minepiece.noah.ability.goro.GoroAbilities.cast(player, level, slot);
 			case ISHI_ISHI_NO_MI -> minepiece.noah.ability.ishi.IshiAbilities.cast(player, level, slot);
+			case BARA_BARA_NO_MI -> minepiece.noah.ability.bara.BaraAbilities.cast(player, level, slot);
+			case GURA_GURA_NO_MI -> minepiece.noah.ability.gura.GuraAbilities.cast(player, level, slot);
+			case TORI_TORI_NO_MI_PHOENIX -> minepiece.noah.ability.phoenix.PhoenixAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
@@ -163,7 +171,9 @@ public final class FruitAbilities {
 					|| (fruit == DevilFruit.HIE_HIE_NO_MI && (slot == 1 || slot == 2))
 					|| (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI && minepiece.noah.ability.zushi.ZushiAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.GORO_GORO_NO_MI && minepiece.noah.ability.goro.GoroAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.ISHI_ISHI_NO_MI && minepiece.noah.ability.ishi.IshiAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.ISHI_ISHI_NO_MI && minepiece.noah.ability.ishi.IshiAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.BARA_BARA_NO_MI && minepiece.noah.ability.bara.BaraAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX && minepiece.noah.ability.phoenix.PhoenixAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
@@ -207,11 +217,13 @@ public final class FruitAbilities {
 		minepiece.noah.ability.zushi.ZushiAbilities.forget(player.getUUID(), player);
 		minepiece.noah.ability.goro.GoroAbilities.forget(player.getUUID(), player);
 		minepiece.noah.ability.ishi.IshiAbilities.forget(player.getUUID(), player);
+		minepiece.noah.ability.bara.BaraAbilities.forget(player);
+		minepiece.noah.ability.phoenix.PhoenixAbilities.cancel(player);
 	}
 
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */
 	public static void startCooldown(ServerPlayer player, int slot, int ticks) {
-		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.ABILITY_COUNT]);
+		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.MAX_ABILITIES]);
 		ready[slot] = player.level().getGameTime() + ticks;
 		ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, ticks, ticks));
 	}

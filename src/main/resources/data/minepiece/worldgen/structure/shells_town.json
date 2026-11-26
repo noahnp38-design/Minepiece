@@ -1,0 +1,7 @@
+{
+  "type": "minepiece:shells_town",
+  "biomes": "#minecraft:is_ocean",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

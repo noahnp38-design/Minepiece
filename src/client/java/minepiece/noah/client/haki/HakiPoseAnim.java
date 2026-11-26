@@ -28,6 +28,10 @@ public final class HakiPoseAnim {
 		if (dur <= 0 || t < 0 || t >= dur) {
 			return 0.0F;
 		}
+		if ((pose & 15) == HakiPose.ARM_FOCUS) {
+			// Armement : garde levée en 6 ticks, tenue pendant la propagation et la stabilisation, retour en 8 ticks
+			return t < 6.0F ? smooth(t / 6.0F) : t > dur - 8.0F ? smooth((dur - t) / 8.0F) : 1.0F;
+		}
 		if ((pose & 15) == HakiPose.KING_HOLD) {
 			return smooth(t / 8.0F);   // maintenue tant que la touche est enfoncée
 		}
@@ -68,6 +72,17 @@ public final class HakiPoseAnim {
 
 	/** Pose de Haki appliquée aux parties du modèle (après l'animation vanilla). */
 	public static void apply(HumanoidModel<?> m, int pose, float t) {
+		apply(m, pose, t, false);
+	}
+
+	/** Demi-sinus 0 -> 1 -> 0 entre a et b. */
+	private static float bell(float t, float a, float b) {
+		float x = (t - a) / (b - a);
+		return x <= 0.0F || x >= 1.0F ? 0.0F : (float) Math.sin(x * Math.PI);
+	}
+
+	/** leftMain : le joueur est gaucher (son bras gauche durcit en premier). */
+	public static void apply(HumanoidModel<?> m, int pose, float t, boolean leftMain) {
 		float e = envelope(pose, t);
 		if (e <= 0.0F) {
 			return;
@@ -75,16 +90,7 @@ public final class HakiPoseAnim {
 		boolean perfect = (pose & HakiPose.PERFECT) != 0;
 		float a = perfect ? e * 1.25F : e;
 		switch (pose & 15) {
-			case HakiPose.ARM_FOCUS -> {
-				// concentration : poings serrés devant la poitrine, tête baissée vers eux
-				m.rightArm.xRot = mix(m.rightArm.xRot, -1.25F, e);
-				m.rightArm.yRot = mix(m.rightArm.yRot, -0.45F, e);
-				m.leftArm.xRot = mix(m.leftArm.xRot, -1.25F, e);
-				m.leftArm.yRot = mix(m.leftArm.yRot, 0.45F, e);
-				m.head.xRot = mix(m.head.xRot, 0.35F, e);
-				m.rightLeg.zRot += 0.08F * e;
-				m.leftLeg.zRot -= 0.08F * e;
-			}
+			case HakiPose.ARM_FOCUS -> armFocus(m, e, t, leftMain);
 			case HakiPose.OBS_FOCUS -> {
 				// tête inclinée, bras relâchés légèrement écartés
 				m.head.xRot = mix(m.head.xRot, 0.6F, e);
@@ -179,6 +185,35 @@ public final class HakiPoseAnim {
 			default -> {
 			}
 		}
+	}
+
+	/**
+	 * Activation du Haki de l'Armement (3e personne, vue par tous) : concentration en garde, poings serrés devant la
+	 * poitrine et regard baissé vers eux ; le bras principal se raidit pendant que le noir le recouvre, puis l'autre ;
+	 * à la stabilisation les deux poings se serrent et poussent un peu vers le bas, puis retour aux animations normales.
+	 * Seuls les bras, la tête et un léger ancrage des jambes changent : la marche, la course et les sauts continuent.
+	 */
+	private static void armFocus(HumanoidModel<?> m, float e, float t, boolean leftMain) {
+		ModelPart main = leftMain ? m.leftArm : m.rightArm;
+		ModelPart off = leftMain ? m.rightArm : m.leftArm;
+		float side = leftMain ? -1.0F : 1.0F;   // yRot vers l'intérieur : négatif pour le bras droit
+		float f = minepiece.noah.haki.BusoTimeline.FOCUS;
+		float spread = minepiece.noah.haki.BusoTimeline.SPREAD;
+		float lag = minepiece.noah.haki.BusoTimeline.LAG;
+		float settleAt = minepiece.noah.haki.BusoTimeline.FULL - minepiece.noah.haki.BusoTimeline.SETTLE;
+		float liftMain = 0.16F * bell(t, f - 2.0F, f + spread);
+		float liftOff = 0.16F * bell(t, f + lag - 2.0F, f + lag + spread);
+		float press = 0.18F * bell(t, settleAt - 1.0F, settleAt + 5.0F);
+		float tremble = (float) Math.sin(t * 2.6F) * 0.02F * e;
+		main.xRot = mix(main.xRot, -1.28F - liftMain + press, e);
+		main.yRot = mix(main.yRot, -0.44F * side, e);
+		main.zRot = mix(main.zRot, tremble, e);
+		off.xRot = mix(off.xRot, -1.18F - liftOff + press, e);
+		off.yRot = mix(off.yRot, 0.44F * side, e);
+		off.zRot = mix(off.zRot, -tremble, e);
+		m.head.xRot = mix(m.head.xRot, 0.32F + press * 0.5F, e);
+		m.rightLeg.zRot += 0.07F * e;
+		m.leftLeg.zRot -= 0.07F * e;
 	}
 
 	/** Membres relâchés d'un joueur évanoui. */

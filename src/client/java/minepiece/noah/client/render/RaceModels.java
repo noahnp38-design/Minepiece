@@ -24,7 +24,6 @@ public final class RaceModels {
 	public static final float WING_SWEEP = 0.5F;
 
 	public static final ModelLayerLocation SKYPIEAN = loc("skypiean");
-	public static final ModelLayerLocation FISHMAN = loc("fishman");
 	public static final ModelLayerLocation LUNARIAN = loc("lunarian");
 	public static final ModelLayerLocation LUNARIAN_FLAME = loc("lunarian_flame");
 
@@ -36,7 +35,6 @@ public final class RaceModels {
 
 	public static void register() {
 		ModelLayerRegistry.registerModelLayer(SKYPIEAN, RaceModels::skypiean);
-		ModelLayerRegistry.registerModelLayer(FISHMAN, RaceModels::fishman);
 		ModelLayerRegistry.registerModelLayer(LUNARIAN, RaceModels::lunarian);
 		ModelLayerRegistry.registerModelLayer(LUNARIAN_FLAME, RaceModels::lunarianFlame);
 	}
@@ -247,25 +245,4 @@ public final class RaceModels {
 		return p.build();
 	}
 
-	// ------------------------------------------------------------------ nageoires
-
-	private static LayerDefinition fishman() {
-		CubeListBuilder head = CubeListBuilder.create()
-				.texOffs(96, 0).addBox(-0.5F, -11.0F, -3.0F, 1.0F, 3.0F, 7.0F);          // crete
-		CubeListBuilder rightArm = CubeListBuilder.create()
-				.texOffs(96, 12).addBox(-5.0F, 3.0F, -0.5F, 2.0F, 6.0F, 1.0F);           // nageoire bras
-		CubeListBuilder leftArm = CubeListBuilder.create()
-				.texOffs(96, 12).addBox(3.0F, 3.0F, -0.5F, 2.0F, 6.0F, 1.0F);
-		CubeListBuilder rightLeg = CubeListBuilder.create()
-				.texOffs(96, 12).addBox(-4.0F, 4.0F, -0.5F, 2.0F, 6.0F, 1.0F);           // nageoire jambe
-		CubeListBuilder leftLeg = CubeListBuilder.create()
-				.texOffs(96, 12).addBox(2.0F, 4.0F, -0.5F, 2.0F, 6.0F, 1.0F);
-
-		Parts p = new Parts(head, none(), rightArm, leftArm, rightLeg, leftLeg);
-		// nageoire dorsale le long de la colonne
-		p.body.addOrReplaceChild("dorsal",
-				CubeListBuilder.create().texOffs(96, 20).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 8.0F, 3.0F),
-				PartPose.offset(0.0F, 1.0F, 2.0F));
-		return p.build();
-	}
 }

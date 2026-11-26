@@ -29,8 +29,8 @@ import net.minecraft.world.phys.Vec3;
  * Attaque 3 : Raigo (touche MAINTENUE) — une immense SPHÈRE D'ORAGE sombre d'où jaillissent des éclairs bleus.
  * Les deux mains levées, le joueur fait naître d'immenses cumulonimbus noirs qui tournent ; au-dessus de lui se forme une
  * vraie sphère 3D (fx/goro_sphere : 288 plaques, bleu nuit presque noir, nuances bleutées, zones de lumière blanc bleuté,
- * éclairs bleus animés à la surface) entourée d'une enveloppe d'éclairs animés qui tourne en sens inverse
- * (fx/goro_sphere_veins) et de 2 anneaux électriques. Le modèle grossit réellement et en continu avec la charge ; les
+ * éclairs bleus animés à la surface) entourée d une enveloppe d éclairs animés qui tourne en sens inverse
+ * (fx/goro_sphere_veins). Le modèle grossit réellement et en continu avec la charge ; les
  * éclairs qui jaillissent de sa surface dans toutes les directions (ramifiés, visibles de loin) se multiplient, le
  * grondement s'intensifie. Au relâchement, il la projette : elle avance de façon imposante, toujours sombre, crache des
  * éclairs et frappe le sol sous son passage ; au contact elle se contracte puis explose (lumière bleu-blanc, onde de choc
@@ -39,22 +39,21 @@ import net.minecraft.world.phys.Vec3;
 final class Raigo {
 	/** Rayon visuel du modèle de sphère à l'échelle 1 (sphère de 11,5 unités de rayon). */
 	private static final double SPHERE_R = 0.72;
-	/** Rayon de l'anneau à l'échelle 1 (plan de 48 unités, anneau à 86 %). */
-	private static final double RING_R = 1.29;
 	private static final int OVERCHARGE_HOLD = 80;
+	/** Part des particules de charge reçue par le lanceur : autour du corps / des bras, et autour de la sphère. */
+	private static final double BODY_SHARE = 0.2;
+	private static final double SPHERE_SHARE = 0.35;
 
 	private static final Map<UUID, Orb> ORBS = new HashMap<>();
 
 	private Raigo() {}
 
-	private static final class Orb {
+	private static final class Orb implements minepiece.noah.clash.ClashAttack {
 		final ServerLevel level;
 		final UUID owner;
 		final GoroFx.Storm storm;
 		final ZushiDisplay shell;
 		final ZushiDisplay core;
-		final ZushiDisplay ringA;
-		final ZushiDisplay ringB;
 		int ticks;
 		boolean released;
 		boolean flying;
@@ -65,6 +64,17 @@ final class Raigo {
 		double charge;   // 0 .. 1
 		double spin;
 		int flightAge;
+		// ---- clash entre fruits (voir minepiece.noah.clash) : suspension, bonus du vainqueur
+		boolean clash;
+		boolean clashDead;
+		boolean done;
+		/** Échelle visuelle temporaire pendant la confrontation (la barre du QTE se voit sur la sphère). */
+		double holdScale = 1.0;
+		/** Bonus permanents du vainqueur : taille réelle (collision comprise), dégâts, rayon d explosion, cratère. */
+		double sizeMul = 1.0;
+		double damageMul = 1.0;
+		double blastMul = 1.0;
+		double craterMul = 1.0;
 
 		Orb(ServerLevel level, ServerPlayer p) {
 			this.level = level;
@@ -76,36 +86,135 @@ final class Raigo {
 			this.shell = ZushiDisplay.create(level, "goro_sphere", pos, 0.0F, 0.0F, 0.05, 0.0, 1, 8.0F, true);
 			// enveloppe d'éclairs animés (tourne en sens inverse de la sphère : les éclairs bougent à la surface)
 			this.core = ZushiDisplay.create(level, "goro_sphere_veins", pos, 0.0F, 0.0F, 0.05, 0.0, 1, 8.0F, true);
-			this.ringA = ZushiDisplay.create(level, "goro_ring", pos, 0.0F, 0.0F, 0.05, 0.0, 1, 8.0F, true);
-			this.ringB = ZushiDisplay.create(level, "goro_ring", pos, 0.0F, 0.0F, 0.05, 0.0, 1, 8.0F, true);
+			// (les 2 anneaux d éclairs en zigzag "goro_ring" ont été retirés : jugés peu esthétiques)
 		}
 
-		double radius() {
+		public double radius() {
 			GoroConfig cfg = GoroConfig.get();
 			double t = charge * charge * (3 - 2 * charge);
-			return cfg.raigoMinSphere + (cfg.raigoMaxSphere - cfg.raigoMinSphere) * t;
+			return (cfg.raigoMinSphere + (cfg.raigoMaxSphere - cfg.raigoMinSphere) * t) * sizeMul;
 		}
 
 		void place(Vec3 p, int interp) {
-			double r = radius();
+			double r = radius() * holdScale;
 			shell.move(p, 0.0F, 0.0F);
 			core.move(p, 0.0F, 0.0F);
-			ringA.move(p, 0.0F, 0.0F);
-			ringB.move(p, 0.0F, 0.0F);
 			if (interp > 0) {
 				spin += 9.0;
 				shell.setTransform(0.15, 1, 0.1, spin, r / SPHERE_R, 0.0, interp);
 				core.setTransform(0.3, -1, 0.2, -spin * 1.3, r / SPHERE_R * (1.0 + 0.03 * Math.sin(spin * 0.3)), 0.0, interp);
-				ringA.setTransform(0.35, 1, 0, spin * 2.2, r * 1.35 / RING_R, 0.0, interp);
-				ringB.setTransform(1, 0.25, 0, spin * 1.7 + 90, r * 1.55 / RING_R, 0.0, interp);
 			}
 		}
 
 		void removeModels() {
 			shell.remove();
 			core.remove();
-			ringA.remove();
-			ringB.remove();
+		}
+
+		// ------------------------------------------------------------------ ClashAttack (clash contre un autre fruit)
+
+		@Override
+		public minepiece.noah.clash.ClashProfile profile() {
+			return minepiece.noah.clash.ClashProfiles.RAIGO;
+		}
+
+		@Override
+		public ServerLevel level() {
+			return level;
+		}
+
+		@Override
+		public UUID ownerId() {
+			return owner;
+		}
+
+		@Override
+		public Vec3 position() {
+			return pos;
+		}
+
+		@Override
+		public Vec3 direction() {
+			return dir;
+		}
+
+		@Override
+		public double charge() {
+			return charge;
+		}
+
+		@Override
+		public double blastRadius() {
+			GoroConfig cfg = GoroConfig.get();
+			return (cfg.raigoMinRadius + (cfg.raigoMaxRadius - cfg.raigoMinRadius) * charge) * blastMul;
+		}
+
+		@Override
+		public double blastDamage() {
+			GoroConfig cfg = GoroConfig.get();
+			return (cfg.raigoMinDamage + (cfg.raigoMaxDamage - cfg.raigoMinDamage) * charge) * damageMul * cfg.damageMultiplier;
+		}
+
+		@Override
+		public boolean isClashable() {
+			return flying && impactAge < 0 && !clash && !clashDead && !done;
+		}
+
+		@Override
+		public boolean isRemoved() {
+			return done || clashDead;
+		}
+
+		@Override
+		public void clashBegin() {
+			clash = true;
+			holdScale = 1.0;
+			ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
+			if (p != null && GoroPose.pose(p) == GoroPose.THROW) {
+				GoroPose.clear(p);   // la pose de clash (bras tendus) prend le relais côté client
+			}
+		}
+
+		@Override
+		public void clashHold(Vec3 center, double scale, double intensity, int tick) {
+			pos = center;
+			holdScale = scale;
+			place(pos, tick % 2 == 0 ? 2 : 0);
+		}
+
+		@Override
+		public void clashRedirect(Vec3 d) {
+			if (d.lengthSqr() > 1.0E-6) {
+				dir = d.normalize();
+			}
+		}
+
+		@Override
+		public void clashVictory(minepiece.noah.clash.ClashBonus bonus) {
+			clash = false;
+			holdScale = 1.0;
+			sizeMul *= bonus.size();
+			damageMul *= bonus.damage();
+			blastMul *= bonus.blastRadius();
+			craterMul *= bonus.crater() > 0 ? bonus.crater() : 1.0;
+			flightAge = Math.min(flightAge, 60);   // il lui reste de quoi atteindre sa cible
+			place(pos, 3);
+		}
+
+		@Override
+		public void clashDefeat() {
+			if (clashDead) {
+				return;
+			}
+			clashDead = true;
+			clash = false;
+			removeModels();
+			storm.dissipate();
+		}
+
+		@Override
+		public void clashAbsorbed() {
+			clashDefeat();
 		}
 	}
 
@@ -167,6 +276,7 @@ final class Raigo {
 					launch(p, o);
 				}
 			} else if (!tickFlight(server, o)) {
+				o.done = true;
 				it.remove();
 			}
 		}
@@ -179,26 +289,32 @@ final class Raigo {
 		// aura électrique, éclairs sur les bras levés et le corps, particules qui montent du sol
 		Vec3 handR = GoroFx.handUp(p, true);
 		Vec3 handL = GoroFx.handUp(p, false);
-		GoroFx.armArcs(level, p, handR, true, 0.4 + 0.6 * o.charge, o.ticks);
-		GoroFx.armArcs(level, p, handL, false, 0.4 + 0.6 * o.charge, o.ticks + 1);
-		ZushiFx.send(level, ModParticles.ELECTRIC_BLUE, p.getX(), p.getY() + 1.0, p.getZ(), 3, 0.45, 0.9, 0.45, 0.02);
-		ZushiFx.send(level, ModParticles.ELECTRIC_ARC, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.35, 0.8, 0.35, 0.01);
-		for (int i = 0; i < 2 + (int) (4 * o.charge); i++) {
-			double a = r.nextDouble() * Math.PI * 2, d = 1 + r.nextDouble() * (3 + 5 * o.charge);
-			ZushiFx.velocity(level, ModParticles.ELECTRIC_SPARK, p.position().add(Math.cos(a) * d, 0.1, Math.sin(a) * d),
+		// Le lanceur ne reçoit qu'une petite part des particules qui se forment autour de son corps et de sa caméra
+		// (sinon il ne voit plus rien pendant la charge) ; les autres joueurs voient l'effet complet.
+		ServerPlayer me = p;
+		GoroFx.armArcs(level, p, handR, true, 0.4 + 0.6 * o.charge, o.ticks, BODY_SHARE);
+		GoroFx.armArcs(level, p, handL, false, 0.4 + 0.6 * o.charge, o.ticks + 1, BODY_SHARE);
+		GoroFx.spare(level, me, 0.0, ModParticles.ELECTRIC_BLUE, false, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.45, 0.9, 0.45, 0.02);
+		GoroFx.spare(level, me, 0.0, ModParticles.ELECTRIC_ARC, false, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.8, 0.35, 0.01);
+		for (int i = 0; i < 1 + (int) (3 * o.charge); i++) {
+			double a = r.nextDouble() * Math.PI * 2, d = 1.5 + r.nextDouble() * (3 + 5 * o.charge);
+			GoroFx.spareVelocity(level, me, 0.4, ModParticles.ELECTRIC_SPARK, p.position().add(Math.cos(a) * d, 0.1, Math.sin(a) * d),
 					new Vec3(0, 0.15 + r.nextDouble() * 0.2, 0), false);
 		}
 		// surface de la sphère crépitante, nuages sombres autour, énergie aspirée vers la sphère
-		ZushiFx.far(level, ModParticles.ELECTRIC_SPARK, o.pos.x, o.pos.y, o.pos.z, (int) (4 + 10 * o.charge), rad * 0.7, rad * 0.7, rad * 0.7, 0.08);
-		ZushiFx.far(level, ModParticles.ELECTRIC_BLUE, o.pos.x, o.pos.y, o.pos.z, (int) (2 + 6 * o.charge), rad * 0.8, rad * 0.8, rad * 0.8, 0.05);
-		ZushiFx.far(level, ModParticles.ELECTRIC_BRANCH, o.pos.x, o.pos.y, o.pos.z, 1 + (int) (3 * o.charge), rad * 0.75, rad * 0.75, rad * 0.75, 0.0);
+		GoroFx.spare(level, me, SPHERE_SHARE, ModParticles.ELECTRIC_SPARK, true, o.pos.x, o.pos.y, o.pos.z, (int) (3 + 7 * o.charge),
+				rad * 0.7, rad * 0.7, rad * 0.7, 0.08);
+		GoroFx.spare(level, me, SPHERE_SHARE, ModParticles.ELECTRIC_BLUE, true, o.pos.x, o.pos.y, o.pos.z, (int) (2 + 4 * o.charge),
+				rad * 0.8, rad * 0.8, rad * 0.8, 0.05);
+		GoroFx.spare(level, me, SPHERE_SHARE, ModParticles.ELECTRIC_BRANCH, true, o.pos.x, o.pos.y, o.pos.z, 1 + (int) (2 * o.charge),
+				rad * 0.75, rad * 0.75, rad * 0.75, 0.0);
 		if (o.ticks % 2 == 0) {
-			ZushiFx.far(level, ModParticles.STORM_SMOKE, o.pos.x, o.pos.y - rad * 0.3, o.pos.z, 2 + (int) (4 * o.charge),
+			GoroFx.spare(level, me, 0.2, ModParticles.STORM_SMOKE, true, o.pos.x, o.pos.y - rad * 0.3, o.pos.z, 2 + (int) (3 * o.charge),
 					rad * 1.1, rad * 0.4, rad * 1.1, 0.01);
 		}
-		for (int i = 0; i < 1 + (int) (3 * o.charge); i++) {
+		for (int i = 0; i < 1 + (int) (2 * o.charge); i++) {
 			Vec3 off = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(rad * 1.6 + 3);
-			ZushiFx.velocity(level, ModParticles.ELECTRIC_CHARGE, o.pos, off, true);
+			GoroFx.spareVelocity(level, me, 0.15, ModParticles.ELECTRIC_CHARGE, o.pos, off, true);
 		}
 		// arcs entre les deux mains levées et la sphère
 		if (o.ticks % 4 == 0) {
@@ -246,6 +362,8 @@ final class Raigo {
 		p.sendSystemMessage(Component.literal("§bRaigo ! §7(" + Math.round(o.charge * 100) + " %)"), true);
 		o.level.playSound(null, o.pos.x, o.pos.y, o.pos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0F, 0.5F);
 		o.level.playSound(null, o.pos.x, o.pos.y, o.pos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 3.0F, 0.5F);
+		// la sphère vole : elle peut entrer en clash avec une attaque adverse compatible (Entei...)
+		minepiece.noah.clash.ClashManager.register(o);
 	}
 
 	/** @return false quand tout est fini */
@@ -261,9 +379,15 @@ final class Raigo {
 				// après la brève contraction : explosion
 				o.removeModels();
 				double k = o.charge;
-				double radius = cfg.raigoMinRadius + (cfg.raigoMaxRadius - cfg.raigoMinRadius) * k;
-				double damage = cfg.raigoMinDamage + (cfg.raigoMaxDamage - cfg.raigoMinDamage) * k;
+				// (bonus de clash éventuels : vainqueur plus gros, plus puissant ; 1 sinon)
+				double radius = (cfg.raigoMinRadius + (cfg.raigoMaxRadius - cfg.raigoMinRadius) * k) * o.blastMul;
+				double damage = (cfg.raigoMinDamage + (cfg.raigoMaxDamage - cfg.raigoMinDamage) * k) * o.damageMul;
 				double crater = cfg.raigoMinCrater + (cfg.raigoMaxCrater - cfg.raigoMinCrater) * k;
+				if (o.craterMul > 1.0) {
+					// cratère agrandi, plafonné par le rayon max de destruction des clashs (jamais réduit sous la normale)
+					crater = Math.max(crater, Math.min(crater * o.craterMul, minepiece.noah.clash.ClashConfig.get().maxDestructionRadius));
+				}
+				k = Math.min(1.6, k * Math.sqrt(o.blastMul));
 				GoroFx.explode(level, p, o.impact, radius, damage, crater, 1.0 + k);
 				// énorme boule de lumière + seconde onde de choc
 				// énorme boule de lumière bleu-blanc
@@ -284,6 +408,12 @@ final class Raigo {
 				o.storm.dissipate();
 			}
 			return o.impactAge < 32;
+		}
+		if (o.clashDead) {
+			return false;   // perdue (ou absorbée) dans un clash : modèles déjà retirés, aucune explosion
+		}
+		if (o.clash) {
+			return true;    // en plein clash : le ClashManager la place, plus de vol ni de collision
 		}
 		o.flightAge++;
 		if (o.flightAge == GoroPose.THROW_TICKS && p != null && GoroPose.pose(p) == GoroPose.THROW) {
@@ -374,6 +504,7 @@ final class Raigo {
 	static void cleanupAll() {
 		for (Orb o : ORBS.values()) {
 			o.removeModels();
+			o.done = true;
 		}
 		ORBS.clear();
 	}

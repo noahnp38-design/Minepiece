@@ -15,7 +15,15 @@
 		"LivingEntityRendererMixin",
 		"MinecraftGlowMixin",
 		"FirstPersonIshiMixin",
-		"CameraIshiMixin"
+		"CameraIshiMixin",
+		"FirstPersonGuraMixin",
+		"FirstPersonMeraMixin",
+		"FirstPersonPhoenixMixin",
+		"CameraPhoenixMixin",
+		"CameraGuraMixin",
+		"HeldWeaponMixin",
+		"FirstPersonBaraMixin",
+		"FirstPersonBusoMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

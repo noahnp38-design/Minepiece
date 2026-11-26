@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Cache le logo "MINECRAFT" vanilla sur le menu principal : notre image contient déjà le logo MINEPIECE.
+ * Cache le logo "MINECRAFT" vanilla sur le menu principal : notre image contient déjà le logo SHOOKPIECE.
  * (@Pseudo + require = 0 : aucun plantage possible si cette classe change dans une future version.)
  */
 @Pseudo

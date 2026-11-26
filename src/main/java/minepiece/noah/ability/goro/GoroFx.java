@@ -10,6 +10,7 @@ import minepiece.noah.ability.zushi.ZushiTerrain;
 import minepiece.noah.particle.ModParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,20 +98,28 @@ public final class GoroFx {
 	 * @param intensity 0..1
 	 */
 	public static void armArcs(ServerLevel level, ServerPlayer p, Vec3 hand, boolean right, double intensity, int tick) {
+		armArcs(level, p, hand, right, intensity, tick, 1.0);
+	}
+
+	/**
+	 * Même effet, mais le lanceur lui-même ne reçoit qu'une fraction (casterShare, 0..1) des particules : ce sont celles
+	 * qui se forment juste devant sa caméra. Les autres joueurs voient tout.
+	 */
+	public static void armArcs(ServerLevel level, ServerPlayer p, Vec3 hand, boolean right, double intensity, int tick, double casterShare) {
 		RandomSource r = level.getRandom();
 		Vec3 sh = shoulder(p, right);
 		Vec3 chest = p.position().add(0, 1.05 * p.getBbHeight() / 1.8, 0);
 		int along = 2 + (int) (4 * intensity);
 		for (int i = 0; i < along; i++) {
 			Vec3 q = sh.add(hand.subtract(sh).scale(r.nextDouble()));
-			ZushiFx.send(level, ModParticles.ELECTRIC_ARC, q.x, q.y, q.z, 1, 0.06, 0.06, 0.06, 0.0);
+			spare(level, p, casterShare, ModParticles.ELECTRIC_ARC, false, q.x, q.y, q.z, 1, 0.06, 0.06, 0.06, 0.0);
 		}
-		ZushiFx.send(level, ModParticles.ELECTRIC_SPARK, sh.x, sh.y, sh.z, 1 + (int) (2 * intensity), 0.08, 0.08, 0.08, 0.03);
-		ZushiFx.send(level, ModParticles.ELECTRIC_ARC, chest.x, chest.y, chest.z, 1 + (int) (3 * intensity), 0.22, 0.32, 0.22, 0.0);
-		ZushiFx.send(level, ModParticles.ELECTRIC_BLUE, hand.x, hand.y, hand.z, 1 + (int) (3 * intensity), 0.08, 0.08, 0.08, 0.02);
+		spare(level, p, casterShare, ModParticles.ELECTRIC_SPARK, false, sh.x, sh.y, sh.z, 1 + (int) (2 * intensity), 0.08, 0.08, 0.08, 0.03);
+		spare(level, p, casterShare, ModParticles.ELECTRIC_ARC, false, chest.x, chest.y, chest.z, 1 + (int) (3 * intensity), 0.22, 0.32, 0.22, 0.0);
+		spare(level, p, casterShare, ModParticles.ELECTRIC_BLUE, false, hand.x, hand.y, hand.z, 1 + (int) (3 * intensity), 0.08, 0.08, 0.08, 0.02);
 		for (int i = 0; i < 1 + (int) (3 * intensity); i++) {
 			Vec3 off = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(0.8 + 1.4 * intensity);
-			ZushiFx.velocity(level, ModParticles.ELECTRIC_CHARGE, hand, off, false);
+			spareVelocity(level, p, casterShare, ModParticles.ELECTRIC_CHARGE, hand, off, false);
 		}
 		// un vrai petit éclair 3D court le long du bras (épaule -> main), puis de la main vers le torse
 		if (tick % 3 == 0) {
@@ -119,6 +128,42 @@ public final class GoroFx {
 		if (intensity > 0.5 && tick % 5 == 2) {
 			bolt(level, hand, chest.add((r.nextDouble() - 0.5) * 0.4, (r.nextDouble() - 0.5) * 0.5, (r.nextDouble() - 0.5) * 0.4),
 					0.025, 2, 0, false);
+		}
+	}
+
+	// ------------------------------------------------------------------ particules qui épargnent le lanceur
+
+	/**
+	 * Particules envoyées joueur par joueur : chaque spectateur reçoit tout, le lanceur seulement une fraction
+	 * (casterShare, 0..1 ; 1 = comme ZushiFx.send / far). Sert aux effets qui se forment autour du corps et devant la
+	 * caméra du lanceur (charge du Raigo) : il garde la vue dégagée, les autres voient l'effet complet.
+	 */
+	public static void spare(ServerLevel level, ServerPlayer caster, double casterShare, ParticleOptions type, boolean farView,
+			double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+		int n = ZushiFx.n(count);
+		if (n <= 0) {
+			return;
+		}
+		RandomSource r = level.getRandom();
+		for (ServerPlayer viewer : level.players()) {
+			int k = n;
+			if (viewer == caster) {
+				k = (int) Math.floor(n * casterShare + r.nextDouble());
+			}
+			if (k > 0) {
+				level.sendParticles(viewer, type, farView, farView, x, y, z, k, dx, dy, dz, speed);
+			}
+		}
+	}
+
+	/** Une particule avec une vitesse précise ; le lanceur ne la reçoit qu'avec la probabilité casterShare. */
+	public static void spareVelocity(ServerLevel level, ServerPlayer caster, double casterShare, ParticleOptions type, Vec3 at, Vec3 v,
+			boolean farView) {
+		boolean toCaster = level.getRandom().nextDouble() < casterShare;
+		for (ServerPlayer viewer : level.players()) {
+			if (viewer != caster || toCaster) {
+				level.sendParticles(viewer, type, farView, farView, at.x, at.y, at.z, 0, v.x, v.y, v.z, 1.0);
+			}
 		}
 	}
 

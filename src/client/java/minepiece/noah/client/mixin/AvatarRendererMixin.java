@@ -23,9 +23,12 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("RETURN"))
 	private void minepiece$extractRace(AvatarlikeEntity entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
 		PlayerProfile profile = entity.getAttached(ModAttachments.PROFILE);
-		Race race = profile == null ? Race.HUMAN : profile.race();
+		// menu de création de personnage : la race choisie à l'écran remplace celle du profil le temps de l'aperçu
+		Race race = minepiece.noah.client.RacePreview.raceFor(entity, profile == null ? Race.HUMAN : profile.race());
 		state.setData(RaceRenderData.RACE, race);
 		state.setData(RaceRenderData.RAISE_HAND, Boolean.TRUE.equals(entity.getAttached(ModAttachments.RAISE_HAND)));
+		// Clash entre fruits : bras tendus vers l attaque, effort, recul (état reçu du serveur)
+		state.setData(minepiece.noah.client.clash.ClashPose.KEY, minepiece.noah.client.clash.ClashPose.of(entity.getId(), partialTicks));
 		boolean ishiRealInvisible = state.isInvisible;
 
 		state.setData(RaceRenderData.ICE_ARM, minepiece.noah.client.render.IceArmLayer.progress(entity, partialTicks));
@@ -37,9 +40,24 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		}
 
 		extractGiraffe(entity, state, partialTicks);
+		// Tori Tori no Mi, modèle Phénix : poses des modèles .bbmodel, orientation en vol, phénix complet qui remplace le corps
+		minepiece.noah.client.phoenix.PhoenixView phoenix = minepiece.noah.client.phoenix.PhoenixView.of(entity, partialTicks, state.isInvisible,
+				state.walkAnimationPos, state.walkAnimationSpeed, entity.isSprinting());
+		state.setData(minepiece.noah.client.phoenix.PhoenixView.KEY, phoenix);
+		if (phoenix != null && phoenix.hidePlayer && !phoenix.realInvisible) {
+			state.isInvisible = true;
+			state.isInvisibleToPlayer = true;    // vrai = aucun fantôme translucide du corps humain
+		}
+		// en vol, le corps s aligne sur la direction du regard (un oiseau ne vole pas de travers)
+		if (phoenix != null && phoenix.flight != 0) {
+			float yaw = net.minecraft.util.Mth.rotLerp(partialTicks, entity.yRotO, entity.getYRot());
+			state.bodyRot = yaw;
+			state.yRot = 0.0F;
+		}
 
-		// Haki : recouvrement du Koka, arcs des Rois, yeux de l'Observation, pose animée
-		state.setData(minepiece.noah.client.haki.HakiRenderData.KOKA, minepiece.noah.client.haki.HakiLayer.covers(entity, partialTicks));
+		// Haki : skin durci de l'Armement (poings et avant-bras), arcs des Rois, yeux de l'Observation, pose animée
+		state.setData(minepiece.noah.client.haki.HakiRenderData.BUSO_SKIN,
+				minepiece.noah.client.haki.buso.BusoVisual.texture(entity, state.skin, partialTicks));
 		Integer hakiFlags = entity.getAttached(ModAttachments.HAKI_FLAGS);
 		int hf = hakiFlags == null ? 0 : hakiFlags;
 		state.setData(minepiece.noah.client.haki.HakiRenderData.KING_FRAME, minepiece.noah.client.haki.HakiLayer.kingFrame(entity));
@@ -53,7 +71,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		state.setData(minepiece.noah.client.haki.HakiRenderData.POSE, pose);
 		state.setData(minepiece.noah.client.haki.HakiRenderData.POSE_TIME, poseTime);
 		boolean obsFocus = (pose & 15) == minepiece.noah.haki.HakiPose.OBS_FOCUS && poseTime > 6.0F && poseTime < 36.0F;
-		state.setData(minepiece.noah.client.haki.HakiRenderData.EYES, (hf & 4) != 0 || obsFocus);
+		state.setData(minepiece.noah.client.haki.HakiRenderData.EYES, (hf & 2) != 0 || obsFocus);   // yeux rouges tant que l'Observation est active (+ ObsEyesFx)
 
 		// Goro Goro no Mi : pose animée (synchronisée par le serveur, avancement calculé depuis le temps de jeu)
 		Long goro = entity.getAttached(ModAttachments.GORO_POSE);
@@ -69,8 +87,21 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		state.setData(minepiece.noah.client.ishi.IshiView.KEY, ishi);
 		if (ishi != null && ishi.titanVisible() && !ishiRealInvisible) {
 			state.isInvisible = true;
-			state.isInvisibleToPlayer = false;
+			state.isInvisibleToPlayer = true;    // vrai = aucun fantôme translucide du corps humain
 		}
+
+		// Bara Bara no Mi : corps morcelé (technique synchronisée par le serveur)
+		minepiece.noah.ability.bara.BaraState bara = entity.getAttached(ModAttachments.BARA);
+		state.setData(minepiece.noah.client.bara.BaraAnim.KEY, bara == null ? null
+				: minepiece.noah.client.bara.BaraAnim.view(entity, bara, partialTicks, state.bodyRot));
+
+		// Gura Gura no Mi : animation de la technique en cours (pose, sphères de vibrations)
+		state.setData(minepiece.noah.client.gura.GuraAnim.KEY, minepiece.noah.client.gura.GuraAnim.of(entity, partialTicks));
+		// Mera Mera no Mi : pose et flammes des techniques (Higan, Hibashira, Hiken, Entei)
+		state.setData(minepiece.noah.client.mera.MeraAnim.KEY, minepiece.noah.client.mera.MeraAnim.of(entity, partialTicks));
+
+		// Hommes-Poissons : tête de l espèce à la place de celle du joueur, branchies (après les transformations des fruits)
+		minepiece.noah.client.fishman.FishmanRenderer.extract(entity, state, race, partialTicks);
 
 		// Races à ailes : on calcule le battement (le drapeau "vole" est synchronisé par le serveur,
 		// donc les ailes des autres joueurs battent aussi).
@@ -111,6 +142,26 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.render.IceArmLayer.submitFirstPerson(poseStack, collector, model.rightArm, progress);
 	}
 
+	/**
+	 * Haki de l'Armement : le corps est dessiné avec le skin durci (mêmes cubes, mêmes UV : les poings et avant-bras noirs
+	 * suivent exactement les animations, pour tous les joueurs).
+	 */
+	@Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)Lnet/minecraft/resources/Identifier;",
+			at = @At("RETURN"), cancellable = true)
+	private void minepiece$busoSkin(AvatarRenderState state, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.resources.Identifier> cir) {
+		net.minecraft.resources.Identifier buso = state.getData(minepiece.noah.client.haki.HakiRenderData.BUSO_SKIN);
+		if (buso != null) {
+			cir.setReturnValue(buso);
+		}
+	}
+
+	/** Haki de l'Armement, 1re personne : les bras du joueur local sont dessinés avec son skin durci. */
+	@org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Lnet/minecraft/client/model/geom/ModelPart;Z)V",
+			at = @At("HEAD"), argsOnly = true)
+	private net.minecraft.resources.Identifier minepiece$busoHandSkin(net.minecraft.resources.Identifier skin) {
+		return minepiece.noah.client.haki.buso.BusoVisual.firstPersonSkin(skin);
+	}
+
 	/** Haki : Koka et arcs des Rois sur les bras vus à la 1re personne. */
 	@Inject(method = "renderRightHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
 			at = @At("TAIL"))
@@ -118,6 +169,50 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
 			boolean sleeve, CallbackInfo ci) {
 		minepiece$hakiHand(poseStack, collector, light, true);
+	}
+
+	/** Gura Gura no Mi : sphère de vibrations autour du poing vu à la 1re personne. */
+	@Inject(method = "renderRightHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$guraRightHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		net.minecraft.client.model.player.PlayerModel model =
+				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
+		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
+	}
+
+	/** Hommes-Poissons : main palmée, avant-bras et nageoire sur les bras vus à la 1re personne. */
+	@Inject(method = "renderRightHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$fishmanRightHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		net.minecraft.client.model.player.PlayerModel model =
+				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		minepiece.noah.client.fishman.FishmanRenderer.submitFirstPerson(poseStack, collector, light, model.rightArm, true, skin);
+	}
+
+	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$fishmanLeftHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		net.minecraft.client.model.player.PlayerModel model =
+				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		minepiece.noah.client.fishman.FishmanRenderer.submitFirstPerson(poseStack, collector, light, model.leftArm, false, skin);
+	}
+
+	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$guraLeftHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		net.minecraft.client.model.player.PlayerModel model =
+				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
+		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
 	}
 
 	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
@@ -151,6 +246,21 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		Float time = state.getData(minepiece.noah.client.haki.HakiRenderData.POSE_TIME);
 		if (pose != null && pose != 0 && time != null) {
 			minepiece.noah.client.haki.HakiPoseAnim.bodyOffset(poseStack, pose, time);
+		}
+	}
+
+	/** Phénix : en vol, le corps se couche (tangage selon la vitesse et le mode) et s incline dans les virages (roulis). */
+	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+			at = @At("TAIL"))
+	private void minepiece$phoenixFlight(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
+			CallbackInfo ci) {
+		minepiece.noah.client.phoenix.PhoenixView v = state.getData(minepiece.noah.client.phoenix.PhoenixView.KEY);
+		if (v != null && (Math.abs(v.pitch) > 0.05F || Math.abs(v.roll) > 0.05F)) {
+			float pivot = v.pivot / Math.max(0.05F, scale);
+			poseStack.translate(0.0F, pivot, 0.0F);
+			poseStack.rotateDegrees(com.mojang.math.Axis.ZP, -v.roll);
+			poseStack.rotateDegrees(com.mojang.math.Axis.XP, v.pitch);
+			poseStack.translate(0.0F, -pivot, 0.0F);
 		}
 	}
 
@@ -221,7 +331,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 				GiraffeAnim.transition(gs, now)));
 		if (wG > 0.35F && !realInvisible) {
 			state.isInvisible = true;
-			state.isInvisibleToPlayer = false;   // sinon le joueur local verrait son corps en fantôme translucide
+			state.isInvisibleToPlayer = true;    // vrai = pas de fantôme translucide du joueur (faux le dessine en transparence)
 		}
 		// Kirin Roundabout : tout le corps tourne sur lui-même (les couches, y compris la girafe, suivent la rotation du corps).
 		if (anim == GiraffeAnim.ANIM_KIRIN) {

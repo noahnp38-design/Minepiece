@@ -28,5 +28,7 @@ public final class ModWorldgen {
 		Registry.register(BuiltInRegistries.FEATURE_TYPE, MinePiece.id("sky_island"), SkyIslandFeature.CODEC);
 		BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(), GenerationStep.Decoration.TOP_LAYER_MODIFICATION, SKY_ISLAND);
 		minepiece.noah.world.village.SpawnVillage.init();
+		minepiece.noah.world.shells.ShellsTown.init();
+		minepiece.noah.world.baratie.Baratie.init();
 	}
 }

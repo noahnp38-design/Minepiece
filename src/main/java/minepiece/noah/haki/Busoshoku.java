@@ -1,15 +1,19 @@
 package minepiece.noah.haki;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import minepiece.noah.MinePiece;
-import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.item.ModItems;
-import minepiece.noah.particle.ModParticles;
+import minepiece.noah.network.BusoImpactPayload;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -17,91 +21,173 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Haki de l'Armement (touche J).
- * - Durcissement : posture de concentration, énergie sombre autour des poings, puis le Koka (noir brillant aux reflets
- *   bleus qui glissent, comme le bras de Luffy) recouvre le corps selon la maîtrise : 1 avant-bras, 2 bras, 3 jambes,
- *   4 tête, 5 corps entier — voir le rendu client. Bonus de dégâts physiques, d'armure et de résistance ; touche les Logia (voir LogiaProtection).
- * - Sabres (Shisui, Wado Ichimonji, Sandai Kitetsu) : une vague noire part de la garde et parcourt la lame (6 étapes) ; le tranchant
- *   garde ses reflets. Seule la TEXTURE change (donnée de modèle personnalisée sur l'objet tenu), jamais la géométrie,
- *   et elle disparaît dès que le Haki est coupé ou que le sabre quitte la main.
+ * Haki de l'Armement de base (touche J) : durcissement des poings et des avant-bras.
+ *
+ * Visuel (client, voir client/haki/buso) : la peau des mains et des avant-bras, jusqu'à une partie des coudes, devient
+ * d'un noir profond satiné, directement dans la texture du skin du joueur (chronologie : {@link BusoTimeline}).
+ *
+ * Serveur (seule autorité) :
+ * - activation : coût fixe + énergie minimale, petite recharge entre deux bascules, blocage après épuisement ;
+ * - consommation continue (HakiManager), et un peu d'énergie par coup de poing porté ;
+ * - coups de poing (main vide, ou objet qui n'est pas une arme) : dégâts multipliés + bonus fixe (configurables),
+ *   effets d'impact (flash, onde, éclats sombres, son), et sur un coup critique : anneau de pression, son plus lourd,
+ *   recul de la cible, très légère secousse de caméra pour l'attaquant ;
+ * - résistance limitée aux dégâts physiques reçus ;
+ * - Logia : les coups portés avec les poings recouverts touchent le corps réel (LogiaProtection), pour ce coup seulement ;
+ * - sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu) : toute l'arme prend une teinte noir-violet qui garde ses
+ *   motifs (textures item/haki/*_koka_1..6, tools/MakeBusoSwords.java), la lame par une vague depuis la garde ; les coups
+ *   portés avec eux profitent du bonus et touchent les Logia ({@link HakiConfig#armCoatWeapons}, activé par défaut) ;
+ *   les autres armes et les projectiles ne sont pas recouverts.
+ * L'imprégnation du Haki des Rois garde son revêtement des sabres (marque « king »), inchangé.
  */
 public final class Busoshoku {
-	private static final Identifier DMG = MinePiece.id("haki_arm_damage");
-	private static final Identifier ARMOR = MinePiece.id("haki_arm_armor");
-	private static final Identifier TOUGH = MinePiece.id("haki_arm_toughness");
 	private static final Identifier KING_DMG = MinePiece.id("haki_king_damage");
+	/** Anciens modificateurs d'attributs de l'Armement (avant la refonte) : retirés s'ils traînent encore. */
+	private static final Identifier[] LEGACY = {MinePiece.id("haki_arm_damage"), MinePiece.id("haki_arm_armor"),
+			MinePiece.id("haki_arm_toughness")};
 	public static final String MARK_BUSO = "buso";
 	public static final String MARK_KING = "king";
-	/** Durée de la vague noire sur la lame (ticks). */
-	private static final int SWORD_WAVE = 16;
+	/** Durée (ticks) de la vague de Haki sur une arme (jouée côté client : BusoCoatProperty). */
+	public static final int SWORD_WAVE = 16;
 
-	private static final Map<UUID, Coat> COATS = new HashMap<>();
+	/** Fin du blocage après épuisement de la réserve (temps de jeu). */
+	private static final Map<UUID, Long> LOCK = new HashMap<>();
+	/** Coup au corps à corps en cours (pendant Player.attack) : cible et charge de la barre d'attaque. */
+	private static final Map<UUID, Punch> PUNCHING = new HashMap<>();
 
-	private record Coat(ItemStack stack, String mode, long start) {}
+
+	private record Punch(Entity target, float strength, long tick) {}
 
 	private Busoshoku() {}
 
+	static void init() {
+		PayloadTypeRegistry.clientboundPlay().register(BusoImpactPayload.TYPE, BusoImpactPayload.CODEC);
+	}
+
+	// ------------------------------------------------------------------ activation
+
 	static void toggle(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
-		boolean on = !HakiData.has(p, HakiData.F_ARM);
-		if (on && HakiManager.energy(p) < 8.0) {
-			p.sendSystemMessage(Component.literal("§8Pas assez d'énergie de Haki."), true);
+		HakiConfig cfg = HakiConfig.get();
+		long now = level.getGameTime();
+		if (!HakiManager.ready(p, HakiManager.CD_ARM)) {
 			return;
 		}
+		boolean on = !HakiData.has(p, HakiData.F_ARM);
+		if (on && !HakiData.unlocked(p, HakiData.ARM)) {
+			p.sendSystemMessage(Component.literal("§8Tu n'as pas encore éveillé le Haki de l'Armement."), true);
+			return;
+		}
+		if (on) {
+			Long lock = LOCK.get(p.getUUID());
+			if (lock != null && now < lock) {
+				p.sendSystemMessage(Component.literal("§8Ton Haki se reconstitue... §7(" + (int) Math.ceil((lock - now) / 20.0) + " s)"), true);
+				return;
+			}
+			if (HakiManager.energy(p) < Math.max(cfg.armMinEnergy, cfg.armActivationCost)) {
+				p.sendSystemMessage(Component.literal("§8Pas assez d'énergie de Haki."), true);
+				return;
+			}
+			HakiManager.spend(p, cfg.armActivationCost);
+		}
+		HakiManager.cooldown(p, HakiManager.CD_ARM, cfg.armToggleCooldown);
 		HakiData.setFlag(p, HakiData.F_ARM, on);
-		p.setAttached(ModAttachments.HAKI_ARM_TIME, level.getGameTime());
+		p.setAttached(ModAttachments.HAKI_ARM_TIME, now);
 		modifiers(p);
 		if (on) {
 			HakiPose.set(p, HakiPose.ARM_FOCUS);
-			HakiFx.darkHands(level, p, 10);
-			level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0F, 0.6F);
+			// concentration : poings qui se serrent (cuir qui se tend, souffle sourd)
+			level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.9F, 0.55F);
+			level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.35F, 1.4F);
 			p.sendSystemMessage(Component.literal("§7Haki de l'Armement §8: §f" + HakiData.levelName(HakiData.ARM, HakiData.mastery(p, HakiData.ARM))), true);
 		} else {
-			level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 0.8F, 0.6F);
+			level.playSound(null, p.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.6F, 0.8F);
 		}
+	}
+
+	/** Chaque tick (HakiManager) : sons de la propagation et de la stabilisation, revêtement des sabres. */
+	static void tick(ServerPlayer p, long now) {
+		if (HakiData.has(p, HakiData.F_ARM)) {
+			Long t = p.getAttached(ModAttachments.HAKI_ARM_TIME);
+			if (t != null) {
+				long age = now - t;
+				ServerLevel level = (ServerLevel) p.level();
+				if (age == (long) BusoTimeline.FOCUS || age == (long) (BusoTimeline.FOCUS + BusoTimeline.LAG)) {
+					// la peau se durcit sur un bras : craquement sourd et minéral
+					level.playSound(null, p.blockPosition(), SoundEvents.DEEPSLATE_PLACE, SoundSource.PLAYERS, 0.7F, 0.6F);
+				} else if (age == (long) (BusoTimeline.FULL - BusoTimeline.SETTLE)) {
+					// stabilisation : le durcissement se fige
+					level.playSound(null, p.blockPosition(), SoundEvents.HEAVY_CORE_PLACE, SoundSource.PLAYERS, 0.9F, 0.7F);
+					level.playSound(null, p.blockPosition(), SoundEvents.NETHERITE_BLOCK_PLACE, SoundSource.PLAYERS, 0.5F, 0.55F);
+				}
+			}
+		}
+		swordTick(p, now);
+	}
+
+	/** Réserve épuisée pendant que l'Armement était actif : blocage temporaire (récupération). */
+	static void onExhausted(ServerPlayer p) {
+		LOCK.put(p.getUUID(), p.level().getGameTime() + HakiConfig.get().armExhaustLock);
 	}
 
 	/**
-	 * Phase 3 (durcissement) : quand tout le revêtement est en place (une partie toutes les 14 ticks, comme le rendu
-	 * client), courte impulsion de Haki : anneau d'air, éclats sombres et violets, son métallique.
+	 * Coupure immédiate, sans animation de retrait (mort, changement de dimension raté, déconnexion) : le skin redevient
+	 * aussitôt normal pour tout le monde.
 	 */
-	static void hardenTick(ServerPlayer p, long age) {
-		int level = HakiData.mastery(p, HakiData.ARM);
-		int parts = 1 + (level >= 3 ? 1 : 0) + (level >= 4 ? 1 : 0) + (level >= 5 ? 1 : 0);
-		if (age != parts * 14L + 4L) {
-			return;
+	static void instantOff(ServerPlayer p) {
+		if (HakiData.has(p, HakiData.F_ARM)) {
+			HakiData.setFlag(p, HakiData.F_ARM, false);
 		}
-		ServerLevel level2 = (ServerLevel) p.level();
-		Vec3 c = p.position().add(0, p.getBbHeight() * 0.55, 0);
-		HakiFx.ring(level2, "haki_ring_emission", p.position().add(0, 0.9, 0), 0.6, 3.2, 6);
-		ZushiFx.send(level2, ModParticles.HAKI_DARK, c.x, c.y, c.z, 24, 0.35, 0.6, 0.35, 0.12);
-		ZushiFx.send(level2, ModParticles.HAKI_PRESSURE, c.x, c.y, c.z, 2, 0.2, 0.3, 0.2, 0.0);
-		level2.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0F, 0.6F);
-		level2.playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.35F, 1.7F);
+		p.removeAttached(ModAttachments.HAKI_ARM_TIME);
+		modifiers(p);
+		PUNCHING.remove(p.getUUID());
 	}
 
-	/** Met à jour les bonus (Armement, imprégnation des Rois) selon les Hakis actifs et la maîtrise. */
+	/**
+	 * Après un changement de dimension : l'état est renvoyé aux clients (le revêtement réapparaît déjà stabilisé, sans
+	 * rejouer l'animation).
+	 */
+	static void afterWorldChange(ServerPlayer p) {
+		if (HakiData.has(p, HakiData.F_ARM)) {
+			int f = HakiData.flags(p);
+			p.removeAttached(ModAttachments.HAKI_FLAGS);
+			p.setAttached(ModAttachments.HAKI_FLAGS, f);
+			p.setAttached(ModAttachments.HAKI_ARM_TIME, p.level().getGameTime() - (long) BusoTimeline.FULL - 2L);
+		} else {
+			p.removeAttached(ModAttachments.HAKI_ARM_TIME);
+		}
+		PUNCHING.remove(p.getUUID());
+	}
+
+	/** Bonus d'attributs : seulement l'imprégnation des Rois (l'Armement agit directement sur les dégâts, voir modifyDamage). */
 	static void modifiers(ServerPlayer p) {
-		HakiConfig cfg = HakiConfig.get();
-		boolean arm = HakiData.has(p, HakiData.F_ARM);
-		int m = HakiData.mastery(p, HakiData.ARM);
-		set(p.getAttribute(Attributes.ATTACK_DAMAGE), DMG, arm ? HakiConfig.at(cfg.armDamageBonus, m) : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-		set(p.getAttribute(Attributes.ARMOR), ARMOR, arm ? HakiConfig.at(cfg.armArmor, m) : 0.0, AttributeModifier.Operation.ADD_VALUE);
-		set(p.getAttribute(Attributes.ARMOR_TOUGHNESS), TOUGH, arm ? HakiConfig.at(cfg.armToughness, m) : 0.0, AttributeModifier.Operation.ADD_VALUE);
+		for (Identifier id : LEGACY) {
+			for (var attr : List.of(Attributes.ATTACK_DAMAGE, Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS)) {
+				AttributeInstance inst = p.getAttribute(attr);
+				if (inst != null) {
+					inst.removeModifier(id);
+				}
+			}
+		}
 		boolean king = HakiData.has(p, HakiData.F_INFUSE);
-		set(p.getAttribute(Attributes.ATTACK_DAMAGE), KING_DMG, king ? cfg.infuseDamageBonus : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+		set(p.getAttribute(Attributes.ATTACK_DAMAGE), KING_DMG, king ? HakiConfig.get().infuseDamageBonus : 0.0,
+				AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 	}
 
 	private static void set(AttributeInstance inst, Identifier id, double value, AttributeModifier.Operation op) {
@@ -115,84 +201,178 @@ public final class Busoshoku {
 		}
 	}
 
+	// ------------------------------------------------------------------ ce qui est recouvert
+
+	/** Arme : objet qui donne des dégâts d'attaque (épées, haches, masses, sabres du mod...). */
+	public static boolean isWeapon(ItemStack s) {
+		if (s.isEmpty()) {
+			return false;
+		}
+		if (isHakiSword(s)) {
+			return true;
+		}
+		ItemAttributeModifiers mods = s.get(DataComponents.ATTRIBUTE_MODIFIERS);
+		if (mods == null) {
+			return false;
+		}
+		for (ItemAttributeModifiers.Entry e : mods.modifiers()) {
+			if (e.attribute().equals(Attributes.ATTACK_DAMAGE)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Vrai si le coup porté avec la main principale profite du Haki : poing nu (ou objet qui n'est pas une arme) ; les
+	 * armes seulement si {@link HakiConfig#armCoatWeapons} (extension future).
+	 */
+	public static boolean coatsMainHand(Player p) {
+		ItemStack main = p.getMainHandItem();
+		return !isWeapon(main) || (HakiConfig.get().armCoatWeapons && isHakiSword(main));
+	}
+
+	// ------------------------------------------------------------------ coups au corps à corps (PlayerBusoMixin)
+
+	/** Début de Player.attack (serveur) : mémorise le coup en cours. */
+	public static void beginPunch(Player player, Entity target) {
+		if (player instanceof ServerPlayer p) {
+			PUNCHING.put(p.getUUID(), new Punch(target, p.getAttackStrengthScale(0.5F), p.level().getGameTime()));
+		}
+	}
+
+	/** Vrai pendant un vrai coup au corps à corps de ce joueur (Player.attack en cours), faux pour ses techniques. */
+	public static boolean isMeleeInProgress(Player player) {
+		return player instanceof ServerPlayer p && PUNCHING.containsKey(p.getUUID());
+	}
+
+	public static void endPunch(Player player) {
+		if (player instanceof ServerPlayer p) {
+			PUNCHING.remove(p.getUUID());
+		}
+	}
+
+	/** Vrai si ces dégâts sont le coup de poing durci (vrai corps à corps, pas une technique) que p porte à target. */
+	private static boolean isHakiPunch(ServerPlayer p, Entity target, DamageSource source) {
+		Punch pu = PUNCHING.get(p.getUUID());
+		return pu != null && pu.target() == target && source.getDirectEntity() == p && source.is(DamageTypes.PLAYER_ATTACK)
+				&& HakiData.has(p, HakiData.F_ARM) && coatsMainHand(p);
+	}
+
+	private static boolean isPhysical(DamageSource s) {
+		if (s.is(DamageTypeTags.IS_FIRE) || s.is(DamageTypeTags.IS_EXPLOSION) || s.is(DamageTypeTags.WITCH_RESISTANT_TO)
+				|| s.is(DamageTypeTags.IS_LIGHTNING) || s.is(DamageTypeTags.IS_FREEZING)) {
+			return false;
+		}
+		return s.is(DamageTypeTags.IS_PROJECTILE) || s.is(DamageTypes.PLAYER_ATTACK) || s.is(DamageTypes.MOB_ATTACK)
+				|| s.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || s.is(DamageTypes.STING) || s.is(DamageTypes.FALLING_ANVIL)
+				|| s.is(DamageTypes.FALLING_BLOCK) || s.is(DamageTypes.FALLING_STALACTITE) || s.is(DamageTypes.SPEAR);
+	}
+
+	/**
+	 * Dégâts reçus par target (LivingEntityMixin, début de hurtServer) : bonus des coups de poing durcis, résistance
+	 * physique d'un porteur de l'Armement.
+	 */
+	public static float modifyDamage(LivingEntity target, ServerLevel level, DamageSource source, float amount) {
+		if (amount <= 0.0F || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return amount;
+		}
+		HakiConfig cfg = HakiConfig.get();
+		float out = amount;
+		if (source.getEntity() instanceof ServerPlayer p && p != target && isHakiPunch(p, target, source)) {
+			int m = HakiData.mastery(p, HakiData.ARM);
+			float charge = PUNCHING.get(p.getUUID()).strength();
+			out = (float) (out * (1.0 + HakiConfig.at(cfg.armFistDamageMultiplier, m)) + HakiConfig.at(cfg.armFistFlatBonus, m) * charge * charge);
+		}
+		if (target instanceof ServerPlayer v && HakiData.has(v, HakiData.F_ARM) && isPhysical(source)) {
+			double r = Math.min(cfg.armResistanceCap, HakiConfig.at(cfg.armPhysicalResistance, HakiData.mastery(v, HakiData.ARM)));
+			out = (float) (out * (1.0 - r));
+		}
+		return out;
+	}
+
+	/**
+	 * Coup réussi (Player.attackVisualEffects, après les dégâts) : expérience, petite dépense d'énergie, effets d'impact
+	 * et, sur un coup critique, recul et secousse.
+	 */
+	public static void punchLanded(Player player, Entity target, boolean crit, boolean strong) {
+		if (!(player instanceof ServerPlayer p) || !HakiData.has(p, HakiData.F_ARM) || !coatsMainHand(p)) {
+			return;
+		}
+		Punch pu = PUNCHING.get(p.getUUID());
+		if (pu == null || pu.target() != target) {
+			return;
+		}
+		HakiConfig cfg = HakiConfig.get();
+		ServerLevel level = (ServerLevel) p.level();
+		HakiData.addXp(p, HakiData.ARM, crit ? 2 : 1);
+		HakiManager.spend(p, cfg.armHitCost);
+
+		Vec3 eye = p.getEyePosition();
+		Vec3 look = p.getLookAngle();
+		AABB box = target.getBoundingBox().inflate(0.05);
+		Vec3 at = box.clip(eye, eye.add(look.scale(8.0))).orElse(target.position().add(0, target.getBbHeight() * 0.6, 0));
+		at = at.subtract(look.scale(0.08));
+
+		if (crit) {
+			level.playSound(null, target.blockPosition(), SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 0.9F, 0.8F);
+			level.playSound(null, target.blockPosition(), SoundEvents.HEAVY_CORE_HIT, SoundSource.PLAYERS, 1.0F, 0.55F);
+			level.playSound(null, target.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, 0.8F, 0.7F);
+			if (target instanceof LivingEntity le && cfg.armCritKnockback > 0.0) {
+				double yaw = Math.toRadians(p.getYRot());
+				le.knockback(cfg.armCritKnockback, Math.sin(yaw), -Math.cos(yaw), p.damageSources().playerAttack(p), 0.0F);
+				le.needsSync = true;
+			}
+		} else {
+			level.playSound(null, target.blockPosition(), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.PLAYERS, strong ? 0.7F : 0.4F, 1.3F);
+			level.playSound(null, target.blockPosition(), SoundEvents.HEAVY_CORE_HIT, SoundSource.PLAYERS, strong ? 0.6F : 0.35F, 1.1F);
+		}
+		int flags = (crit ? BusoImpactPayload.CRIT : 0) | (strong ? BusoImpactPayload.STRONG : 0);
+		Set<ServerPlayer> to = new HashSet<>(PlayerLookup.tracking(target));
+		to.add(p);
+		for (ServerPlayer r : to) {
+			int shake = r == p && crit ? cfg.armCritCameraShake : 0;
+			ServerPlayNetworking.send(r, new BusoImpactPayload((float) at.x, (float) at.y, (float) at.z, (float) look.x, (float) look.y,
+					(float) look.z, flags, shake));
+		}
+	}
+
 	// ------------------------------------------------------------------ Logia
 
 	/**
-	 * Vrai si l'attaque vient d'un utilisateur du Haki de l'Armement : elle touche alors le corps réel d'un Logia
-	 * (l'intangibilité n'est contournée QUE pour ce coup). Petit éclat de Haki à l'impact.
+	 * Vrai si cette attaque d'un utilisateur de l'Armement touche le corps réel d'un Logia (l'intangibilité n'est
+	 * contournée QUE pour ce coup) : coup de poing durci, ou technique portée directement avec le corps. Les armes et les
+	 * projectiles ne sont pas recouverts dans cette version.
 	 */
 	public static boolean piercesLogia(LivingEntity target, DamageSource source) {
-		Entity attacker = source.getEntity();
-		if (!(attacker instanceof ServerPlayer p) || !HakiData.has(p, HakiData.F_ARM)) {
+		if (!HakiConfig.get().armPiercesLogia || !(source.getEntity() instanceof ServerPlayer p) || !HakiData.has(p, HakiData.F_ARM)
+				|| source.getDirectEntity() != p) {
 			return false;
 		}
-		ServerLevel level = (ServerLevel) target.level();
-		Vec3 c = target.position().add(0, target.getBbHeight() * 0.6, 0);
-		ZushiFx.send(level, ModParticles.HAKI_DARK, c.x, c.y, c.z, 12, 0.25, 0.3, 0.25, 0.08);
-		HakiFx.ringFacing(level, "haki_ring_emission", c, target.position().subtract(p.position()).normalize(), 0.3, 1.8, 5);
-		level.playSound(null, target.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.4F, 1.6F);
-		return true;
+		Punch pu = PUNCHING.get(p.getUUID());
+		return pu == null || pu.target() != target || coatsMainHand(p);
 	}
 
-	// ------------------------------------------------------------------ coups
-
-	/** Coup au corps à corps porté avec l'Armement actif : expérience. */
-	static void onMeleeHit(ServerPlayer p, LivingEntity target, float damage) {
-		if (HakiData.has(p, HakiData.F_ARM)) {
-			HakiData.addXp(p, HakiData.ARM, 1);
-		}
-	}
-
-	// ------------------------------------------------------------------ sabres
+	// ------------------------------------------------------------------ sabres (Rois ; Armement en option)
 
 	static boolean isHakiSword(ItemStack s) {
-		return s.is(ModItems.SHISUI) || s.is(ModItems.WADO_ICHIMONJI) || s.is(ModItems.SANDAI_KITETSU);
+		return s.is(ModItems.SHISUI) || s.is(ModItems.WADO_ICHIMONJI) || s.is(ModItems.SANDAI_KITETSU) || s.is(ModItems.ACE)
+				|| s.is(ModItems.BISENTO) || s.is(ModItems.YORU) || s.is(ModItems.YUBASHIRI);
 	}
 
-	/** Recouvrement des sabres (chaque tick) : vague noire sur la lame, version imprégnée des Rois, nettoyage. */
+	/**
+	 * Sabres et armes : le recouvrement est désormais entièrement VISUEL et côté client (propriété d'objet
+	 * minepiece:buso_coat, qui lit HAKI_FLAGS / HAKI_ARM_TIME, synchronisés) : l'objet n'est plus modifié à chaque tick
+	 * (c'était saccadé et ça perturbait l'inventaire). Ici on ne fait plus que retirer, de temps en temps, l'ancien marquage
+	 * des objets venus d'une version précédente du mod.
+	 */
 	static void swordTick(ServerPlayer p, long now) {
-		ItemStack main = p.getMainHandItem();
-		String mode = !isHakiSword(main) ? null
-				: HakiData.has(p, HakiData.F_INFUSE) ? MARK_KING : HakiData.has(p, HakiData.F_ARM) ? MARK_BUSO : null;
-		Coat c = COATS.get(p.getUUID());
-		if (mode != null) {
-			if (c == null || c.stack() != main || !mode.equals(c.mode())) {
-				if (c != null && c.stack() != main) {
-					clear(c.stack());
-				}
-				c = new Coat(main, mode, now);
-				COATS.put(p.getUUID(), c);
-			}
-			float prog = MARK_KING.equals(mode) ? 1.0F : Math.min(1.0F, (now - c.start()) / (float) SWORD_WAVE);
-			float q = Math.round(prog * 6.0F) / 6.0F;
-			apply(main, mode, q);
-			if (prog < 1.0F && now % 2 == 0) {
-				ServerLevel level = (ServerLevel) p.level();
-				Vec3 h = HakiFx.hand(p, true);
-				ZushiFx.send(level, ModParticles.HAKI_DARK, h.x, h.y, h.z, 3, 0.15, 0.3, 0.15, 0.02);
-			}
-		} else if (c != null) {
-			clear(c.stack());
-			COATS.remove(p.getUUID());
-		}
 		if (now % 20 == 0) {
-			// aucun autre sabre de l'inventaire ne doit garder le revêtement
 			var inv = p.getInventory();
 			for (int i = 0; i < inv.getContainerSize(); i++) {
-				ItemStack s = inv.getItem(i);
-				if (s != main || mode == null) {
-					clear(s);
-				}
+				clear(inv.getItem(i));
 			}
 		}
-	}
-
-	private static void apply(ItemStack s, String mode, float progress) {
-		CustomModelData cur = s.get(DataComponents.CUSTOM_MODEL_DATA);
-		if (cur != null && mode.equals(cur.getString(0)) && cur.getFloat(0) != null && Math.abs(cur.getFloat(0) - progress) < 1.0E-3) {
-			return;
-		}
-		s.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(progress), List.of(), List.of(mode), List.of()));
 	}
 
 	/** Retire le revêtement de Haki d'un objet (seulement s'il vient de nous). */
@@ -206,9 +386,10 @@ public final class Busoshoku {
 		}
 	}
 
-	/** Déconnexion : tous les sabres redeviennent normaux, les bonus sont retirés. */
+	/** Déconnexion / réapparition : sabres redevenus normaux, bonus retirés, états oubliés. */
 	static void forget(ServerPlayer p) {
-		COATS.remove(p.getUUID());
+		PUNCHING.remove(p.getUUID());
+		LOCK.remove(p.getUUID());
 		var inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			clear(inv.getItem(i));
