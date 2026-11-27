@@ -82,6 +82,15 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 			state.setData(RaceRenderData.GORO_TIME, (float) (entity.level().getGameTime() - (goro >> 3)) + partialTicks);
 		}
 
+		// Moku Moku no Mi : pose animée (synchronisée par le serveur, avancement calculé depuis le temps de jeu)
+		Long moku = entity.getAttached(ModAttachments.MOKU_POSE);
+		if (moku == null) {
+			state.setData(RaceRenderData.MOKU_POSE, 0);
+		} else {
+			state.setData(RaceRenderData.MOKU_POSE, (int) (moku & 7L));
+			state.setData(RaceRenderData.MOKU_TIME, (float) (entity.level().getGameTime() - (moku >> 3)) + partialTicks);
+		}
+
 		// Ishi Ishi no Mi : bras de pierre, Titan de pierre (le titan remplace le corps du joueur, comme la girafe)
 		minepiece.noah.client.ishi.IshiView ishi = minepiece.noah.client.ishi.IshiView.of(entity, partialTicks, ishiRealInvisible);
 		state.setData(minepiece.noah.client.ishi.IshiView.KEY, ishi);
@@ -311,6 +320,27 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		}
 		poseStack.translate(0.0F, (0.14F + jolt) * lie, 0.0F);
 		poseStack.rotateDegrees(com.mojang.math.Axis.XP, 90.0F * lie);
+	}
+
+	/**
+	 * White Launcher (Moku Moku no Mi) : pendant la propulsion, tout le corps se penche vers l'avant dans la direction du
+	 * vol (rotation autour du milieu du corps), visible par tous les joueurs.
+	 */
+	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+			at = @At("TAIL"))
+	private void minepiece$mokuTilt(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
+			CallbackInfo ci) {
+		Integer pose = state.getData(RaceRenderData.MOKU_POSE);
+		Float time = state.getData(RaceRenderData.MOKU_TIME);
+		if (pose == null || time == null || pose == 0) {
+			return;
+		}
+		float tilt = minepiece.noah.client.moku.MokuAnim.tilt(pose, time);
+		if (tilt != 0.0F) {
+			poseStack.translate(0.0F, 0.9F, 0.0F);
+			poseStack.rotateDegrees(com.mojang.math.Axis.XP, -tilt);
+			poseStack.translate(0.0F, -0.9F, 0.0F);
+		}
 	}
 
 	@org.spongepowered.asm.mixin.Unique

@@ -33,6 +33,12 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		minepiece$phoenixPose(state);
 		minepiece$iceArmPose(state);
 		minepiece$goroPose(state);
+		// Moku Moku no Mi : coup de poing de fumée, vol penché, serpents guidés, White Out (charge, libération, soulèvement)
+		Integer mokuPose = state.getData(RaceRenderData.MOKU_POSE);
+		Float mokuTime = state.getData(RaceRenderData.MOKU_TIME);
+		if (mokuPose != null && mokuPose != 0 && mokuTime != null) {
+			minepiece.noah.client.moku.MokuAnim.pose(this, mokuPose, mokuTime);
+		}
 		minepiece$ishiPose(state);
 		// Gura Gura no Mi : recul, coup de poing, frappe au sol, bras écartés, saisie de l'air
 		minepiece.noah.client.gura.GuraAnim.View gura = state.getData(minepiece.noah.client.gura.GuraAnim.KEY);

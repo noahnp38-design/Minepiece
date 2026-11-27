@@ -22,5 +22,11 @@ public final class RaceRenderData {
 	/** Goro Goro no Mi : ticks écoulés depuis le début de la pose (avec la fraction de tick). */
 	public static final RenderStateDataKey<Float> GORO_TIME = RenderStateDataKey.create(() -> "minepiece goro time");
 
+	/** Moku Moku no Mi : pose animée en cours (voir ability/moku/MokuPose), 0 = aucune. */
+	public static final RenderStateDataKey<Integer> MOKU_POSE = RenderStateDataKey.create(() -> "minepiece moku pose");
+
+	/** Moku Moku no Mi : ticks écoulés depuis le début de la pose (avec la fraction de tick). */
+	public static final RenderStateDataKey<Float> MOKU_TIME = RenderStateDataKey.create(() -> "minepiece moku time");
+
 	private RaceRenderData() {}
 }

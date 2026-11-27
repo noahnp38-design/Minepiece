@@ -18,7 +18,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.core.particles.ParticleTypes;
+import minepiece.noah.particle.ModParticles;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
@@ -64,6 +64,7 @@ public final class MokuAbilities {
 			WhiteLauncher.tick();
 			WhiteSnake.tick();
 			WhiteOut.tick();
+			MokuFx.tick();
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> cleanupAll());
 		// Phase précoce : LogiaProtection annule les coups physiques avant les écouteurs normaux ; ici on doit les voir
@@ -126,15 +127,15 @@ public final class MokuAbilities {
 		boolean moving = last != null && now.distanceToSqr(last) > 0.0064;   // plus de 0,08 bloc par tick
 		if (moving && p.tickCount % 2 == 0) {
 			// les jambes se changent en fumée en courant
-			ZushiFx.send(level, ParticleTypes.WHITE_SMOKE, p.getX(), p.getY() + 0.35, p.getZ(), 2, 0.22, 0.25, 0.22, 0.01);
-			if (p.isSprinting() || !p.onGround()) {
-				ZushiFx.send(level, ParticleTypes.CLOUD, p.getX(), p.getY() + 0.3, p.getZ(), 1, 0.2, 0.2, 0.2, 0.01);
+			ZushiFx.send(level, ModParticles.MOKU_TRAIL, p.getX(), p.getY() + 0.35, p.getZ(), 2, 0.22, 0.25, 0.22, 0.01);
+			if ((p.isSprinting() || !p.onGround()) && p.tickCount % 4 == 0) {
+				ZushiFx.send(level, ModParticles.MOKU_SMOKE, p.getX(), p.getY() + 0.3, p.getZ(), 1, 0.2, 0.15, 0.2, 0.005);
 			}
 		} else if (!moving && p.tickCount % 12 == 0) {
 			// au repos : une volute s'échappe de temps en temps
 			RandomSource r = level.getRandom();
-			ZushiFx.send(level, ParticleTypes.WHITE_SMOKE, p.getX(), p.getY() + 0.9 + r.nextDouble() * 0.6, p.getZ(),
-					1, 0.25, 0.2, 0.25, 0.005);
+			ZushiFx.velocity(level, ModParticles.MOKU_WISP, new Vec3(p.getX() + (r.nextDouble() - 0.5) * 0.5,
+					p.getY() + 0.9 + r.nextDouble() * 0.6, p.getZ() + (r.nextDouble() - 0.5) * 0.5), new Vec3(0, 0.03, 0), false);
 		}
 	}
 
@@ -149,9 +150,8 @@ public final class MokuAbilities {
 				return true;
 			}
 			// le corps se disperse en fumée à l'impact, puis se reforme
-			ZushiFx.send(level, ParticleTypes.POOF, p.getX(), p.getY() + 0.2, p.getZ(), 8 + (int) Math.min(24.0F, amount * 2.0F),
-					0.5, 0.1, 0.5, 0.05);
-			ZushiFx.circle(level, ParticleTypes.CLOUD, p.position().add(0, 0.15, 0), 0.6, 14, 0.01, 0.18, false);
+			MokuFx.burst(level, p.position().add(0, 0.3, 0), 8 + (int) Math.min(20.0F, amount * 2.0F), 0.3, false);
+			ZushiFx.circle(level, ModParticles.MOKU_PUFF, p.position().add(0, 0.15, 0), 0.6, 14, 0.01, 0.22, false);
 			MokuFx.sound(level, p.position(), SoundEvents.FIRE_EXTINGUISH, 0.6F, 1.4F);
 			return false;
 		}
@@ -160,9 +160,10 @@ public final class MokuAbilities {
 			Long prev = LAST_DODGE.get(p.getUUID());
 			if (prev == null || t - prev >= 4) {
 				LAST_DODGE.put(p.getUUID(), t);
+				// le coup traverse le corps : il se disperse en fumée à l'endroit touché
 				Vec3 at = p.position().add(0, p.getBbHeight() * 0.6, 0);
-				ZushiFx.send(level, ParticleTypes.CLOUD, at.x, at.y, at.z, 12, 0.3, 0.4, 0.3, 0.04);
-				ZushiFx.send(level, ParticleTypes.WHITE_SMOKE, at.x, at.y, at.z, 10, 0.35, 0.5, 0.35, 0.02);
+				MokuFx.burst(level, at, 10, 0.22, false);
+				ZushiFx.send(level, ModParticles.MOKU_WISP, at.x, at.y, at.z, 4, 0.3, 0.4, 0.3, 0.03);
 				MokuFx.sound(level, at, SoundEvents.FIRE_EXTINGUISH, 0.5F, 1.6F);
 			}
 		}
@@ -237,6 +238,7 @@ public final class MokuAbilities {
 		WhiteOut.forget(id);
 		LAST_POS.remove(id);
 		LAST_DODGE.remove(id);
+		MokuPose.clear(p);
 	}
 
 	public static void cleanupAll() {
@@ -244,6 +246,7 @@ public final class MokuAbilities {
 		WhiteLauncher.cleanupAll();
 		WhiteSnake.cleanupAll();
 		WhiteOut.cleanupAll();
+		MokuFx.cleanupAll();
 		LAST_POS.clear();
 		LAST_DODGE.clear();
 	}

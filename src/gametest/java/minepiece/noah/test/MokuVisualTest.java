@@ -137,7 +137,9 @@ public class MokuVisualTest implements FabricClientGameTest {
 			// V : White Out
 			reset(ctx, server);
 			for (String pos : new String[] {"~5 ~ ~5", "~-6 ~ ~3", "~3 ~ ~-6", "~-4 ~ ~-5", "~0 ~ ~8"}) {
-				summon(server, pos);
+				// 40 points de vie : elles survivent au White Out complet, on peut mesurer le soulèvement final
+				server.runCommand("execute positioned " + cx + " " + cy + " " + cz + " run summon minecraft:husk " + pos
+						+ " {PersistenceRequired:1b,Silent:1b,attributes:[{id:\"minecraft:max_health\",base:40.0}],Health:40.0f}");
 			}
 			ctx.waitTicks(10);
 			castWithChecks(ctx, server);
@@ -153,7 +155,7 @@ public class MokuVisualTest implements FabricClientGameTest {
 			FruitAbilities.resetCooldowns(p);
 			FruitAbilities.use(p, 3);
 		});
-		int lift = 20 + MokuConfig.get().whiteOutTicks;
+		int lift = minepiece.noah.ability.moku.MokuPose.OUT_CHARGE_TICKS + 20 + MokuConfig.get().whiteOutTicks;
 		int t = 0;
 		for (int shot : new int[] {8, 20, 60}) {
 			ctx.waitTicks(shot - t);

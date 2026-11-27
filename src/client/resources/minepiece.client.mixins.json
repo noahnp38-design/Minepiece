@@ -18,6 +18,7 @@
 		"CameraIshiMixin",
 		"FirstPersonGuraMixin",
 		"FirstPersonMeraMixin",
+		"FirstPersonMokuMixin",
 		"FirstPersonPhoenixMixin",
 		"CameraPhoenixMixin",
 		"CameraGuraMixin",

@@ -83,6 +83,18 @@ public final class ModParticles {
 	/** Poussière des explosions (brun-gris). */
 	public static final SimpleParticleType STORM_DUST = register("storm_dust");
 
+	// ---- Moku Moku no Mi (fumée blanche)
+	/** Grosse bouffée de fumée qui gonfle, dérive lentement et s'estompe (traînées, nuage du White Out). */
+	public static final SimpleParticleType MOKU_SMOKE = register("moku_smoke");
+	/** Bouffée d'impact : jaillit, gonfle très vite et disparaît. */
+	public static final SimpleParticleType MOKU_PUFF = register("moku_puff");
+	/** Petite fumée de traînée (bras, serpents, jambes). */
+	public static final SimpleParticleType MOKU_TRAIL = register("moku_trail");
+	/** Volute qui tourne sur elle-même. */
+	public static final SimpleParticleType MOKU_WISP = register("moku_wisp");
+	/** Fumée aspirée : part de position + vitesse et rejoint la position (charge des techniques). */
+	public static final SimpleParticleType MOKU_CHARGE = register("moku_charge");
+
 	// ---- Tori Tori no Mi, modèle Phénix
 	/** Plume lumineuse bleue qui flotte (régénération, envol). */
 	public static final SimpleParticleType PHOENIX_FEATHER = register("phoenix_feather");

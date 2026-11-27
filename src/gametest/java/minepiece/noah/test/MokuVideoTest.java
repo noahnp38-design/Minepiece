@@ -87,7 +87,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 				reset(ctx, server);
 				summon(server, "~ ~ ~9");
 				camera(ctx, cx - 8.5, cy + 2.4, cz + 4.5, cx, cy + 1.2, cz + 4.5);
-				clip(ctx, server, "1_white_blow", 0, 10, 40);
+				clip(ctx, server, "1_white_blow", 0, 10, 46);
 			}
 
 			if (ONLY.contains("2")) {
@@ -96,7 +96,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 				summon(server, "~1 ~ ~6");
 				summon(server, "~-1 ~ ~10");
 				camera(ctx, cx - 12.0, cy + 5.0, cz + 8.0, cx, cy + 1.0, cz + 11.0);
-				clip(ctx, server, "2_white_launcher", 1, 10, 32);
+				clip(ctx, server, "2_white_launcher", 1, 10, 36);
 			}
 
 			if (ONLY.contains("3")) {
@@ -106,7 +106,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 					summon(server, pos);
 				}
 				camera(ctx, cx + 2.0, cy + 6.0, cz - 7.5, cx, cy + 1.0, cz + 6.0);
-				clip(ctx, server, "3_white_snake", 2, 10, 85);
+				clip(ctx, server, "3_white_snake", 2, 10, 95);
 			}
 
 			if (ONLY.contains("4")) {
@@ -116,7 +116,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 					summon(server, pos, ",attributes:[{id:\"minecraft:max_health\",base:40.0}],Health:40.0f");
 				}
 				camera(ctx, cx + 15.0, cy + 12.0, cz - 15.0, cx, cy + 2.0, cz);
-				clip(ctx, server, "4_white_out", 3, 10, 20 + MokuConfig.get().whiteOutTicks + 45);
+				clip(ctx, server, "4_white_out", 3, 10, minepiece.noah.ability.moku.MokuPose.OUT_CHARGE_TICKS + 20 + MokuConfig.get().whiteOutTicks + 45);
 			}
 
 			TestCamera.active = false;
