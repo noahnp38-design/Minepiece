@@ -9,10 +9,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -25,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
  * - les dégâts qui ignorent tout (vide, /kill), et tout si la Malédiction du Démon scelle le fruit.
  * Les projectiles de Minecraft (flèches, tridents, boules de neige...) et les balles des Marines ne s'arrêtent pas sur un
  * Logia : ils le TRAVERSENT et continuent leur route (voir passesThrough, ProjectileLogiaMixin, MarineGunnerEntity).
- * Quand un coup ou un projectile traverse son corps, l'élément du fruit le montre (passThrough) : fumée (Moku, voir
- * MokuLogia), flammes (Mera), électricité (Goro), éclats de glace (Hie).
+ * Quand un coup ou un projectile traverse son corps, la partie touchée se change en l'élément du fruit puis se reforme
+ * (MokuLogia) : fumée (Moku), flammes (Mera), foudre (Goro), glace (Hie).
  */
 public final class LogiaProtection {
 	private LogiaProtection() {}
@@ -37,10 +34,11 @@ public final class LogiaProtection {
 			if (!blocks(entity, source)) {
 				return true;
 			}
-			// le coup traverse le corps : l'élément du fruit le montre (le Moku Moku no Mi a son propre effet, MokuLogia)
-			if (entity instanceof ServerPlayer p && p.getAttached(ModAttachments.FRUIT) != DevilFruit.MOKU_MOKU_NO_MI) {
-				Vec3[] hit = impact(p, source);
-				passThrough(p, hit[0], hit[1]);
+			// le coup traverse le corps : la partie touchée se change en l'élément du fruit puis se reforme (MokuLogia ; pour le
+			// Moku Moku no Mi, c'est MokuAbilities qui l'a déjà lancé, juste avant)
+			if (entity instanceof ServerPlayer p && p.getAttached(ModAttachments.FRUIT) != DevilFruit.MOKU_MOKU_NO_MI
+					&& p.level() instanceof ServerLevel level) {
+				minepiece.noah.ability.moku.MokuLogia.hit(p, level, source);
 			}
 			return false;
 		});
@@ -65,48 +63,12 @@ public final class LogiaProtection {
 		return projectile.getClass().getName().startsWith("net.minecraft.");
 	}
 
-	/** Dernier effet de traversée, par joueur (une rafale ne refait pas l'effet à chaque tick). */
-	private static final java.util.Map<java.util.UUID, Long> LAST_FX = new java.util.HashMap<>();
-
 	/**
-	 * Un coup ou un projectile traverse le corps du Logia en "at", dans la direction "dir" : l'élément du fruit le montre.
-	 * Moku : la partie touchée devient fumée puis se reforme (MokuLogia) ; Mera : flammes ; Goro : électricité ; Hie : glace.
+	 * Un projectile traverse le corps du Logia en "at", dans la direction "dir" : la partie touchée se change en l'élément
+	 * du fruit — fumée (Moku), flammes (Mera), foudre (Goro), glace (Hie) — puis se reforme (voir MokuLogia).
 	 */
 	public static void passThrough(ServerPlayer p, Vec3 at, Vec3 dir) {
-		DevilFruit fruit = p.getAttached(ModAttachments.FRUIT);
-		if (fruit == null || !(p.level() instanceof ServerLevel level)) {
-			return;
-		}
-		if (fruit == DevilFruit.MOKU_MOKU_NO_MI) {
-			minepiece.noah.ability.moku.MokuLogia.passThrough(p, at, dir);
-			return;
-		}
-		long now = level.getGameTime();
-		Long last = LAST_FX.get(p.getUUID());
-		if (last != null && now - last < 4) {
-			return;
-		}
-		LAST_FX.put(p.getUUID(), now);
-		Vec3 out = at.add(dir.scale(0.35));
-		switch (fruit) {
-			case MERA_MERA_NO_MI -> {
-				level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 14, 0.16, 0.22, 0.16, 0.04);
-				level.sendParticles(ParticleTypes.FLAME, out.x, out.y, out.z, 0, dir.x * 0.25, dir.y * 0.25 + 0.03, dir.z * 0.25, 1.0);
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 3, 0.15, 0.2, 0.15, 0.02);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.5F, 1.6F);
-			}
-			case GORO_GORO_NO_MI -> {
-				level.sendParticles(minepiece.noah.particle.ModParticles.ELECTRIC_SPARK, at.x, at.y, at.z, 12, 0.18, 0.24, 0.18, 0.08);
-				level.sendParticles(minepiece.noah.particle.ModParticles.ELECTRIC_ARC, at.x, at.y, at.z, 3, 0.15, 0.2, 0.15, 0.0);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.BEEHIVE_WORK, SoundSource.PLAYERS, 0.6F, 2.0F);
-			}
-			case HIE_HIE_NO_MI -> {
-				level.sendParticles(minepiece.noah.particle.ModParticles.ICE_SPARKLE, at.x, at.y, at.z, 10, 0.16, 0.22, 0.16, 0.03);
-				level.sendParticles(minepiece.noah.particle.ModParticles.ICE_SHARD, out.x, out.y, out.z, 6, 0.1, 0.15, 0.1, 0.08);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.4F, 1.7F);
-			}
-			default -> level.sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 6, 0.15, 0.2, 0.15, 0.02);
-		}
+		minepiece.noah.ability.moku.MokuLogia.passThrough(p, at, dir);
 	}
 
 	/**

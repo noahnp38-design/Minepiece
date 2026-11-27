@@ -98,6 +98,7 @@ public class MinePieceClient implements ClientModInitializer {
 		ProfileKey.init();
 		RaceMovement.init();
 		WadoShake.init();
+		LogiaHitFx.init();
 		FruitHud.init();
 		minepiece.noah.client.haki.HakiKeys.init();
 		minepiece.noah.client.haki.HakiHud.init();

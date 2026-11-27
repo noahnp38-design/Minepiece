@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Moku Moku no Mi, vue à la 1re personne : pendant une technique, les bras sont dessinés dans la pose de l'animation
  * (élan puis bras tendu du White Blow, tourbillon puis mains tendues du White Snake, bras croisés de la charge et bras
  * levés du White Out). C'est le vrai bras du joueur (skin, manche), comme pour le Mera Mera no Mi.
+ * Tous les Logia : quand un coup traverse le torse, la main nue disparaît le temps qu'elle ne soit plus que l'élément.
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonMokuMixin {
@@ -42,6 +43,11 @@ public abstract class FirstPersonMokuMixin {
 			SubmitNodeCollector collector, int light, CallbackInfo ci) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
+		// effet Logia : coup traversé au torse, la main nue n'est plus que l'élément du fruit (voir LogiaHitFx)
+		if (stack.isEmpty() && minepiece.noah.client.LogiaHitFx.armsDissolved(mc.player, partialTicks)) {
+			ci.cancel();
+			return;
+		}
 		boolean primary = hand == InteractionHand.MAIN_HAND;
 		MokuAnim.Arm a = MokuAnim.firstPerson(mc.player, partialTicks, primary);
 		if (a == null) return;
