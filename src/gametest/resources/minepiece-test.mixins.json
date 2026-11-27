@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"TestCameraMixin",
-		"TestLocalPlayerMixin"
+		"TestLocalPlayerMixin",
+		"TestSoundMixin",
+		"TestHudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

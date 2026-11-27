@@ -11,6 +11,8 @@ public final class TestCamera {
 	public static volatile float yaw, pitch;
 	/** Le joueur local se fige quand le monde est figé (/tick freeze) : voir mixin/TestLocalPlayerMixin. */
 	public static volatile boolean freezeWithWorld;
+	/** Interface masquée, mains gardées (voir mixin/TestHudMixin). */
+	public static volatile boolean hideHud;
 
 	private TestCamera() {}
 
