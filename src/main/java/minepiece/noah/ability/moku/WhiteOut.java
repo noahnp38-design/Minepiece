@@ -175,7 +175,7 @@ final class WhiteOut {
 					v = new Vec3(v.x / hs * 0.35, v.y, v.z / hs * 0.35);
 				}
 				e.setDeltaMovement(v);
-				e.needsSync = true;
+				MokuAbilities.sync(e);
 			}
 			if (c.age % 2 == 0) {
 				MokuFx.coil(level, e, c.age, 3);
@@ -192,7 +192,7 @@ final class WhiteOut {
 			Vec3 out = e.position().subtract(c.center).multiply(1, 0, 1);
 			out = out.lengthSqr() < 1.0E-4 ? Vec3.ZERO : out.normalize().scale(0.25 * k);
 			e.setDeltaMovement(out.x, cfg.whiteOutLift * k, out.z);
-			e.needsSync = true;
+			MokuAbilities.sync(e);
 			Vec3 at = e.position();
 			ZushiFx.far(level, ParticleTypes.CLOUD, at.x, at.y + 0.5, at.z, 12, 0.3, 1.2, 0.3, 0.05);
 			MokuFx.puff(level, ParticleTypes.POOF, MokuFx.center(e), 8, 0.3, 0.05);

@@ -89,7 +89,7 @@ final class WhiteLauncher {
 				continue;
 			}
 			p.setDeltaMovement(c.dir.scale(cfg.launcherSpeed));
-			p.needsSync = true;
+			MokuAbilities.sync(p);
 			p.resetFallDistance();
 			trail(c);
 			hits(c, cfg);
@@ -134,7 +134,7 @@ final class WhiteLauncher {
 			double k = cfg.launcherKnockback * MokuAbilities.resist(e);
 			e.setDeltaMovement(e.getDeltaMovement().add(flat.x * k * 0.7 + side.x * s * k * 0.6, 0.35 * MokuAbilities.resist(e),
 					flat.z * k * 0.7 + side.z * s * k * 0.6));
-			e.needsSync = true;
+			MokuAbilities.sync(e);
 			MokuFx.puff(c.level, ParticleTypes.POOF, MokuFx.center(e), 10, 0.3, 0.05);
 			MokuFx.sound(c.level, e.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0F, 0.8F);
 		}
@@ -144,7 +144,7 @@ final class WhiteLauncher {
 	private static void end(Cast c, boolean crash) {
 		ServerPlayer p = c.owner;
 		p.setDeltaMovement(crash ? new Vec3(0, 0.1, 0) : c.dir.scale(0.35));
-		p.needsSync = true;
+		MokuAbilities.sync(p);
 		p.resetFallDistance();
 		Vec3 at = p.position().add(0, p.getBbHeight() * 0.5, 0);
 		if (!crash) {
@@ -161,7 +161,7 @@ final class WhiteLauncher {
 			away = away.lengthSqr() < 1.0E-4 ? horizontal(c) : away.normalize();
 			double k = 0.9 * MokuAbilities.resist(e);
 			e.setDeltaMovement(e.getDeltaMovement().add(away.x * k, 0.3 * MokuAbilities.resist(e), away.z * k));
-			e.needsSync = true;
+			MokuAbilities.sync(e);
 		}
 		MokuFx.puff(c.level, ParticleTypes.CLOUD, impact, 30, 0.6, 0.12);
 		MokuFx.puff(c.level, ParticleTypes.POOF, impact, 16, 0.5, 0.08);

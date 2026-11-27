@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -201,6 +202,17 @@ public final class MokuAbilities {
 	/** Dégâts "attaque du joueur" hors corps à corps : comptent comme une attaque de fruit (touchent les Logia). */
 	static void hurt(ServerLevel level, ServerPlayer owner, LivingEntity e, float amount) {
 		e.hurtServer(level, level.damageSources().playerAttack(owner), amount);
+	}
+
+	/**
+	 * Envoie la nouvelle vitesse d'une entité : aux joueurs qui la voient (needsSync) et, si c'est un joueur, à son
+	 * propre client — sinon il ne bouge pas (c'est son client qui décide de sa position).
+	 */
+	static void sync(LivingEntity e) {
+		e.needsSync = true;
+		if (e instanceof ServerPlayer sp) {
+			sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+		}
 	}
 
 	/** 1 = projection normale ; les créatures lourdes (résistance au recul) bougent moins. */

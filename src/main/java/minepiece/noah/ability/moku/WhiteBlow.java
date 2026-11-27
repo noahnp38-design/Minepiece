@@ -168,14 +168,14 @@ final class WhiteBlow {
 		double d = to.length();
 		if (d < 0.9) {
 			t.setDeltaMovement(t.getDeltaMovement().scale(0.2));
-			t.needsSync = true;
+			MokuAbilities.sync(t);
 			release(c, t);
 			return false;
 		}
 		double speed = Math.min(cfg.blowPullSpeed, d * 0.45) * MokuAbilities.resist(t);
 		Vec3 v = to.scale(speed / d);
 		t.setDeltaMovement(v.x, v.y + 0.06, v.z);   // +0,06 : compense un peu la gravité
-		t.needsSync = true;
+		MokuAbilities.sync(t);
 		t.resetFallDistance();
 		MokuFx.arm(c.level, hand, MokuFx.center(t));
 		MokuFx.coil(c.level, t, c.pullAge, 4);

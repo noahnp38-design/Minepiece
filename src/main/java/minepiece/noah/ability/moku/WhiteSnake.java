@@ -168,7 +168,7 @@ final class WhiteSnake {
 		s.bound = 0;
 		MokuAbilities.hurt(s.level, s.owner, t, s.damage);
 		t.setDeltaMovement(Vec3.ZERO);
-		t.needsSync = true;
+		MokuAbilities.sync(t);
 		Vec3 at = MokuFx.center(t);
 		MokuFx.puff(s.level, ParticleTypes.CLOUD, at, 14, 0.4, 0.04);
 		MokuFx.sound(s.level, at, SoundEvents.BREEZE_DEFLECT, 1.0F, 0.6F);
@@ -184,7 +184,7 @@ final class WhiteSnake {
 		}
 		Vec3 v = t.getDeltaMovement();
 		t.setDeltaMovement(0, Math.min(0.0, v.y), 0);
-		t.needsSync = true;
+		MokuAbilities.sync(t);
 		if (t instanceof Mob mob) {
 			mob.getNavigation().stop();
 		}
