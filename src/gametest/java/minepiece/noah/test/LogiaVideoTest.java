@@ -37,6 +37,8 @@ public class LogiaVideoTest implements FabricClientGameTest {
 	private static final int W = 1280, H = 720;
 	private static final int SUB = 2;
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("MOKU_VIDEO_DIR", "moku_video"));
+	/** Plans à filmer (ex. "3") ; tous par défaut. */
+	private static final String ONLY = System.getenv().getOrDefault("LOGIA_VIDEO_ONLY", "1,2,3");
 	private static double cx, cy, cz;
 	private static TestServerContext server;
 
@@ -77,6 +79,7 @@ public class LogiaVideoTest implements FabricClientGameTest {
 			});
 
 			// 1 : une flèche traverse chaque Logia et touche le husk derrière lui
+			if (ONLY.contains("1")) {
 			camera(ctx, cx - 4.6, cy + 1.6, cz - 0.4, cx, cy + 1.0, cz + 1.3);
 			int[] f1 = {0};
 			freeze(ctx);
@@ -85,8 +88,7 @@ public class LogiaVideoTest implements FabricClientGameTest {
 			for (int i = 0; i < fruits.length; i++) {
 				DevilFruit fruit = fruits[i];
 				int start = f1[0];
-				server.runCommand("kill @e[type=minecraft:husk]");
-				server.runCommand("kill @e[type=minecraft:arrow]");
+				clearScene();
 				server.runOnServer(s -> {
 					ServerPlayer p = player(s);
 					p.setAttached(ModAttachments.FRUIT, fruit);
@@ -100,13 +102,14 @@ public class LogiaVideoTest implements FabricClientGameTest {
 				plan("1_fleches", start, f1[0] - 1, names[i]);
 			}
 			unfreeze(ctx);
+			}
 
 			// 2 : les balles des Marines traversent le Logia et touchent le husk derrière lui
+			if (ONLY.contains("2")) {
 			camera(ctx, cx - 7.0, cy + 2.0, cz - 3.0, cx, cy + 1.0, cz - 1.5);
 			int[] f2 = {0};
 			freeze(ctx);
-			server.runCommand("kill @e[type=minecraft:husk]");
-			server.runCommand("kill @e[type=minecraft:arrow]");
+			clearScene();
 			server.runCommand(String.format(Locale.ROOT,
 					"summon minepiece:marine_gunner %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Rotation:[0f,0f]}", cx, cy, cz - 8.0));
 			summonHusk(cx, cy, cz + 3.0);
@@ -133,10 +136,18 @@ public class LogiaVideoTest implements FabricClientGameTest {
 				plan("2_balles", start, f2[0] - 1, shotNames[i]);
 			}
 			unfreeze(ctx);
+			}
 
 			// 3 : dans l'eau profonde, saut maintenu : sans fruit il reste à la surface, avec un fruit il coule
+			if (ONLY.contains("3")) {
 			int px = (int) Math.floor(cx), py = (int) Math.floor(cy), pz = (int) Math.floor(cz);
-			camera(ctx, px - 4.0, py + 5.5, pz + 8.5, px + 8.5, py + 4.5, pz + 8.5);
+			clearScene();
+			server.runOnServer(s -> ((ServerLevel) player(s).level()).getEntitiesOfClass(MarineGunnerEntity.class,
+					new AABB(cx - 20, cy - 5, cz - 20, cx + 20, cy + 20, cz + 20)).forEach(net.minecraft.world.entity.Entity::discard));
+			camera(ctx, px - 2.0, py + 5.4, pz + 8.5, px + 8.5, py + 5.0, pz + 8.5);
+			// le tournage fige le monde mais pas le joueur (son air diminue pendant les captures) : respiration aquatique pour
+			// ne pas se noyer à cause de la caméra ; la Malédiction du Démon reste active
+			server.runCommand("effect give @a minecraft:water_breathing infinite 0 true");
 			int[] f3 = {0};
 			freeze(ctx);
 			for (int k = 0; k < 2; k++) {
@@ -159,6 +170,7 @@ public class LogiaVideoTest implements FabricClientGameTest {
 				plan("3_eau", start, f3[0] - 1, withFruit ? "Avec un fruit : il coule (touche saut maintenue)" : "Sans fruit : il nage (touche saut maintenue)");
 			}
 			unfreeze(ctx);
+			}
 			server.runOnServer(s -> player(s).teleportTo((ServerLevel) player(s).level(), cx, cy, cz, java.util.Set.of(), 0.0F, 0.0F, true));
 			ctx.waitTicks(10);
 			TestCamera.active = false;
@@ -180,6 +192,17 @@ public class LogiaVideoTest implements FabricClientGameTest {
 		java.lang.reflect.Method shoot = MarineGunnerEntity.class.getDeclaredMethod("shoot", ServerLevel.class, LivingEntity.class);
 		shoot.setAccessible(true);
 		shoot.invoke(gunner, level, husk);
+	}
+
+	/** Retire tout de suite les husks et flèches des plans précédents (sans animation de mort figée par le tournage). */
+	private static void clearScene() {
+		server.runOnServer(s -> {
+			ServerLevel level = (ServerLevel) player(s).level();
+			AABB area = new AABB(cx - 20, cy - 5, cz - 20, cx + 20, cy + 20, cz + 20);
+			level.getEntitiesOfClass(Husk.class, area).forEach(net.minecraft.world.entity.Entity::discard);
+			level.getEntitiesOfClass(net.minecraft.world.entity.projectile.arrow.AbstractArrow.class, area)
+					.forEach(net.minecraft.world.entity.Entity::discard);
+		});
 	}
 
 	private static void summonHusk(double x, double y, double z) {
@@ -225,7 +248,7 @@ public class LogiaVideoTest implements FabricClientGameTest {
 		return s.getPlayerList().getPlayers().get(0);
 	}
 
-	/** Sol plat ; bassin de DEPTH blocs (7 x 7) construit au-dessus du sol, parois de verre (on voit sous l'eau). */
+	/** Sol plat ; bassin de DEPTH blocs (7 x 7) construit au-dessus du sol, parois invisibles (on voit dans l'eau). */
 	private static void buildScene(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
 		int px = (int) Math.floor(cx), py = (int) Math.floor(cy), pz = (int) Math.floor(cz);
@@ -238,7 +261,7 @@ public class LogiaVideoTest implements FabricClientGameTest {
 					BlockState st;
 					if (dy == -1) st = Blocks.GRASS_BLOCK.defaultBlockState();
 					else if (dy < DEPTH && pool) st = Blocks.WATER.defaultBlockState();
-					else if (dy < DEPTH && wall) st = Blocks.GLASS.defaultBlockState();
+					else if (dy < DEPTH && wall) st = Blocks.BARRIER.defaultBlockState();   // paroi invisible : on voit l'eau directement
 					else st = Blocks.AIR.defaultBlockState();
 					level.setBlock(m.set(px + dx, py + dy, pz + dz), st, 2);
 				}
