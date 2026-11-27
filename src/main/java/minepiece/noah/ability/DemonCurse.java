@@ -28,11 +28,13 @@ import net.minecraft.world.level.material.Fluids;
 /**
  * Faiblesse à l'eau des utilisateurs de fruits du démon.
  *
- * Quand un joueur AYANT UN FRUIT est totalement immergé :
- *  1. il est attiré vers le fond (gravité ajoutée, de plus en plus forte) ;
- *  2. après un court délai, la Malédiction du Démon apparaît : dégâts réguliers et croissants, niveau de l'effet qui monte,
- *     particules sombres, et ses pouvoirs de fruit sont SCELLÉS (voir {@link #isSuppressed}).
- * Dès qu'il n'est plus totalement immergé, tout est retiré immédiatement et les pouvoirs reviennent.
+ * Un utilisateur de fruit ne sait pas nager (comme dans One Piece) :
+ *  1. dès qu'il est dans l'eau profonde sans toucher le fond (même à la surface), il est attiré vers le fond (gravité
+ *     ajoutée, de plus en plus forte) ; il ne peut ni remonter à la nage ni nager vite (voir cannotSwim et les mixins
+ *     FruitSwimMixin / FruitSwimPlayerMixin) : il coule et ne peut que marcher au fond ;
+ *  2. totalement immergé, après un court délai, la Malédiction du Démon apparaît : dégâts réguliers et croissants, niveau
+ *     de l'effet qui monte, particules sombres, et ses pouvoirs de fruit sont SCELLÉS (voir {@link #isSuppressed}).
+ * Hors de l'eau (ou en eau peu profonde, pieds au fond et tête dehors), tout est retiré et les pouvoirs reviennent.
  *
  * Tout est décidé par le serveur. L'attraction passe par l'attribut de gravité (synchronisé au client par le jeu) : la
  * nage reste fluide, sans téléportation ni paquet de vitesse à chaque tick. L'état n'est PAS sauvegardé : il est recalculé
@@ -46,7 +48,8 @@ public final class DemonCurse {
 
 	private static final class State {
 		final Object dimension;
-		int ticks;          // ticks passés à remplir la condition d'immersion
+		int ticks;          // ticks passés dans l'eau profonde ou totalement immergé (attraction vers le fond)
+		int underTicks;     // ticks passés totalement immergé (malédiction)
 		boolean cursed;
 		double appliedPull = -1.0;
 
@@ -82,6 +85,9 @@ public final class DemonCurse {
 	// ------------------------------------------------------------------ tick
 
 	public static void tick(MinecraftServer server) {
+		if (!server.tickRateManager().runsNormally()) {
+			return;   // /tick freeze : la malédiction se fige avec le monde
+		}
 		CurseConfig cfg = CurseConfig.get();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			update(player, cfg);
@@ -118,10 +124,12 @@ public final class DemonCurse {
 			state = null;
 		}
 
-		// Hystérésis : pour DÉMARRER on exige d'être bien sous la surface ; une fois lancé, on ne s'arrête que quand
-		// les yeux ou les pieds sortent de l'eau. Évite les allers-retours à la limite de la surface.
-		boolean under = fullyUnderwater(player, level, cfg, state == null || state.ticks < cfg.enterTicks);
-		if (!under) {
+		// Hystérésis : pour DÉMARRER la malédiction on exige d'être bien sous la surface ; une fois lancée, on ne s'arrête que
+		// quand les yeux ou les pieds sortent de l'eau. Évite les allers-retours à la limite de la surface.
+		boolean under = fullyUnderwater(player, level, cfg, state == null || state.underTicks < cfg.enterTicks);
+		// eau profonde, sans toucher le fond (à la surface ou entre deux eaux) : il coule aussi
+		boolean deep = !under && inDeepWater(player, level);
+		if (!under && !deep) {
 			if (state != null) {
 				end(player);
 			} else if (player.hasEffect(ModEffects.DEMON_CURSE)) {
@@ -137,12 +145,21 @@ public final class DemonCurse {
 		if (state.ticks <= cfg.enterTicks) {
 			return;     // confirmation en cours
 		}
-		int t = state.ticks - cfg.enterTicks;     // ticks de vraie immersion
+		int t = state.ticks - cfg.enterTicks;     // ticks dans l'eau profonde
 
 		applyPull(player, state, cfg, t);
 
-		// ---- Malédiction
-		int curseTicks = t - cfg.curseDelayTicks;
+		// ---- Malédiction : seulement totalement immergé
+		if (!under) {
+			state.underTicks = 0;
+			if (state.cursed) {
+				state.cursed = false;   // la tête est sortie de l'eau : les pouvoirs reviennent (il continue de couler)
+				player.removeEffect(ModEffects.DEMON_CURSE);
+			}
+			return;
+		}
+		state.underTicks++;
+		int curseTicks = state.underTicks - cfg.enterTicks - cfg.curseDelayTicks;
 		if (curseTicks < 0) {
 			return;
 		}
@@ -213,6 +230,24 @@ public final class DemonCurse {
 		}
 		double surface = pos.getY() + level.getFluidState(pos).getHeight(level, pos);
 		return surface - eyeY >= cfg.minEyeDepth;
+	}
+
+	/** Dans l'eau profonde sans toucher le fond (à la surface ou entre deux eaux) : au moins 2 blocs d'eau sous lui. */
+	private static boolean inDeepWater(ServerPlayer player, ServerLevel level) {
+		if (!player.isInWater() || player.onGround()) {
+			return false;
+		}
+		BlockPos feet = BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ());
+		return isWater(level, feet) && isWater(level, feet.below());
+	}
+
+	/**
+	 * Un utilisateur de fruit ne sait pas nager : ni nage rapide, ni remontée à la nage quand il ne touche pas le fond.
+	 * Appelé des deux côtés (le client du joueur décide de ses mouvements ; il ne connaît que son propre fruit).
+	 */
+	public static boolean cannotSwim(net.minecraft.world.entity.LivingEntity entity) {
+		return entity instanceof net.minecraft.world.entity.player.Player p && p.getAttached(ModAttachments.FRUIT) != null
+				&& !p.isCreative() && !p.isSpectator() && !p.getAbilities().flying;
 	}
 
 	private static boolean isWater(ServerLevel level, BlockPos pos) {

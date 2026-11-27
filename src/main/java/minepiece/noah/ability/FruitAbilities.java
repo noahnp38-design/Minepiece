@@ -43,6 +43,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.bara.BaraAbilities.init();
 		minepiece.noah.ability.gura.GuraAbilities.init();
 		minepiece.noah.ability.phoenix.PhoenixAbilities.init();
+		minepiece.noah.ability.moku.MokuAbilities.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -54,6 +55,8 @@ public final class FruitAbilities {
 					IceAbilities.tickPassive(player, level);
 				} else if (fruit == DevilFruit.MERA_MERA_NO_MI) {
 					MeraAbilities.tickPassive(player);
+				} else if (fruit == DevilFruit.MOKU_MOKU_NO_MI) {
+					minepiece.noah.ability.moku.MokuAbilities.tickPassive(player);
 				}
 			}
 			MeraAbilities.tick(server);
@@ -96,6 +99,7 @@ public final class FruitAbilities {
 			minepiece.noah.ability.ishi.IshiAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
 			minepiece.noah.ability.bara.BaraAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.gura.GuraAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.moku.MokuAbilities.forget(handler.getPlayer());
 		});
 	}
 
@@ -163,6 +167,7 @@ public final class FruitAbilities {
 			case BARA_BARA_NO_MI -> minepiece.noah.ability.bara.BaraAbilities.cast(player, level, slot);
 			case GURA_GURA_NO_MI -> minepiece.noah.ability.gura.GuraAbilities.cast(player, level, slot);
 			case TORI_TORI_NO_MI_PHOENIX -> minepiece.noah.ability.phoenix.PhoenixAbilities.cast(player, level, slot);
+			case MOKU_MOKU_NO_MI -> minepiece.noah.ability.moku.MokuAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
@@ -173,7 +178,8 @@ public final class FruitAbilities {
 					|| (fruit == DevilFruit.GORO_GORO_NO_MI && minepiece.noah.ability.goro.GoroAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.ISHI_ISHI_NO_MI && minepiece.noah.ability.ishi.IshiAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.BARA_BARA_NO_MI && minepiece.noah.ability.bara.BaraAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX && minepiece.noah.ability.phoenix.PhoenixAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX && minepiece.noah.ability.phoenix.PhoenixAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.MOKU_MOKU_NO_MI && minepiece.noah.ability.moku.MokuAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
@@ -219,6 +225,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.ishi.IshiAbilities.forget(player.getUUID(), player);
 		minepiece.noah.ability.bara.BaraAbilities.forget(player);
 		minepiece.noah.ability.phoenix.PhoenixAbilities.cancel(player);
+		minepiece.noah.ability.moku.MokuAbilities.forget(player);
 	}
 
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */

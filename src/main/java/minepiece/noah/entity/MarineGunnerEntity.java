@@ -22,20 +22,19 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Marine tireur : même peau et mêmes cibles que le Marine de base, mais armé d'un pistolet à silex.
  * Il garde ses distances, lève et tend le bras pour viser (animation synchronisée), puis tire une balle :
- * détonation, fumée au canon et traînée jusqu'au point d'impact. La balle est instantanée (tir calculé côté serveur).
+ * détonation, fumée au canon et traînée jusqu'au point d'impact. La balle est instantanée (tir calculé côté serveur) ;
+ * elle traverse les joueurs Logia (voir LogiaProtection) et continue vers la cible suivante.
  */
 public class MarineGunnerEntity extends MarineEntity {
 	/** Le Marine vise (bras levé). */
@@ -149,13 +148,29 @@ public class MarineGunnerEntity extends MarineEntity {
 		if (block.getType() != HitResult.Type.MISS) {
 			to = block.getLocation();
 		}
-		EntityHitResult hit = ProjectileUtil.getEntityHitResult(this, from, to,
-				new AABB(from, to).inflate(1.0), e -> canHit(e), from.distanceToSqr(to));
-		if (hit != null) {
-			to = hit.getLocation();
-			Entity victim = hit.getEntity();
+		// entités sur la trajectoire, de la plus proche à la plus lointaine : la balle traverse les Logia (corps de fumée,
+		// de feu, de foudre ou de glace) et continue vers la cible suivante
+		net.minecraft.world.damagesource.DamageSource source = this.damageSources().mobAttack(this);
+		java.util.List<Object[]> along = new java.util.ArrayList<>();
+		for (Entity e : level.getEntities(this, new AABB(from, to).inflate(1.0), this::canHit)) {
+			e.getBoundingBox().inflate(e.getPickRadius() + 0.1).clip(from, to).ifPresent(at -> along.add(new Object[] {e, at}));
+		}
+		along.sort(java.util.Comparator.comparingDouble(o -> ((Vec3) o[1]).distanceToSqr(from)));
+		Entity victim = null;
+		for (Object[] o : along) {
+			Entity e = (Entity) o[0];
+			Vec3 at = (Vec3) o[1];
+			if (e instanceof net.minecraft.server.level.ServerPlayer sp && minepiece.noah.ability.LogiaProtection.blocks(sp, source)) {
+				minepiece.noah.ability.LogiaProtection.passThrough(sp, at, dir);
+				continue;
+			}
+			victim = e;
+			to = at;
+			break;
+		}
+		if (victim != null) {
 			float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
-			victim.hurtServer(level, this.damageSources().mobAttack(this), damage);
+			victim.hurtServer(level, source, damage);
 			level.sendParticles(ParticleTypes.CRIT, to.x, to.y, to.z, 6, 0.1, 0.1, 0.1, 0.2);
 		} else {
 			level.sendParticles(ParticleTypes.SMOKE, to.x, to.y, to.z, 4, 0.05, 0.05, 0.05, 0.02);

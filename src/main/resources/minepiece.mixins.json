@@ -13,7 +13,10 @@
 		"SafeZoneExplosionMixin",
 		"SafeZoneSpawnMixin",
 		"SafeZoneBlockItemMixin",
-		"SafeZoneCommandsMixin"
+		"SafeZoneCommandsMixin",
+		"FruitSwimMixin",
+		"FruitSwimPlayerMixin",
+		"ProjectileLogiaMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

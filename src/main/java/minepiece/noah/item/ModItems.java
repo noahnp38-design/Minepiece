@@ -89,6 +89,11 @@ public final class ModItems {
 			props -> new DevilFruitItem(props, DevilFruit.TORI_TORI_NO_MI_PHOENIX),
 			tiered("tori_tori_no_mi_phoenix", Rarity.EPIC, 0x5EF2FF));
 
+	/** Moku Moku no Mi : fruit Logia de la Fumée (Smoker), légendaire. Texture : textures/item/moku_moku_no_mi.png. */
+	public static final Item MOKU_MOKU_NO_MI = register("moku_moku_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.MOKU_MOKU_NO_MI),
+			tiered("moku_moku_no_mi", Rarity.EPIC, 0xFFAA00));
+
 	/** Coffre à Fruits (objet à tenir en main) et sa clé : voir minepiece.noah.chest. */
 	public static final Item FRUIT_CHEST = register("fruit_chest",
 			minepiece.noah.chest.FruitChestItem::new,
@@ -327,7 +332,7 @@ public final class ModItems {
 	/** Palier d'affichage : "legendary" (Mera, Hie, Zushi), "rare" (Suke, Bomu, Ushi), sinon null (rareté normale). */
 	public static String tierOf(DevilFruit fruit) {
 		return switch (fruit) {
-			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, TORI_TORI_NO_MI_PHOENIX -> "LEGENDARY";
+			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, TORI_TORI_NO_MI_PHOENIX, MOKU_MOKU_NO_MI -> "LEGENDARY";
 			case SUKE_SUKE_NO_MI, BOMU_BOMU_NO_MI, USHI_USHI_NO_MI, BARA_BARA_NO_MI -> "RARE";
 			default -> null;
 		};
@@ -372,6 +377,7 @@ public final class ModItems {
 			case BARA_BARA_NO_MI -> BARA_BARA_NO_MI;
 			case GURA_GURA_NO_MI -> GURA_GURA_NO_MI;
 			case TORI_TORI_NO_MI_PHOENIX -> TORI_TORI_NO_MI_PHOENIX;
+			case MOKU_MOKU_NO_MI -> MOKU_MOKU_NO_MI;
 		};
 	}
 

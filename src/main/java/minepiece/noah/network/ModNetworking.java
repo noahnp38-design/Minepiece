@@ -68,8 +68,9 @@ public final class ModNetworking {
 				} else {
 					FruitAbilities.release(context.player(), 3);
 				}
-			} else if (slot == GiraffeAbilities.SLOT_CYCLE && context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.GURA_GURA_NO_MI) {
-				// Gura Gura no Mi : V = 4e technique (Kaishin : Tsunami)
+			} else if (slot == GiraffeAbilities.SLOT_CYCLE && (context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.GURA_GURA_NO_MI
+					|| context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.MOKU_MOKU_NO_MI)) {
+				// Gura Gura no Mi et Moku Moku no Mi : V = 4e technique (Kaishin : Tsunami, White Out)
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 3);
 				}
