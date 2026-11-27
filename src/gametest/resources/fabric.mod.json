@@ -9,6 +9,9 @@
 			"minepiece.noah.test.GuraVisualTest"
 		]
 	},
+	"mixins": [
+		"minepiece-test.mixins.json"
+	],
 	"depends": {
 		"minepiece": "*"
 	}
