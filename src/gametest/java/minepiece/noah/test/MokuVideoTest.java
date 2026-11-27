@@ -40,6 +40,8 @@ public class MokuVideoTest implements FabricClientGameTest {
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("MOKU_VIDEO_DIR", "moku_video"));
 	private static double cx, cy, cz;
 	private static int cameraId = -1;
+	/** Recul de la caméra en vue troisième personne (blocs). */
+	private static final double THIRD_PERSON_DIST = 4.0;
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
@@ -138,9 +140,15 @@ public class MokuVideoTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Caméra fixe : support d'armure invisible placé en (x, y, z), qui regarde le point (tx, ty, tz). */
-	private static void camera(ClientGameTestContext ctx, TestServerContext server, double x, double y, double z, double tx, double ty, double tz) {
-		double dx = tx - x, dy = ty - y, dz = tz - z;
+	/**
+	 * Caméra fixe en (x, y, z), qui regarde le point (tx, ty, tz). Le jeu ne dessine le joueur local qu'en vue à la
+	 * troisième personne : la caméra suit donc un support d'armure invisible placé THIRD_PERSON_DIST blocs plus loin sur
+	 * la ligne de visée, en vue troisième personne (dos), ce qui ramène l'œil exactement en (x, y, z).
+	 */
+	private static void camera(ClientGameTestContext ctx, TestServerContext server, double ex, double ey, double ez, double tx, double ty, double tz) {
+		double dx = tx - ex, dy = ty - ey, dz = tz - ez;
+		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		double x = ex + dx / len * THIRD_PERSON_DIST, y = ey + dy / len * THIRD_PERSON_DIST, z = ez + dz / len * THIRD_PERSON_DIST;
 		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
 		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
 		server.runCommand("kill @e[type=minecraft:armor_stand,tag=mokucam]");
@@ -157,6 +165,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 			Entity cam = mc.level.getEntity(cameraId);
 			if (cam != null) {
 				mc.setCameraEntity(cam);
+				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 			}
 		});
 		ctx.waitTicks(2);
