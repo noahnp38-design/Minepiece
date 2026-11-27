@@ -50,6 +50,20 @@ public final class MokuLogia {
 
 	/** Un coup physique vient de traverser le corps de fumée de p. */
 	static void hit(ServerPlayer p, ServerLevel level, DamageSource source) {
+		Vec3[] i = minepiece.noah.ability.LogiaProtection.impact(p, source);
+		dissolve(p, level, i[0].y, i[1]);
+	}
+
+	/** Un projectile (flèche, balle...) traverse le corps de fumée de p en "at", dans la direction "dir". */
+	public static void passThrough(ServerPlayer p, Vec3 at, Vec3 dir) {
+		if (p.level() instanceof ServerLevel level) {
+			Vec3 flat = dir.multiply(1, 0, 1);
+			dissolve(p, level, at.y, flat.lengthSqr() < 1.0E-4 ? p.getLookAngle().multiply(1, 0, 1).scale(-1) : flat.normalize());
+		}
+	}
+
+	/** La partie touchée (selon la hauteur de l'impact) se change en fumée, soufflée dans la direction dir. */
+	private static void dissolve(ServerPlayer p, ServerLevel level, double impactY, Vec3 dir) {
 		long now = level.getGameTime();
 		Long last = LAST.get(p.getUUID());
 		if (last != null && now - last < 5) {
@@ -57,27 +71,10 @@ public final class MokuLogia {
 		}
 		LAST.put(p.getUUID(), now);
 		double h = p.getBbHeight();
-		// hauteur et direction du coup : position du projectile, ou visée de l'attaquant (un peu sous ses yeux)
-		Entity direct = source.getDirectEntity();
-		Entity attacker = source.getEntity();
-		double impactY;
-		Vec3 from;
-		if (direct != null && !(direct instanceof LivingEntity)) {
-			impactY = direct.getY() + direct.getBbHeight() * 0.5;
-			from = direct.position().subtract(direct.getDeltaMovement().scale(3.0));
-		} else if (attacker != null) {
-			impactY = attacker.getEyeY() - 0.35 * attacker.getBbHeight() / 1.8;
-			from = attacker.position();
-		} else {
-			impactY = p.getY() + h * 0.6;
-			from = p.position().add(p.getLookAngle());
-		}
 		double rel = (impactY - p.getY()) / h;
 		int part = rel > 0.8 ? HEAD : rel > 0.4 ? TORSO : LEGS;
 		p.setAttached(ModAttachments.MOKU_LOGIA, now * 4L + part);
 
-		Vec3 dir = p.position().subtract(from).multiply(1, 0, 1);
-		dir = dir.lengthSqr() < 1.0E-4 ? p.getLookAngle().multiply(1, 0, 1).scale(-1) : dir.normalize();
 		Vec3 c = center(p, part);
 		double hw = halfWidth(part), hh = halfHeight(part, h);
 		RandomSource r = level.getRandom();
