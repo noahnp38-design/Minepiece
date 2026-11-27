@@ -57,6 +57,9 @@ public final class MokuAbilities {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> MokuConfig.load());
 		MokuConfig.load();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (!server.tickRateManager().runsNormally()) {
+				return;   // /tick freeze : les techniques en cours se figent avec le monde (/tick step les fait avancer)
+			}
 			WhiteBlow.tick();
 			WhiteLauncher.tick();
 			WhiteSnake.tick();
@@ -112,7 +115,7 @@ public final class MokuAbilities {
 
 	/** Appelé à chaque tick pour un joueur qui a mangé le fruit (pas pendant la Malédiction du Démon). */
 	public static void tickPassive(ServerPlayer p) {
-		if (!(p.level() instanceof ServerLevel level)) {
+		if (!(p.level() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) {
 			return;
 		}
 		Vec3 now = p.position();

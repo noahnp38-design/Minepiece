@@ -9,6 +9,8 @@ public final class TestCamera {
 	public static volatile boolean active;
 	public static volatile double x, y, z;
 	public static volatile float yaw, pitch;
+	/** Le joueur local se fige quand le monde est figé (/tick freeze) : voir mixin/TestLocalPlayerMixin. */
+	public static volatile boolean freezeWithWorld;
 
 	private TestCamera() {}
 

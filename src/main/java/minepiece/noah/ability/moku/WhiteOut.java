@@ -119,25 +119,30 @@ final class WhiteOut {
 		ServerLevel level = c.level;
 		RandomSource rnd = level.getRandom();
 		double h = cfg.whiteOutHeight;
-		// mur de fumée qui avance (expansion), puis bord du nuage qui roule
-		if (c.age < EXPAND || c.age % 4 == 0) {
+		// mur de fumée qui avance (expansion), puis bord du nuage qui roule ; le haut se referme en dôme
+		if (c.age < EXPAND || c.age % 3 == 0) {
 			int n = (int) (r * 4.0);
 			double out = c.age < EXPAND ? 0.06 : 0.01;
 			for (double y : new double[] {0.3, h * 0.35, h * 0.7}) {
 				ZushiFx.circle(level, ParticleTypes.CLOUD, c.center.add(0, y, 0), r, n, 0.01, out, true);
 			}
+			ZushiFx.circle(level, ParticleTypes.CLOUD, c.center.add(0, h * 0.95, 0), r * 0.65, (int) (r * 2.6), 0.0, out * 0.5, true);
+			ZushiFx.circle(level, ParticleTypes.CLOUD, c.center.add(0, h * 1.1, 0), r * 0.3, (int) (r * 1.2), 0.0, 0.0, true);
 		}
-		// remplissage : fumée épaisse qui flotte dans tout le volume
-		for (int i = 0, n = (int) Math.max(3, r * 0.6); i < n; i++) {
+		// remplissage : fumée épaisse qui flotte dans tout le volume (en dôme : moins haut vers le bord)
+		for (int i = 0, n = ZushiFx.n((int) Math.max(4, r * 1.4)); i < n; i++) {
 			double a = rnd.nextDouble() * Math.PI * 2.0;
 			double d = r * Math.sqrt(rnd.nextDouble());
-			Vec3 q = c.center.add(Math.cos(a) * d, rnd.nextDouble() * h, Math.sin(a) * d);
-			ZushiFx.velocity(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, q, new Vec3(0, 0.008, 0), true);
+			double top = h * Math.sqrt(Math.max(0.15, 1.0 - (d / r) * (d / r)));
+			Vec3 q = c.center.add(Math.cos(a) * d, rnd.nextDouble() * top, Math.sin(a) * d);
+			ZushiFx.velocity(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, q,
+					new Vec3((rnd.nextDouble() - 0.5) * 0.02, 0.006, (rnd.nextDouble() - 0.5) * 0.02), true);
 		}
-		for (int i = 0, n = (int) Math.max(3, r * 0.8); i < n; i++) {
+		for (int i = 0, n = ZushiFx.n((int) Math.max(4, r * 1.6)); i < n; i++) {
 			double a = rnd.nextDouble() * Math.PI * 2.0;
 			double d = r * Math.sqrt(rnd.nextDouble());
-			Vec3 q = c.center.add(Math.cos(a) * d, rnd.nextDouble() * h, Math.sin(a) * d);
+			double top = h * Math.sqrt(Math.max(0.15, 1.0 - (d / r) * (d / r)));
+			Vec3 q = c.center.add(Math.cos(a) * d, rnd.nextDouble() * top, Math.sin(a) * d);
 			ZushiFx.far(level, ParticleTypes.CLOUD, q.x, q.y, q.z, 1, 0.3, 0.3, 0.3, 0.01);
 		}
 		// la fumée jaillit du corps du lanceur

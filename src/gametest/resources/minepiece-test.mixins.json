@@ -3,7 +3,8 @@
 	"package": "minepiece.noah.test.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"TestCameraMixin"
+		"TestCameraMixin",
+		"TestLocalPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

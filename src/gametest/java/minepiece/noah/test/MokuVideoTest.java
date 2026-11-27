@@ -35,12 +35,17 @@ public class MokuVideoTest implements FabricClientGameTest {
 	/** Images par tick. */
 	private static final int SUB = 2;
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("MOKU_VIDEO_DIR", "moku_video"));
+	/** Techniques à filmer (ex. "1,4") ; toutes par défaut. */
+	private static final String ONLY = System.getenv().getOrDefault("MOKU_VIDEO_ONLY", "1,2,3,4");
+	/** Journal de diagnostic (vie des cibles, dernière source de dégâts) pendant le tournage. */
+	private static final boolean DEBUG = System.getenv("MOKU_VIDEO_DEBUG") != null;
 	private static double cx, cy, cz;
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
 		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 			TestServerContext server = sp.getServer();
+			SERVER = server;
 			ctx.waitTicks(60);
 			ctx.setScreen(() -> null);
 			ctx.waitTicks(5);
@@ -77,42 +82,56 @@ public class MokuVideoTest implements FabricClientGameTest {
 				}
 			});
 
-			// W : White Blow (vue de côté)
-			reset(ctx, server);
-			summon(server, "~ ~ ~9");
-			camera(ctx, cx - 8.5, cy + 2.4, cz + 4.5, cx, cy + 1.2, cz + 4.5);
-			clip(ctx, server, "1_white_blow", 0, 10, 40);
-
-			// X : White Launcher (vue de côté, en hauteur, sur toute la course jusqu'au mur)
-			reset(ctx, server);
-			summon(server, "~1 ~ ~6");
-			summon(server, "~-1 ~ ~10");
-			camera(ctx, cx - 12.0, cy + 5.0, cz + 8.0, cx, cy + 1.0, cz + 11.0);
-			clip(ctx, server, "2_white_launcher", 1, 10, 32);
-
-			// C : White Snake (derrière le joueur, en hauteur)
-			reset(ctx, server);
-			for (String pos : new String[] {"~5 ~ ~6", "~-5 ~ ~7", "~0 ~ ~11"}) {
-				summon(server, pos);
+			if (ONLY.contains("1")) {
+				// W : White Blow (vue de côté)
+				reset(ctx, server);
+				summon(server, "~ ~ ~9");
+				camera(ctx, cx - 8.5, cy + 2.4, cz + 4.5, cx, cy + 1.2, cz + 4.5);
+				clip(ctx, server, "1_white_blow", 0, 10, 40);
 			}
-			camera(ctx, cx + 2.0, cy + 6.0, cz - 7.5, cx, cy + 1.0, cz + 6.0);
-			clip(ctx, server, "3_white_snake", 2, 10, 85);
 
-			// V : White Out (plongée de loin : tout le nuage)
-			reset(ctx, server);
-			for (String pos : new String[] {"~5 ~ ~5", "~-6 ~ ~3", "~3 ~ ~-6", "~-4 ~ ~-5", "~0 ~ ~8"}) {
-				summon(server, pos);
+			if (ONLY.contains("2")) {
+				// X : White Launcher (vue de côté, en hauteur, sur toute la course jusqu'au mur)
+				reset(ctx, server);
+				summon(server, "~1 ~ ~6");
+				summon(server, "~-1 ~ ~10");
+				camera(ctx, cx - 12.0, cy + 5.0, cz + 8.0, cx, cy + 1.0, cz + 11.0);
+				clip(ctx, server, "2_white_launcher", 1, 10, 32);
 			}
-			camera(ctx, cx + 15.0, cy + 12.0, cz - 15.0, cx, cy + 2.0, cz);
-			clip(ctx, server, "4_white_out", 3, 10, 20 + MokuConfig.get().whiteOutTicks + 45);
+
+			if (ONLY.contains("3")) {
+				// C : White Snake (derrière le joueur, en hauteur)
+				reset(ctx, server);
+				for (String pos : new String[] {"~5 ~ ~6", "~-5 ~ ~7", "~0 ~ ~11"}) {
+					summon(server, pos);
+				}
+				camera(ctx, cx + 2.0, cy + 6.0, cz - 7.5, cx, cy + 1.0, cz + 6.0);
+				clip(ctx, server, "3_white_snake", 2, 10, 85);
+			}
+
+			if (ONLY.contains("4")) {
+				// V : White Out (plongée de loin : tout le nuage)
+				reset(ctx, server);
+				for (String pos : new String[] {"~5 ~ ~5", "~-6 ~ ~3", "~3 ~ ~-6", "~-4 ~ ~-5", "~0 ~ ~8"}) {
+					summon(server, pos, ",attributes:[{id:\"minecraft:max_health\",base:40.0}],Health:40.0f");
+				}
+				camera(ctx, cx + 15.0, cy + 12.0, cz - 15.0, cx, cy + 2.0, cz);
+				clip(ctx, server, "4_white_out", 3, 10, 20 + MokuConfig.get().whiteOutTicks + 45);
+			}
 
 			TestCamera.active = false;
 		}
 	}
 
-	/** Filme "lead" ticks avant la technique, la lance, puis filme "ticks" ticks. */
+	/**
+	 * Filme "lead" ticks avant la technique, la lance, puis filme "ticks" ticks. Chaque capture d'écran fait passer des
+	 * ticks : le monde est donc figé (/tick freeze) et avancé d'exactement un tick par image (/tick step 1).
+	 */
 	private static void clip(ClientGameTestContext ctx, TestServerContext server, String name, int slot, int lead, int ticks) {
 		int[] frame = {0};
+		TestCamera.freezeWithWorld = true;
+		server.runCommand("tick freeze");
+		ctx.waitTicks(3);
 		film(ctx, name, lead, frame);
 		server.runOnServer(s -> {
 			ServerPlayer p = player(s);
@@ -120,18 +139,41 @@ public class MokuVideoTest implements FabricClientGameTest {
 			FruitAbilities.use(p, slot);
 		});
 		film(ctx, name, ticks, frame);
+		server.runCommand("tick unfreeze");
+		TestCamera.freezeWithWorld = false;
+		ctx.waitTicks(3);
 		System.out.println("[MOKU-VIDEO] " + name + " : " + frame[0] + " images");
 	}
 
 	private static void film(ClientGameTestContext ctx, String name, int ticks, int[] frame) {
 		Path dir = OUT.resolve(name);
 		for (int t = 0; t < ticks; t++) {
+			// un tick de jeu : le serveur puis le client (qui reçoit l'ordre d'avancer au tick suivant)
+			SERVER.runCommand("tick step 1");
+			ctx.waitTicks(3);
 			for (int k = 0; k < SUB; k++) {
 				ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "f%05d", frame[0]++))
 						.withDeltaTicks(k / (float) SUB).withSize(W, H).withDestinationDir(dir).disableCounterPrefix());
 			}
-			ctx.waitTick();
+			if (DEBUG && t % 5 == 0) {
+				int tick = t;
+				SERVER.runOnServer(s -> debug(s, name, tick));
+			}
 		}
+	}
+
+	private static TestServerContext SERVER;
+
+	/** Vie de chaque cible et dernière source de dégâts. */
+	private static void debug(MinecraftServer s, String name, int t) {
+		StringBuilder b = new StringBuilder("[MOKU-DEBUG] " + name + " t" + t + " joueur " + player(s).getHealth() + " :");
+		for (net.minecraft.world.entity.monster.zombie.Husk h : player(s).level().getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
+				new net.minecraft.world.phys.AABB(cx - 40, cy - 10, cz - 40, cx + 40, cy + 40, cz + 40))) {
+			var src = h.getLastDamageSource();
+			b.append(String.format(Locale.ROOT, " [%.1f %s]", h.getHealth(), src == null ? "-" : src.getMsgId()
+					+ (src.getEntity() == null ? "" : "/" + src.getEntity().getType().getDescriptionId())));
+		}
+		System.out.println(b);
 	}
 
 	/** Caméra fixe en (x, y, z), tournée vers le point (tx, ty, tz) ; vue troisième personne pour que le joueur soit dessiné. */
@@ -159,8 +201,13 @@ public class MokuVideoTest implements FabricClientGameTest {
 	}
 
 	private static void summon(TestServerContext server, String rel) {
+		summon(server, rel, "");
+	}
+
+	/** extra : NBT en plus (ex. plus de vie pour voir le soulèvement final du White Out). */
+	private static void summon(TestServerContext server, String rel, String extra) {
 		server.runCommand("execute positioned " + cx + " " + cy + " " + cz
-				+ " run summon minecraft:husk " + rel + " {PersistenceRequired:1b,Silent:1b}");
+				+ " run summon minecraft:husk " + rel + " {PersistenceRequired:1b,Silent:1b" + extra + "}");
 	}
 
 	/** Sol plat en herbe, mur de pierre droit devant (fin de course du White Launcher). */
