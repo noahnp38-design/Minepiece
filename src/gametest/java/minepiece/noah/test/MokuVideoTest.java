@@ -56,6 +56,8 @@ public class MokuVideoTest implements FabricClientGameTest {
 			server.runCommand("gamerule spawn_mobs false");
 			server.runCommand("gamerule advance_time false");
 			server.runCommand("gamerule show_advancement_messages false");
+			// filmé depuis le client du lanceur, caméra ailleurs : il reçoit tous les effets, comme un spectateur
+			minepiece.noah.ability.moku.MokuAbilities.spectatorView = true;
 			server.runOnServer(s -> {
 				ServerPlayer p = player(s);
 				p.setAttached(ModAttachments.FRUIT, DevilFruit.MOKU_MOKU_NO_MI);
@@ -77,8 +79,8 @@ public class MokuVideoTest implements FabricClientGameTest {
 			ctx.runOnClient(mc -> {
 				mc.options.fov().set(70);
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
-				if (!mc.gui.hud.isHidden()) {
-					mc.gui.hud.toggle();   // HUD masqué
+				if (!mc.gui.hud.isHidden() && System.getenv("MOKU_VIDEO_HUD") == null) {
+					mc.gui.hud.toggle();   // HUD masqué (MOKU_VIDEO_HUD : le garder, avec les mains à la 1re personne)
 				}
 			});
 
@@ -120,9 +122,15 @@ public class MokuVideoTest implements FabricClientGameTest {
 			}
 
 			if (ONLY.contains("5")) {
-				// 1re personne : bras du White Blow et du White Snake vus par le joueur
+				// 1re personne : bras du White Blow et du White Snake vus par le joueur, comme en jeu (vue dégagée, mains)
 				TestCamera.active = false;
-				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				minepiece.noah.ability.moku.MokuAbilities.spectatorView = false;
+				ctx.runOnClient(mc -> {
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+					if (mc.gui.hud.isHidden()) {
+						mc.gui.hud.toggle();   // le HUD revient : c'est lui qui affiche les mains à la 1re personne
+					}
+				});
 				reset(ctx, server);
 				summon(server, "~ ~ ~7");
 				ctx.waitTicks(5);
@@ -136,6 +144,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 			}
 
 			TestCamera.active = false;
+			minepiece.noah.ability.moku.MokuAbilities.spectatorView = false;
 		}
 	}
 

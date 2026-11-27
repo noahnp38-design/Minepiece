@@ -30,7 +30,7 @@ final class MokuFx {
 	private static final String[] CLOUDS = {"moku_cloud_a", "moku_cloud_b", "moku_cloud_c"};
 
 	/** Distance (au carré) aux yeux du lanceur en dessous de laquelle il ne reçoit pas la particule. */
-	private static final double NEAR_EYE_SQ = 1.7 * 1.7;
+	private static final double NEAR_EYE_SQ = 2.5 * 2.5;
 	/** Lanceur des effets en cours (voir caster). */
 	private static ServerPlayer caster;
 
@@ -51,7 +51,7 @@ final class MokuFx {
 	private static void send(ServerLevel level, ParticleOptions type, boolean far, double x, double y, double z, int count,
 			double dx, double dy, double dz, double speed) {
 		ServerPlayer c = caster;
-		if (c == null || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
+		if (c == null || MokuAbilities.spectatorView || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
 			level.sendParticles(type, false, far, x, y, z, count, dx, dy, dz, speed);
 			return;
 		}

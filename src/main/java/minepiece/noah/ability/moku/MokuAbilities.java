@@ -51,6 +51,12 @@ public final class MokuAbilities {
 	/** Dernière dispersion en fumée sous un coup (limite les particules quand on encaisse une rafale). */
 	private static final Map<UUID, Long> LAST_DODGE = new HashMap<>();
 
+	/**
+	 * Vrai : le lanceur reçoit aussi les particules nées près de ses yeux, comme un spectateur. Réservé aux tests vidéo
+	 * (filmés depuis le client du lanceur avec une caméra placée ailleurs) ; en jeu, toujours faux.
+	 */
+	public static volatile boolean spectatorView = false;
+
 	private MokuAbilities() {}
 
 	public static void init() {
