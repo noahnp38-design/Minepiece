@@ -143,7 +143,7 @@ public final class StatSystem {
 	public static boolean isSword(ItemStack stack) {
 		return stack.is(ItemTags.SWORDS) || stack.is(ModItems.MARINE_SABER) || stack.is(ModItems.WADO_ICHIMONJI)
 				|| stack.is(ModItems.SHISUI) || stack.is(ModItems.SANDAI_KITETSU) || stack.is(ModItems.YORU)
-				|| stack.is(ModItems.YUBASHIRI);
+				|| stack.is(ModItems.YUBASHIRI) || stack.is(ModItems.SABRE_FORGE);
 	}
 
 	/** Appelé par LivingEntityMixin pour chaque coup reçu : applique les stats de l'attaquant. */

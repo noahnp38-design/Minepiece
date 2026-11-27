@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/sandai_kitetsu_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.4386, -33.4262], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.2193, -16.7131], "scale": [2.0292, 2.0292, 2.0292]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -9.3947, -30.0836], "scale": [3.6526, 3.6526, 3.6526]}
+  }
+}

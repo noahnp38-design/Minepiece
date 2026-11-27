@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [{"type": "minecraft:item", "name": "minepiece:forge_de_sabre"}],
+      "conditions": [{"condition": "minecraft:survives_explosion"}]
+    }
+  ]
+}

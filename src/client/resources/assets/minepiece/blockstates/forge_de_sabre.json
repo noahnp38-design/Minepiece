@@ -1,0 +1,8 @@
+{
+ "variants": {
+  "facing=north": {"model": "minepiece:block/forge_de_sabre"},
+  "facing=east": {"model": "minepiece:block/forge_de_sabre", "y": 90},
+  "facing=south": {"model": "minepiece:block/forge_de_sabre", "y": 180},
+  "facing=west": {"model": "minepiece:block/forge_de_sabre", "y": 270}
+ }
+}

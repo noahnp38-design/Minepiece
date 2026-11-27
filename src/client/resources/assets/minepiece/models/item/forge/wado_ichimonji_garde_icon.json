@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/wado_ichimonji_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -11.1406, -35.6742], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.5703, -17.8371], "scale": [2.1657, 2.1657, 2.1657]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.0265, -32.1068], "scale": [3.8983, 3.8983, 3.8983]}
+  }
+}

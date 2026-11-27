@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/sandai_kitetsu_lame",
+ "textures": {
+  "0": "minepiece:item/haki/sandai_kitetsu_koka_11",
+  "particle": "minepiece:item/haki/sandai_kitetsu_koka_11"
+ }
+}

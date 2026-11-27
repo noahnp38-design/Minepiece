@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/shisui_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -8.0111, -25.6528], "scale": [3.1147, 3.1147, 3.1147]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -4.0055, -12.8264], "scale": [1.5573, 1.5573, 1.5573]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -7.2099, -23.0876], "scale": [2.8032, 2.8032, 2.8032]}
+  }
+}

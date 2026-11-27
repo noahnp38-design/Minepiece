@@ -357,7 +357,7 @@ public final class Busoshoku {
 
 	static boolean isHakiSword(ItemStack s) {
 		return s.is(ModItems.SHISUI) || s.is(ModItems.WADO_ICHIMONJI) || s.is(ModItems.SANDAI_KITETSU) || s.is(ModItems.ACE)
-				|| s.is(ModItems.BISENTO) || s.is(ModItems.YORU) || s.is(ModItems.YUBASHIRI);
+				|| s.is(ModItems.BISENTO) || s.is(ModItems.YORU) || s.is(ModItems.YUBASHIRI) || s.is(ModItems.SABRE_FORGE);
 	}
 
 	/**

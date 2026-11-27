@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/wado_ichimonji_manche",
+ "textures": {
+  "0": "minepiece:item/haki/wado_ichimonji_koka_8",
+  "particle": "minepiece:item/haki/wado_ichimonji_koka_8"
+ }
+}

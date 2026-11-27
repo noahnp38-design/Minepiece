@@ -14,8 +14,8 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 /**
- * Blocs du mod. Pour l'instant : le terrain gelé par l'Ice Age (Hie Hie no Mi).
- * Ces blocs ne donnent rien quand on les casse (ils remplacent temporairement le terrain, voir IceAge).
+ * Blocs du mod : le terrain gelé par l'Ice Age (Hie Hie no Mi) et la forge à sabre.
+ * Le terrain gelé ne donne rien quand on le casse (il remplace temporairement le sol, voir IceAge).
  */
 public final class ModBlocks {
 	private ModBlocks() {}
@@ -29,6 +29,11 @@ public final class ModBlocks {
 			BlockBehaviour.Properties.of().mapColor(MapColor.ICE).sound(SoundType.GLASS)
 					.noCollision().noOcclusion().instabreak().noLootTable()
 					.pushReaction(PushReaction.POPPED).lightLevel(state -> 4));
+
+	/** Forge à sabre : se pose comme une enclume ; clic droit pour assembler un sabre (manche + garde + lame) et le nommer. */
+	public static final Block FORGE_DE_SABRE = register("forge_de_sabre", minepiece.noah.forge.ForgeBlock::new,
+			BlockBehaviour.Properties.of().mapColor(MapColor.METAL).sound(SoundType.ANVIL).strength(5.0F, 1200.0F)
+					.requiresCorrectToolForDrops().noOcclusion().pushReaction(PushReaction.IMMOVEABLE));
 
 	/** Sol gelé : un peu glissant (0.6 = normal, 0.98 = glace), se casse à la main, ne donne rien. */
 	private static BlockBehaviour.Properties frozen(MapColor color, SoundType sound) {

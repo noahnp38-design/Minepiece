@@ -1,0 +1,39 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "minecraft:block/anvil",
+  "log": "minecraft:block/stripped_spruce_log",
+  "log_top": "minecraft:block/stripped_spruce_log_top",
+  "body": "minecraft:block/anvil",
+  "top": "minecraft:block/anvil_top",
+  "blade": "minecraft:block/iron_block",
+  "guard": "minecraft:block/gold_block",
+  "grip": "minecraft:block/black_wool",
+  "wrap": "minecraft:block/red_wool"
+ },
+ "elements": [
+  {"from": [2, 0, 2], "to": [14, 5, 14],
+   "faces": {"north": {"texture": "#log"}, "south": {"texture": "#log"}, "east": {"texture": "#log"}, "west": {"texture": "#log"},
+    "up": {"texture": "#log_top"}, "down": {"texture": "#log_top", "cullface": "down"}}},
+  {"from": [4, 5, 5], "to": [12, 9, 11],
+   "faces": {"north": {"texture": "#body"}, "south": {"texture": "#body"}, "east": {"texture": "#body"}, "west": {"texture": "#body"},
+    "up": {"texture": "#body"}, "down": {"texture": "#body"}}},
+  {"from": [0, 9, 3], "to": [16, 15, 13],
+   "faces": {"north": {"texture": "#body"}, "south": {"texture": "#body"}, "east": {"texture": "#body"}, "west": {"texture": "#body"},
+    "up": {"texture": "#top", "rotation": 90}, "down": {"texture": "#body"}}},
+  {"from": [1, 15, 7.6], "to": [10.6, 15.3, 8.3],
+   "faces": {"north": {"texture": "#blade"}, "south": {"texture": "#blade"}, "east": {"texture": "#blade"}, "west": {"texture": "#blade"},
+    "up": {"texture": "#blade"}, "down": {"texture": "#blade"}}},
+  {"from": [1.8, 15, 8.3], "to": [10.6, 15.2, 8.6],
+   "faces": {"north": {"texture": "#blade"}, "south": {"texture": "#blade"}, "east": {"texture": "#blade"}, "west": {"texture": "#blade"},
+    "up": {"texture": "#blade"}, "down": {"texture": "#blade"}}},
+  {"from": [10.6, 15, 6.9], "to": [11.2, 15.9, 9.1],
+   "faces": {"north": {"texture": "#guard"}, "south": {"texture": "#guard"}, "east": {"texture": "#guard"}, "west": {"texture": "#guard"},
+    "up": {"texture": "#guard"}, "down": {"texture": "#guard"}}},
+  {"from": [11.2, 15, 7.5], "to": [15.2, 15.7, 8.4],
+   "faces": {"north": {"texture": "#grip"}, "south": {"texture": "#grip"}, "east": {"texture": "#grip"}, "west": {"texture": "#grip"},
+    "up": {"texture": "#grip"}, "down": {"texture": "#grip"}}},
+  {"from": [12, 15.7, 7.6], "to": [12.6, 15.8, 8.3], "faces": {"up": {"texture": "#wrap"}}},
+  {"from": [13.3, 15.7, 7.6], "to": [13.9, 15.8, 8.3], "faces": {"up": {"texture": "#wrap"}}}
+ ]
+}

@@ -20,6 +20,8 @@ public class MinePieceClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		RaceRendering.init();
+		// forge à sabre : fenêtre (manche + garde + lame, nom du sabre)
+		net.minecraft.client.gui.screens.MenuScreens.register(minepiece.noah.forge.SwordForge.MENU, minepiece.noah.client.forge.ForgeScreen::new);
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE,
 				minepiece.noah.client.render.MarineRenderer::new);
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE_GUNNER,

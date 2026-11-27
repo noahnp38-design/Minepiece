@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/shisui_lame",
+ "textures": {
+  "0": "minepiece:item/haki/shisui_koka_9",
+  "particle": "minepiece:item/haki/shisui_koka_9"
+ }
+}

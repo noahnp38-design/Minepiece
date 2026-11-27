@@ -28,6 +28,7 @@ public class MinePiece implements ModInitializer {
 		ModAttachments.init();
 		ModEffects.init();
 		minepiece.noah.particle.ModParticles.init();
+		minepiece.noah.forge.SwordForge.init();
 		minepiece.noah.block.ModBlocks.init();
 		ModEntities.init();
 		ModItems.init();

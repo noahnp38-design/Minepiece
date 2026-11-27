@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/yubashiri_manche",
+ "textures": {
+  "0": "minepiece:item/haki/yubashiri_koka_6",
+  "particle": "minepiece:item/haki/yubashiri_koka_6"
+ }
+}

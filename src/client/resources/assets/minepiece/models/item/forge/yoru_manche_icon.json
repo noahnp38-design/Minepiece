@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/yoru_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [16.9065, 17.5885, 0], "scale": [1.4554, 1.4554, 1.4554]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.4533, 8.7943, 0], "scale": [0.7277, 0.7277, 0.7277]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.2159, 15.8297, 0], "scale": [1.3099, 1.3099, 1.3099]}
+  }
+}

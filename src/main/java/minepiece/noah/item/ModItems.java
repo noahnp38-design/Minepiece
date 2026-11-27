@@ -277,6 +277,43 @@ public final class ModItems {
 							Component.literal("§7Katana de Roronoa Zoro"),
 							Component.literal("§8L'un des 50 Ryô Wazamono")))));
 
+	/** Forge à sabre (bloc) : assemble un sabre à partir d'un manche, d'une garde et d'une lame (minepiece.noah.forge). */
+	public static final Item FORGE_DE_SABRE = blockItem("forge_de_sabre", minepiece.noah.block.ModBlocks.FORGE_DE_SABRE);
+
+	/** Matériau du sabre forgé : enchantable comme le diamant (15) ; sa durabilité vient de la garde et du manche. */
+	private static final ToolMaterial FORGE_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Sabre forgé : ses pièces (composants minepiece:forge_manche / _garde / _lame), son nom et ses stats sont fixés par la
+	 * forge (SwordForge.forge). Sans pièces (onglet créatif) : celles du Sandai Kitetsu, avec ses stats.
+	 */
+	public static final Item SABRE_FORGE = register("sabre_forge", Item::new,
+			new Item.Properties()
+					.sword(FORGE_MATERIAL, 9.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(minepiece.noah.forge.SwordForge.MANCHE, "kitetsu")
+					.component(minepiece.noah.forge.SwordForge.GARDE, "kitetsu")
+					.component(minepiece.noah.forge.SwordForge.LAME, "kitetsu"));
+
+	/** Pièces de forge : FORGE_PARTS[pièce][sabre] (manche_wado, garde_yoru, lame_shisui...), modèles de tools/MakeForgeParts.java. */
+	public static final Item[][] FORGE_PARTS = forgeParts();
+
+	private static Item[][] forgeParts() {
+		minepiece.noah.forge.ForgePartItem.Part[] parts = minepiece.noah.forge.ForgePartItem.Part.values();
+		minepiece.noah.forge.ForgeSword[] swords = minepiece.noah.forge.ForgeSword.values();
+		Item[][] out = new Item[parts.length][swords.length];
+		for (minepiece.noah.forge.ForgePartItem.Part part : parts) {
+			for (minepiece.noah.forge.ForgeSword sword : swords) {
+				out[part.ordinal()][sword.ordinal()] = register(part.name().toLowerCase(java.util.Locale.ROOT) + "_" + sword.key,
+						props -> new minepiece.noah.forge.ForgePartItem(props, sword, part),
+						new Item.Properties().stacksTo(16).rarity(Rarity.RARE)
+								.component(DataComponents.LORE, minepiece.noah.forge.SwordForge.partLore(sword, part)));
+			}
+		}
+		return out;
+	}
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */

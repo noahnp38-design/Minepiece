@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/yubashiri_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.4452, -33.4474], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.2226, -16.7237], "scale": [2.0305, 2.0305, 2.0305]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -9.4007, -30.1026], "scale": [3.6549, 3.6549, 3.6549]}
+  }
+}
