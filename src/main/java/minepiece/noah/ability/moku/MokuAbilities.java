@@ -94,13 +94,19 @@ public final class MokuAbilities {
 					+ " : maîtrise du fruit insuffisante (niveau " + need + " requis)."), true);
 			return false;
 		}
-		boolean ok = switch (slot) {
-			case 0 -> WhiteBlow.cast(player, level);
-			case 1 -> WhiteLauncher.cast(player, level);
-			case 2 -> WhiteSnake.cast(player, level);
-			case 3 -> WhiteOut.cast(player, level);
-			default -> false;
-		};
+		MokuFx.caster(player);
+		boolean ok;
+		try {
+			ok = switch (slot) {
+				case 0 -> WhiteBlow.cast(player, level);
+				case 1 -> WhiteLauncher.cast(player, level);
+				case 2 -> WhiteSnake.cast(player, level);
+				case 3 -> WhiteOut.cast(player, level);
+				default -> false;
+			};
+		} finally {
+			MokuFx.caster(null);
+		}
 		if (ok) {
 			FruitAbilities.startCooldown(player, slot, c.cooldowns[slot]);
 		}
@@ -127,15 +133,17 @@ public final class MokuAbilities {
 		boolean moving = last != null && now.distanceToSqr(last) > 0.0064;   // plus de 0,08 bloc par tick
 		if (moving && p.tickCount % 2 == 0) {
 			// les jambes se changent en fumée en courant
-			ZushiFx.send(level, ModParticles.MOKU_TRAIL, p.getX(), p.getY() + 0.35, p.getZ(), 2, 0.22, 0.25, 0.22, 0.01);
+			MokuFx.trail(level, p.position().add(0, 0.35, 0), 2, 0.22);
 			if ((p.isSprinting() || !p.onGround()) && p.tickCount % 4 == 0) {
-				ZushiFx.send(level, ModParticles.MOKU_SMOKE, p.getX(), p.getY() + 0.3, p.getZ(), 1, 0.2, 0.15, 0.2, 0.005);
+				MokuFx.smoke(level, p.position().add(0, 0.3, 0), 1, 0.2, 0.005);
 			}
 		} else if (!moving && p.tickCount % 12 == 0) {
 			// au repos : une volute s'échappe de temps en temps
 			RandomSource r = level.getRandom();
-			ZushiFx.velocity(level, ModParticles.MOKU_WISP, new Vec3(p.getX() + (r.nextDouble() - 0.5) * 0.5,
+			MokuFx.caster(p);   // volute près du visage : pas pour le joueur lui-même (vue dégagée)
+			MokuFx.velocity(level, ModParticles.MOKU_WISP, new Vec3(p.getX() + (r.nextDouble() - 0.5) * 0.5,
 					p.getY() + 0.9 + r.nextDouble() * 0.6, p.getZ() + (r.nextDouble() - 0.5) * 0.5), new Vec3(0, 0.03, 0), false);
+			MokuFx.caster(null);
 		}
 	}
 
@@ -151,7 +159,7 @@ public final class MokuAbilities {
 			}
 			// le corps se disperse en fumée à l'impact, puis se reforme
 			MokuFx.burst(level, p.position().add(0, 0.3, 0), 8 + (int) Math.min(20.0F, amount * 2.0F), 0.3, false);
-			ZushiFx.circle(level, ModParticles.MOKU_PUFF, p.position().add(0, 0.15, 0), 0.6, 14, 0.01, 0.22, false);
+			MokuFx.circle(level, ModParticles.MOKU_PUFF, p.position().add(0, 0.15, 0), 0.6, 14, 0.01, 0.22, false);
 			MokuFx.sound(level, p.position(), SoundEvents.FIRE_EXTINGUISH, 0.6F, 1.4F);
 			return false;
 		}
@@ -162,8 +170,10 @@ public final class MokuAbilities {
 				LAST_DODGE.put(p.getUUID(), t);
 				// le coup traverse le corps : il se disperse en fumée à l'endroit touché
 				Vec3 at = p.position().add(0, p.getBbHeight() * 0.6, 0);
+				MokuFx.caster(p);   // seuls les autres voient le corps se disperser (le joueur garde la vue dégagée)
 				MokuFx.burst(level, at, 10, 0.22, false);
-				ZushiFx.send(level, ModParticles.MOKU_WISP, at.x, at.y, at.z, 4, 0.3, 0.4, 0.3, 0.03);
+				MokuFx.spread(level, ModParticles.MOKU_WISP, at, 4, 0.35, 0.03, false);
+				MokuFx.caster(null);
 				MokuFx.sound(level, at, SoundEvents.FIRE_EXTINGUISH, 0.5F, 1.6F);
 			}
 		}
@@ -229,6 +239,13 @@ public final class MokuAbilities {
 	/** Coupe toutes les techniques en cours du joueur (déconnexion, mort, fruit retiré, Malédiction du Démon). */
 	public static void forget(ServerPlayer p) {
 		if (p == null) {
+			return;
+		}
+		// toujours sur le fil du serveur : retirer les modèles 3D depuis un autre fil (déconnexion pendant l'arrêt d'un
+		// monde solo...) modifierait la liste des entités pendant que le serveur la parcourt
+		net.minecraft.server.MinecraftServer server = p.level().getServer();
+		if (server != null && !server.isSameThread()) {
+			server.execute(() -> forget(p));
 			return;
 		}
 		UUID id = p.getUUID();

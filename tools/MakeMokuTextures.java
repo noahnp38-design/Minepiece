@@ -242,7 +242,8 @@ public class MakeMokuTextures {
 			for (int x = 0; x < size; x++) {
 				double n = fbm(x + ox, y + oy, size, seed, 4);
 				double swirl = fbm(x * 1.0 + n * 18, y * 1.0 - n * 12, size, seed + 5, 3);
-				double g = 0.85 + 0.15 * Math.pow(swirl, 0.8);
+				// volutes grises bien marquées : les faces des modèles ont du relief (sinon blanc uni et plat)
+				double g = 0.72 + 0.28 * Math.pow(swirl, 0.9);
 				g = Math.min(1.0, g + (n > 0.62 ? (n - 0.62) * 0.4 : 0));
 				img.setRGB(x, y, argb(1, g, g, Math.min(1, g * 1.015)));
 			}

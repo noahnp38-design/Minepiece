@@ -139,6 +139,7 @@ final class WhiteSnake {
 			for (Iterator<Pending> it = PENDING.values().iterator(); it.hasNext();) {
 				Pending w = it.next();
 				w.age++;
+				MokuFx.caster(w.owner);
 				if (!MokuAbilities.active(w.owner, w.level)) {
 					MokuPose.clear(w.owner, MokuPose.SNAKE);
 					it.remove();
@@ -151,6 +152,7 @@ final class WhiteSnake {
 				}
 			}
 		}
+		MokuFx.caster(null);
 		if (SNAKES.isEmpty()) {
 			return;
 		}
@@ -159,6 +161,7 @@ final class WhiteSnake {
 		for (Iterator<Snake> it = SNAKES.iterator(); it.hasNext();) {
 			Snake s = it.next();
 			s.age++;
+			MokuFx.caster(s.owner);
 			LivingEntity t = s.target;
 			boolean targetGone = !t.isAlive() || t.isRemoved() || t.level() != s.level;
 			if (!MokuAbilities.active(s.owner, s.level) || targetGone || (s.bound < 0 && s.age > maxTravel)) {
@@ -175,6 +178,7 @@ final class WhiteSnake {
 				releasePose(s.owner);
 			}
 		}
+		MokuFx.caster(null);
 	}
 
 	/** Mains (droite ou gauche) du joueur, bras tendus. */
@@ -206,7 +210,7 @@ final class WhiteSnake {
 				continue;
 			}
 			double off = i - mid;
-			Vec3 start = hand(p, i % 2 == 0);
+			Vec3 start = hand(p, i % 2 == 0).add(look.scale(1.1));   // devant la main : la tête ne passe pas devant la caméra
 			Vec3 v = look.scale(0.6).add(0, 0.35, 0).add(right.scale(off * 0.6)).normalize().scale(cfg.snakeSpeed);
 			SNAKES.add(new Snake(p, w.level, t, start, v, i * 2.1));
 			MokuFx.burst(w.level, start, 6, 0.15, false);

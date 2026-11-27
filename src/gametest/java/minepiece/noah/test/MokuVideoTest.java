@@ -36,7 +36,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 	private static final int SUB = 2;
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("MOKU_VIDEO_DIR", "moku_video"));
 	/** Techniques à filmer (ex. "1,4") ; toutes par défaut. */
-	private static final String ONLY = System.getenv().getOrDefault("MOKU_VIDEO_ONLY", "1,2,3,4");
+	private static final String ONLY = System.getenv().getOrDefault("MOKU_VIDEO_ONLY", "1,2,3,4,5");
 	/** Journal de diagnostic (vie des cibles, dernière source de dégâts) pendant le tournage. */
 	private static final boolean DEBUG = System.getenv("MOKU_VIDEO_DEBUG") != null;
 	private static double cx, cy, cz;
@@ -86,7 +86,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 				// W : White Blow (vue de côté)
 				reset(ctx, server);
 				summon(server, "~ ~ ~9");
-				camera(ctx, cx - 8.5, cy + 2.4, cz + 4.5, cx, cy + 1.2, cz + 4.5);
+				camera(ctx, cx - 6.0, cy + 2.2, cz + 3.0, cx, cy + 1.3, cz + 5.0);
 				clip(ctx, server, "1_white_blow", 0, 10, 46);
 			}
 
@@ -105,7 +105,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 				for (String pos : new String[] {"~5 ~ ~6", "~-5 ~ ~7", "~0 ~ ~11"}) {
 					summon(server, pos);
 				}
-				camera(ctx, cx + 2.0, cy + 6.0, cz - 7.5, cx, cy + 1.0, cz + 6.0);
+				camera(ctx, cx + 3.0, cy + 4.5, cz - 4.5, cx, cy + 1.0, cz + 6.5);
 				clip(ctx, server, "3_white_snake", 2, 10, 95);
 			}
 
@@ -117,6 +117,22 @@ public class MokuVideoTest implements FabricClientGameTest {
 				}
 				camera(ctx, cx + 15.0, cy + 12.0, cz - 15.0, cx, cy + 2.0, cz);
 				clip(ctx, server, "4_white_out", 3, 10, minepiece.noah.ability.moku.MokuPose.OUT_CHARGE_TICKS + 20 + MokuConfig.get().whiteOutTicks + 45);
+			}
+
+			if (ONLY.contains("5")) {
+				// 1re personne : bras du White Blow et du White Snake vus par le joueur
+				TestCamera.active = false;
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				reset(ctx, server);
+				summon(server, "~ ~ ~7");
+				ctx.waitTicks(5);
+				clip(ctx, server, "5_premiere_personne_white_blow", 0, 6, 30);
+				reset(ctx, server);
+				for (String pos : new String[] {"~4 ~ ~6", "~-4 ~ ~7", "~0 ~ ~9"}) {
+					summon(server, pos);
+				}
+				ctx.waitTicks(5);
+				clip(ctx, server, "6_premiere_personne_white_snake", 2, 6, 40);
 			}
 
 			TestCamera.active = false;

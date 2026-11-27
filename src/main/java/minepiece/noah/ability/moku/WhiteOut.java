@@ -102,6 +102,7 @@ final class WhiteOut {
 		for (Iterator<Cast> it = CASTS.values().iterator(); it.hasNext();) {
 			Cast c = it.next();
 			c.age++;
+			MokuFx.caster(c.owner);
 			boolean ownerOk = MokuAbilities.active(c.owner, c.level);
 			if (!ownerOk && c.age < lift) {
 				if (c.age < release()) {
@@ -132,6 +133,7 @@ final class WhiteOut {
 				it.remove();
 			}
 		}
+		MokuFx.caster(null);
 	}
 
 	/** Rayon actuel du nuage (expansion rapide qui ralentit, puis rayon plein). */
@@ -154,7 +156,7 @@ final class WhiteOut {
 		MokuFx.charge(c.level, chest, 3.0 + 4.0 * (1.0 - k), (int) (8 + 10 * k), true);
 		// cercle de fumée au sol qui se resserre
 		double r = cfg.whiteOutRadius * 0.7 * (1.0 - k) + 1.0;
-		ZushiFx.circle(c.level, ModParticles.MOKU_TRAIL, c.center.add(0, 0.2, 0), r, (int) (r * 5), 0.01, -0.12, true);
+		MokuFx.circle(c.level, ModParticles.MOKU_TRAIL, c.center.add(0, 0.2, 0), r, (int) (r * 5), 0.01, -0.12, true);
 		// volutes qui montent en spirale autour du corps
 		for (int i = 0; i < 2; i++) {
 			double a = c.age * 0.7 + i * Math.PI;
@@ -197,8 +199,9 @@ final class WhiteOut {
 	private static void addRing(Cast c, int n, double radius, double height, double scale, double offset) {
 		for (int i = 0; i < n; i++) {
 			double a = (i + offset) / n * Math.PI * 2.0;
-			// chaque nuage naît petit dans le corps du joueur, puis file à sa place en grossissant (interpolé côté client)
-			ZushiDisplay d = MokuFx.cloudModel(c.level, c.center.add(0, 1.0, 0), 0.25, 10);
+			// chaque nuage naît petit près du joueur (à 2,5 blocs, hors de sa vue), puis file à sa place en grossissant
+			Vec3 start = c.center.add(Math.cos(a) * 2.5, 1.2, Math.sin(a) * 2.5);
+			ZushiDisplay d = MokuFx.cloudModel(c.level, start, 0.25, 10);
 			Cloud cloud = new Cloud(d, a, radius, height, scale);
 			c.clouds.add(cloud);
 			MokuFx.after(1, () -> {
@@ -240,8 +243,8 @@ final class WhiteOut {
 		// bord du nuage qui roule (expansion : mur de fumée qui avance)
 		if (t < EXPAND || c.age % 4 == 0) {
 			double out = t < EXPAND ? 0.08 : 0.01;
-			ZushiFx.circle(level, ModParticles.MOKU_SMOKE, c.center.add(0, 0.4, 0), r, (int) (r * 2.6), 0.0, out, true);
-			ZushiFx.circle(level, ModParticles.MOKU_SMOKE, c.center.add(0, h * 0.45, 0), r * 0.85, (int) (r * 2.0), 0.0, out * 0.7, true);
+			MokuFx.circle(level, ModParticles.MOKU_SMOKE, c.center.add(0, 0.4, 0), r, (int) (r * 2.6), 0.0, out, true);
+			MokuFx.circle(level, ModParticles.MOKU_SMOKE, c.center.add(0, h * 0.45, 0), r * 0.85, (int) (r * 2.0), 0.0, out * 0.7, true);
 		}
 		// remplissage : fumée épaisse dans tout le volume (en dôme : moins haut vers le bord)
 		for (int i = 0, n = ZushiFx.n((int) Math.max(4, r * 1.3)); i < n; i++) {
@@ -347,7 +350,7 @@ final class WhiteOut {
 		double spread = r + t * 0.15;
 		int n = (int) (r * 3.0 * (1.0 - t / (double) (FADE + 1)));
 		for (double y : new double[] {0.4, cfg.whiteOutHeight * 0.5}) {
-			ZushiFx.circle(c.level, ModParticles.MOKU_PUFF, c.center.add(0, y, 0), spread, n, 0.02, 0.3, true);
+			MokuFx.circle(c.level, ModParticles.MOKU_PUFF, c.center.add(0, y, 0), spread, n, 0.02, 0.3, true);
 		}
 	}
 

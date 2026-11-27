@@ -83,6 +83,7 @@ final class WhiteLauncher {
 			Cast c = it.next();
 			c.age++;
 			ServerPlayer p = c.owner;
+			MokuFx.caster(p);
 			if (!MokuAbilities.active(p, c.level)) {
 				c.tail.remove();
 				MokuPose.clear(p, MokuPose.LAUNCH);
@@ -113,6 +114,7 @@ final class WhiteLauncher {
 			trail(c);
 			hits(c, cfg);
 		}
+		MokuFx.caster(null);
 	}
 
 	/** Appel : la fumée s'accumule sous les pieds, les jambes se dissolvent. */

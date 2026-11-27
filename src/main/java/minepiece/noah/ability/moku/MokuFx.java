@@ -9,6 +9,7 @@ import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.particle.ModParticles;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -28,29 +29,82 @@ final class MokuFx {
 	private static final String[] PUFFS = {"moku_puff_a", "moku_puff_b", "moku_puff_c"};
 	private static final String[] CLOUDS = {"moku_cloud_a", "moku_cloud_b", "moku_cloud_c"};
 
+	/** Distance (au carré) aux yeux du lanceur en dessous de laquelle il ne reçoit pas la particule. */
+	private static final double NEAR_EYE_SQ = 1.7 * 1.7;
+	/** Lanceur des effets en cours (voir caster). */
+	private static ServerPlayer caster;
+
 	private MokuFx() {}
+
+	/**
+	 * Les effets qui suivent appartiennent à ce joueur (null : à personne). Les particules qui naissent tout près de ses
+	 * yeux (main, bras, buste) ne lui sont pas envoyées : à la 1re personne elles couvriraient tout l'écran. Les autres
+	 * joueurs reçoivent tout (même principe que GoroFx.spare).
+	 */
+	static void caster(ServerPlayer p) {
+		caster = p;
+	}
 
 	// ------------------------------------------------------------------ particules
 
+	/** Envoi d'un paquet de particules (count déjà ajusté par la densité), sans celles qui gêneraient le lanceur. */
+	private static void send(ServerLevel level, ParticleOptions type, boolean far, double x, double y, double z, int count,
+			double dx, double dy, double dz, double speed) {
+		ServerPlayer c = caster;
+		if (c == null || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
+			level.sendParticles(type, false, far, x, y, z, count, dx, dy, dz, speed);
+			return;
+		}
+		for (ServerPlayer viewer : level.players()) {
+			if (viewer != c) {
+				level.sendParticles(viewer, type, false, far, x, y, z, count, dx, dy, dz, speed);
+			}
+		}
+	}
+
+	private static void sendN(ServerLevel level, ParticleOptions type, boolean far, Vec3 at, int count, double dx, double dy, double dz,
+			double speed) {
+		int n = ZushiFx.n(count);
+		if (n > 0) {
+			send(level, type, far, at.x, at.y, at.z, n, dx, dy, dz, speed);
+		}
+	}
+
 	static void smoke(ServerLevel level, Vec3 at, int count, double spread, double speed) {
-		ZushiFx.send(level, ModParticles.MOKU_SMOKE, at.x, at.y, at.z, count, spread, spread, spread, speed);
+		sendN(level, ModParticles.MOKU_SMOKE, false, at, count, spread, spread, spread, speed);
 	}
 
 	static void smokeFar(ServerLevel level, Vec3 at, int count, double spreadH, double spreadV, double speed) {
-		ZushiFx.far(level, ModParticles.MOKU_SMOKE, at.x, at.y, at.z, count, spreadH, spreadV, spreadH, speed);
+		sendN(level, ModParticles.MOKU_SMOKE, true, at, count, spreadH, spreadV, spreadH, speed);
 	}
 
 	static void trail(ServerLevel level, Vec3 at, int count, double spread) {
-		ZushiFx.send(level, ModParticles.MOKU_TRAIL, at.x, at.y, at.z, count, spread, spread, spread, 0.01);
+		sendN(level, ModParticles.MOKU_TRAIL, false, at, count, spread, spread, spread, 0.01);
 	}
 
 	static void puff(ServerLevel level, Vec3 at, int count, double spread, double speed) {
-		ZushiFx.send(level, ModParticles.MOKU_PUFF, at.x, at.y, at.z, count, spread, spread, spread, speed);
+		sendN(level, ModParticles.MOKU_PUFF, false, at, count, spread, spread, spread, speed);
+	}
+
+	/** Paquet de particules d'un type quelconque (densité et lanceur pris en compte). */
+	static void spread(ServerLevel level, ParticleOptions type, Vec3 at, int count, double spread, double speed, boolean far) {
+		sendN(level, type, far, at, count, spread, spread, spread, speed);
 	}
 
 	/** Une particule avec une vitesse précise. */
 	static void velocity(ServerLevel level, ParticleOptions type, Vec3 at, Vec3 v, boolean far) {
-		ZushiFx.velocity(level, type, at, v, far);
+		send(level, type, far, at.x, at.y, at.z, 0, v.x, v.y, v.z, 1.0);
+	}
+
+	/** Cercle de particules (vy : vitesse verticale, outward : vitesse vers l'extérieur, négative = vers le centre). */
+	static void circle(ServerLevel level, ParticleOptions type, Vec3 c, double radius, int count, double vy, double outward, boolean far) {
+		RandomSource r = level.getRandom();
+		int total = ZushiFx.n(count);
+		for (int i = 0; i < total; i++) {
+			double a = (i + r.nextDouble() * 0.5) / total * Math.PI * 2.0;
+			double cos = Math.cos(a), sin = Math.sin(a);
+			velocity(level, type, c.add(cos * radius, 0, sin * radius), new Vec3(cos * outward, vy, sin * outward), far);
+		}
 	}
 
 	/** Bouffées projetées dans toutes les directions depuis un point (impacts, éruptions). */
@@ -79,7 +133,7 @@ final class MokuFx {
 		int n = Math.max(1, (int) Math.ceil(d.length() / step));
 		for (int i = 0; i <= n; i++) {
 			Vec3 p = a.add(d.scale(i / (double) n));
-			ZushiFx.send(level, type, p.x, p.y, p.z, 1, spread, spread, spread, 0.004);
+			sendN(level, type, false, p, 1, spread, spread, spread, 0.004);
 		}
 	}
 

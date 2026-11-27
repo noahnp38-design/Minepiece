@@ -33,6 +33,8 @@ final class WhiteBlow {
 	private static final Map<UUID, Cast> CASTS = new HashMap<>();
 	/** Écart entre deux bouffées du bras (blocs). */
 	private static final double SPACING = 0.8;
+	/** Distance à la main où commencent le poing et le bras de fumée 3D (la traînée de particules comble l'écart). */
+	private static final double START = 1.3;
 
 	private WhiteBlow() {}
 
@@ -78,6 +80,7 @@ final class WhiteBlow {
 			Cast c = it.next();
 			c.age++;
 			ServerPlayer p = c.owner;
+			MokuFx.caster(p);
 			if (!MokuAbilities.active(p, c.level) || c.age > 200) {
 				end(c, false);
 				it.remove();
@@ -98,7 +101,8 @@ final class WhiteBlow {
 			if (!c.retracting) {
 				double prev = c.length;
 				c.length = Math.min(cfg.blowRange, c.length + cfg.blowSpeed);
-				Vec3 a = hand.add(c.dir.scale(prev));
+				// premier allongement : on teste depuis la main (un ennemi collé au joueur est touché aussi)
+				Vec3 a = hand.add(c.dir.scale(prev <= START + 1.0E-6 ? 0.0 : prev));
 				Vec3 b = hand.add(c.dir.scale(c.length));
 				BlockHitResult bh = c.level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 				Vec3 end = bh.getType() == HitResult.Type.BLOCK ? bh.getLocation() : b;
@@ -120,7 +124,7 @@ final class WhiteBlow {
 				}
 			} else {
 				c.length -= cfg.blowSpeed * 1.4;
-				if (c.length <= 0.4) {
+				if (c.length <= START) {
 					end(c, false);
 					it.remove();
 					continue;
@@ -128,6 +132,7 @@ final class WhiteBlow {
 			}
 			draw(c, hand, hand.add(c.dir.scale(c.length)));
 		}
+		MokuFx.caster(null);
 	}
 
 	/** Élan : la fumée s'enroule autour du bras et rentre dans la main, puis le bras part (poing de fumée 3D). */
@@ -139,7 +144,8 @@ final class WhiteBlow {
 		MokuFx.trail(c.level, hand, 2, 0.12);
 		if (c.age == MokuPose.BLOW_WIND) {
 			c.dir = p.getLookAngle();
-			c.fist = MokuFx.model(c.level, "moku_fist", hand, MokuFx.yawOf(c.dir), MokuFx.pitchOf(c.dir), 0.6, 2);
+			c.length = START;   // le poing naît devant la main (à la 1re personne il ne cache pas tout l'écran)
+			c.fist = MokuFx.model(c.level, "moku_fist", hand.add(c.dir.scale(START)), MokuFx.yawOf(c.dir), MokuFx.pitchOf(c.dir), 0.6, 2);
 			c.fist.scaleTo(1.2, 0.0, 3);
 			MokuFx.burst(c.level, hand, 8, 0.18, false);
 			MokuFx.sound(c.level, hand, SoundEvents.BREEZE_SHOOT, 1.0F, 0.7F);
@@ -154,7 +160,9 @@ final class WhiteBlow {
 		int n = (int) Math.floor(len / SPACING);
 		List<Vec3> points = new ArrayList<>(n);
 		for (int i = 1; i <= n; i++) {
-			points.add(hand.add(d.scale(i * SPACING / Math.max(len, 1.0E-4))));
+			if (i * SPACING >= START) {   // rien de solide tout près de la main (vue à la 1re personne)
+				points.add(hand.add(d.scale(i * SPACING / Math.max(len, 1.0E-4))));
+			}
 		}
 		c.arm.update(points, i -> 0.75 + 0.3 * Math.min(1.0, i / 8.0));
 		if (c.fist != null) {
