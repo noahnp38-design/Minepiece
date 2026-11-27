@@ -28,5 +28,8 @@ public final class RaceRenderData {
 	/** Moku Moku no Mi : ticks écoulés depuis le début de la pose (avec la fraction de tick). */
 	public static final RenderStateDataKey<Float> MOKU_TIME = RenderStateDataKey.create(() -> "minepiece moku time");
 
+	/** Moku Moku no Mi : parties du corps changées en fumée (cachées), voir MokuAnim.hideMask. */
+	public static final RenderStateDataKey<Integer> MOKU_HIDE = RenderStateDataKey.create(() -> "minepiece moku hide");
+
 	private RaceRenderData() {}
 }

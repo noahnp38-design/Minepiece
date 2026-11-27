@@ -162,6 +162,12 @@ final class WhiteLauncher {
 		c.tail.update(points, i -> 1.35 - i * 0.14);
 		RandomSource r = c.level.getRandom();
 		MokuFx.smoke(c.level, body.subtract(c.dir.scale(0.6)), 2, 0.3, 0.015);
+		// les jambes ne sont plus que fumée (cachées côté client) : jet épais qui sort des hanches
+		Vec3 hips = p.position().add(0, 0.75, 0);
+		for (int i = 0; i < 3; i++) {
+			MokuFx.velocity(c.level, ModParticles.MOKU_SMOKE, hips.add((r.nextDouble() - 0.5) * 0.3, -r.nextDouble() * 0.4, (r.nextDouble() - 0.5) * 0.3),
+					c.dir.scale(-0.25 - r.nextDouble() * 0.2).add(0, -0.05, 0), false);
+		}
 		MokuFx.trail(c.level, p.position().add(0, 0.4, 0), 5, 0.3);
 		for (int i = 0; i < 2; i++) {
 			double a = c.age * 1.1 + i * Math.PI;

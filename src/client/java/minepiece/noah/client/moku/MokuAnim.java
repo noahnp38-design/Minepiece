@@ -125,6 +125,75 @@ public final class MokuAnim {
 		}
 	}
 
+	// ------------------------------------------------------------------ parties du corps changées en fumée (Logia)
+
+	public static final int HIDE_HEAD = 1;
+	public static final int HIDE_BODY = 2;
+	public static final int HIDE_RIGHT_ARM = 4;
+	public static final int HIDE_LEFT_ARM = 8;
+	public static final int HIDE_LEGS = 16;
+
+	/**
+	 * Parties du modèle cachées parce qu'elles ne sont plus que fumée (la fumée elle-même vient du serveur) :
+	 * - coup traversé (MokuLogia) : tête, torse avec les bras ou jambes, le temps de la dissolution ;
+	 * - White Blow : le bras droit s'est changé en bras de fumée ;
+	 * - White Launcher : les jambes ne sont plus qu'un jet de fumée ;
+	 * - White Out : les bras grands ouverts se déversent en fumée.
+	 */
+	public static int hideMask(int pose, float poseTime, int logiaPart, float logiaTime) {
+		int m = 0;
+		if (logiaPart != minepiece.noah.ability.moku.MokuLogia.NONE && logiaTime >= 0.0F
+				&& logiaTime < minepiece.noah.ability.moku.MokuLogia.DISSOLVE) {
+			m |= switch (logiaPart) {
+				case minepiece.noah.ability.moku.MokuLogia.HEAD -> HIDE_HEAD;
+				case minepiece.noah.ability.moku.MokuLogia.TORSO -> HIDE_BODY | HIDE_RIGHT_ARM | HIDE_LEFT_ARM;
+				default -> HIDE_LEGS;
+			};
+		}
+		if (poseTime >= 0.0F) {
+			switch (pose) {
+				case MokuPose.BLOW -> {
+					if (poseTime >= MokuPose.BLOW_WIND + 1) {
+						m |= HIDE_RIGHT_ARM;
+					}
+				}
+				case MokuPose.LAUNCH -> {
+					if (poseTime >= MokuPose.LAUNCH_CROUCH) {
+						m |= HIDE_LEGS;
+					}
+				}
+				case MokuPose.OUT_RELEASE -> {
+					if (poseTime >= 1.0F) {
+						m |= HIDE_RIGHT_ARM | HIDE_LEFT_ARM;
+					}
+				}
+				default -> {
+				}
+			}
+		}
+		return m;
+	}
+
+	/**
+	 * Applique le masque au modèle du joueur. Le jeu ne remet jamais à jour la visibilité du torse et des jambes : elle est
+	 * rétablie ici à chaque image (les bras et la tête le sont déjà plus haut, par les poses du Phénix et de la girafe).
+	 */
+	public static void applyHide(HumanoidModel<?> m, int mask) {
+		m.body.visible = (mask & HIDE_BODY) == 0;
+		m.rightLeg.visible = (mask & HIDE_LEGS) == 0;
+		m.leftLeg.visible = (mask & HIDE_LEGS) == 0;
+		if ((mask & HIDE_HEAD) != 0) {
+			m.head.visible = false;
+			m.hat.visible = false;
+		}
+		if ((mask & HIDE_RIGHT_ARM) != 0) {
+			m.rightArm.visible = false;
+		}
+		if ((mask & HIDE_LEFT_ARM) != 0) {
+			m.leftArm.visible = false;
+		}
+	}
+
 	/** Inclinaison du corps entier vers l'avant (degrés) : vol du White Launcher. */
 	public static float tilt(int pose, float t) {
 		if (pose != MokuPose.LAUNCH || t < MokuPose.LAUNCH_CROUCH) {

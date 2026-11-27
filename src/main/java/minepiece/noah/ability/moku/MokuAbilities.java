@@ -48,8 +48,6 @@ import net.minecraft.world.phys.Vec3;
 public final class MokuAbilities {
 	/** Position au tick précédent (détection du mouvement pour la traînée de fumée). */
 	private static final Map<UUID, Vec3> LAST_POS = new HashMap<>();
-	/** Dernière dispersion en fumée sous un coup (limite les particules quand on encaisse une rafale). */
-	private static final Map<UUID, Long> LAST_DODGE = new HashMap<>();
 
 	/**
 	 * Vrai : le lanceur reçoit aussi les particules nées près de ses yeux, comme un spectateur. Réservé aux tests vidéo
@@ -70,6 +68,7 @@ public final class MokuAbilities {
 			WhiteLauncher.tick();
 			WhiteSnake.tick();
 			WhiteOut.tick();
+			MokuLogia.tick();
 			MokuFx.tick();
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> cleanupAll());
@@ -170,18 +169,8 @@ public final class MokuAbilities {
 			return false;
 		}
 		if (LogiaProtection.blocks(p, source)) {
-			long t = level.getGameTime();
-			Long prev = LAST_DODGE.get(p.getUUID());
-			if (prev == null || t - prev >= 4) {
-				LAST_DODGE.put(p.getUUID(), t);
-				// le coup traverse le corps : il se disperse en fumée à l'endroit touché
-				Vec3 at = p.position().add(0, p.getBbHeight() * 0.6, 0);
-				MokuFx.caster(p);   // seuls les autres voient le corps se disperser (le joueur garde la vue dégagée)
-				MokuFx.burst(level, at, 10, 0.22, false);
-				MokuFx.spread(level, ModParticles.MOKU_WISP, at, 4, 0.35, 0.03, false);
-				MokuFx.caster(null);
-				MokuFx.sound(level, at, SoundEvents.FIRE_EXTINGUISH, 0.5F, 1.6F);
-			}
+			// le coup traverse le corps : la partie touchée se change en fumée puis se reforme (comme dans l'anime)
+			MokuLogia.hit(p, level, source);
 		}
 		return true;
 	}
@@ -260,7 +249,7 @@ public final class MokuAbilities {
 		WhiteSnake.forget(id);
 		WhiteOut.forget(id);
 		LAST_POS.remove(id);
-		LAST_DODGE.remove(id);
+		MokuLogia.forget(id);
 		MokuPose.clear(p);
 	}
 
@@ -269,8 +258,8 @@ public final class MokuAbilities {
 		WhiteLauncher.cleanupAll();
 		WhiteSnake.cleanupAll();
 		WhiteOut.cleanupAll();
+		MokuLogia.cleanupAll();
 		MokuFx.cleanupAll();
 		LAST_POS.clear();
-		LAST_DODGE.clear();
 	}
 }

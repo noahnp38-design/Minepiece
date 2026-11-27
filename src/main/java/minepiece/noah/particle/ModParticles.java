@@ -86,6 +86,8 @@ public final class ModParticles {
 	// ---- Moku Moku no Mi (fumée blanche)
 	/** Grosse bouffée de fumée qui gonfle, dérive lentement et s'estompe (traînées, nuage du White Out). */
 	public static final SimpleParticleType MOKU_SMOKE = register("moku_smoke");
+	/** Grosse fumée roulante du White Out (lobes de dessin animé) : énorme, lente, persistante. */
+	public static final SimpleParticleType MOKU_BILLOW = register("moku_billow");
 	/** Bouffée d'impact : jaillit, gonfle très vite et disparaît. */
 	public static final SimpleParticleType MOKU_PUFF = register("moku_puff");
 	/** Petite fumée de traînée (bras, serpents, jambes). */

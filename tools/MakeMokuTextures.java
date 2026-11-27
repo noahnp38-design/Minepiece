@@ -7,13 +7,12 @@
  *   - textures/particle/moku_*.png            particules (fumée épaisse, bouffée, traînée, volute, aspiration) 16 x 16
  *   - particles/moku_*.json                   listes d'images des particules
  *   - textures/item/fx/moku_smoke.png         fumée vivante (4 images animées) des modèles 3D
- *   - textures/item/fx/moku_cloud.png         nuage du White Out
  *   - textures/item/fx/moku_ring.png          onde de fumée (anneau)
  *   - textures/item/fx/moku_snake.png         tête des serpents de fumée (yeux, gueule)
- *   - models/item/fx/moku_*.json + items/fx/moku_*.json   modèles 3D (bouffées, poing, tête de serpent, nuages, anneau)
+ *   - models/item/fx/moku_*.json + items/fx/moku_*.json   modèles 3D (bouffées, poing, tête de serpent, anneau)
  *
- * Tout est dessiné / construit ici (aucune ressource externe). Les nuages reprennent la forme des cumulonimbus du
- * Goro Goro no Mi (goro_cloud_a/b/c) avec la texture de fumée blanche.
+ * Tout est dessiné / construit ici (aucune ressource externe). Les particules imitent la fumée de Smoker dans l'anime :
+ * lobes arrondis, blanc côté lumière, ombre gris bleuté en aplat.
  */
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -94,23 +93,84 @@ public class MakeMokuTextures {
 		return sum / norm;
 	}
 
-	// ------------------------------------------------------------------ particules (16 x 16)
+	// ------------------------------------------------------------------ particules (fumée de dessin animé)
 
 	static void particles() throws Exception {
+		for (int i = 0; i < 6; i++) {
+			save(anime(32, 1100 + i, 5 + i % 2, 0.0), PARTICLE_TEX.resolve("moku_smoke_" + i + ".png"));
+			save(anime(32, 1500 + i, 7 + i % 2, 0.0), PARTICLE_TEX.resolve("moku_billow_" + i + ".png"));
+		}
 		for (int i = 0; i < 4; i++) {
-			save(blob(16, 1000 + i, 4, 4.2, 5.6, 0.9, false), PARTICLE_TEX.resolve("moku_smoke_" + i + ".png"));
-			save(blob(16, 2000 + i, 5, 4.6, 6.4, 1.0, true), PARTICLE_TEX.resolve("moku_puff_" + i + ".png"));
-			save(blob(16, 3000 + i, 3, 2.6, 3.8, 0.85, false), PARTICLE_TEX.resolve("moku_trail_" + i + ".png"));
+			save(anime(32, 2100 + i, 6, 0.35), PARTICLE_TEX.resolve("moku_puff_" + i + ".png"));
+			save(anime(16, 3100 + i, 3, 0.0), PARTICLE_TEX.resolve("moku_trail_" + i + ".png"));
 			save(wisp(16, 4000 + i, i), PARTICLE_TEX.resolve("moku_wisp_" + i + ".png"));
 		}
 		for (int i = 0; i < 2; i++) {
 			save(dot(16, i == 0 ? 3.2 : 2.2), PARTICLE_TEX.resolve("moku_charge_" + i + ".png"));
 		}
-		particleJson("moku_smoke", 4);
+		particleJson("moku_smoke", 6);
+		particleJson("moku_billow", 6);
 		particleJson("moku_puff", 4);
 		particleJson("moku_trail", 4);
 		particleJson("moku_wisp", 4);
 		particleJson("moku_charge", 2);
+	}
+
+	/**
+	 * Fumée de dessin animé (fumée de Smoker) : un gros lobe central et des lobes arrondis autour, comme un petit
+	 * cumulus ; ombrage en aplats (cel shading) : blanc côté lumière (en haut à gauche), croissant d'ombre gris bleuté de
+	 * l'autre côté de chaque lobe, bord un peu plus sombre ; bord lissé, rien ne touche le bord de l'image.
+	 * outline : force du liseré (bouffées d'impact plus dessinées).
+	 */
+	static BufferedImage anime(int size, long seed, int lobes, double outline) {
+		Random r = new Random(seed);
+		double c = size / 2.0;
+		double margin = size * 0.46;
+		List<double[]> ls = new ArrayList<>();
+		double r0 = size * (0.24 + r.nextDouble() * 0.04);
+		ls.add(new double[] {c + (r.nextDouble() - 0.5) * size * 0.05, c + size * 0.03, r0});
+		double start = r.nextDouble() * Math.PI * 2;
+		for (int i = 0; i < lobes; i++) {
+			double ang = start + i * Math.PI * 2 / lobes + (r.nextDouble() - 0.5) * 0.7;
+			double rad = size * (0.13 + r.nextDouble() * 0.09);
+			double dist = Math.min(r0 * (0.55 + r.nextDouble() * 0.45), margin - rad);
+			// les lobes du bas sont plus plats (base de nuage), ceux du haut bombent
+			double dy = Math.sin(ang) * dist * (Math.sin(ang) > 0 ? 0.7 : 1.0);
+			ls.add(new double[] {c + Math.cos(ang) * dist, c + dy, rad});
+		}
+		double lx = -0.6, ly = -0.8;   // vers la lumière (haut gauche)
+		BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				double px = x + 0.5, py = y + 0.5;
+				double sd = Double.MAX_VALUE;
+				boolean lit = false;
+				for (double[] l : ls) {
+					double d = Math.hypot(px - l[0], py - l[1]);
+					sd = Math.min(sd, d - l[2]);
+					double wob = (fbm(px * 2, py * 2, size * 2, seed + 3, 2) - 0.5) * 0.18 * l[2];
+					double cx = l[0] + lx * 0.38 * l[2], cy = l[1] + ly * 0.38 * l[2];
+					if (Math.hypot(px - cx, py - cy) < l[2] * 0.84 + wob) {
+						lit = true;
+					}
+				}
+				double a = Math.max(0, Math.min(1, -sd / 1.1 + 0.45));
+				if (a <= 0.02) {
+					continue;
+				}
+				double rr, gg, bb;
+				if (lit) {
+					rr = 1.0; gg = 1.0; bb = 1.0;
+				} else {
+					rr = 0.76; gg = 0.79; bb = 0.87;
+				}
+				// liseré : un peu plus sombre au bord de la silhouette
+				double edge = Math.max(0, Math.min(1, (sd + 1.6) / 1.6));
+				double dark = 1.0 - edge * (0.07 + outline * 0.25);
+				img.setRGB(x, y, argb(a, rr * dark, gg * dark, bb * dark));
+			}
+		}
+		return img;
 	}
 
 	static void particleJson(String name, int n) throws Exception {
@@ -229,7 +289,6 @@ public class MakeMokuTextures {
 		}
 		save(smoke, FX_TEX.resolve("moku_smoke.png"));
 		write(FX_TEX.resolve("moku_smoke.png.mcmeta"), "{\"animation\": {\"frametime\": 4, \"interpolate\": true}}\n");
-		save(cloudy(64, 8000, 0.0), FX_TEX.resolve("moku_cloud.png"));
 		save(ring(64), FX_TEX.resolve("moku_ring.png"));
 		save(snake(64), FX_TEX.resolve("moku_snake.png"));
 	}
@@ -307,11 +366,6 @@ public class MakeMokuTextures {
 		}
 		model("moku_fist", "moku_smoke", fist());
 		model("moku_snake_head", "moku_snake", snakeHead());
-		for (char v : new char[] {'a', 'b', 'c'}) {
-			String goro = Files.readString(MODELS.resolve("goro_cloud_" + v + ".json"));
-			write(MODELS.resolve("moku_cloud_" + v + ".json"), goro.replace("minepiece:item/fx/goro_cloud", "minepiece:item/fx/moku_cloud"));
-			item("moku_cloud_" + v);
-		}
 		write(MODELS.resolve("moku_ring.json"), "{\"textures\":{\"0\":\"minepiece:item/fx/moku_ring\",\"particle\":\"minepiece:item/fx/moku_ring\"},"
 				+ "\"elements\":[{\"name\":\"ring\",\"from\":[-16.0,8.0,-16.0],\"to\":[32.0,8.0,32.0],\"faces\":{"
 				+ "\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"},\"down\":{\"uv\":[0,16,16,0],\"texture\":\"#0\"}}}]}\n");

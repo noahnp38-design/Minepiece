@@ -36,7 +36,7 @@ public class MokuVideoTest implements FabricClientGameTest {
 	private static final int SUB = 2;
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("MOKU_VIDEO_DIR", "moku_video"));
 	/** Techniques à filmer (ex. "1,4") ; toutes par défaut. */
-	private static final String ONLY = System.getenv().getOrDefault("MOKU_VIDEO_ONLY", "1,2,3,4,5");
+	private static final String ONLY = System.getenv().getOrDefault("MOKU_VIDEO_ONLY", "1,2,3,4,5,7");
 	/** Journal de diagnostic (vie des cibles, dernière source de dégâts) pendant le tournage. */
 	private static final boolean DEBUG = System.getenv("MOKU_VIDEO_DEBUG") != null;
 	private static double cx, cy, cz;
@@ -117,8 +117,16 @@ public class MokuVideoTest implements FabricClientGameTest {
 				for (String pos : new String[] {"~5 ~ ~5", "~-6 ~ ~3", "~3 ~ ~-6", "~-4 ~ ~-5", "~0 ~ ~8"}) {
 					summon(server, pos, ",attributes:[{id:\"minecraft:max_health\",base:40.0}],Health:40.0f");
 				}
-				camera(ctx, cx + 15.0, cy + 12.0, cz - 15.0, cx, cy + 2.0, cz);
+				camera(ctx, cx + 14.0, cy + 8.0, cz - 14.0, cx, cy + 1.5, cz);
 				clip(ctx, server, "4_white_out", 3, 10, minepiece.noah.ability.moku.MokuPose.OUT_CHARGE_TICKS + 20 + MokuConfig.get().whiteOutTicks + 45);
+			}
+
+			if (ONLY.contains("7")) {
+				// effet Logia : un coup de poing au torse, une flèche à la tête, une flèche aux jambes
+				reset(ctx, server);
+				summon(server, "~ ~ ~1.6", ",NoAI:1b,Rotation:[180f,0f]");
+				camera(ctx, cx - 3.4, cy + 1.5, cz + 1.2, cx, cy + 1.0, cz + 0.4);
+				logiaClip(ctx, server);
 			}
 
 			if (ONLY.contains("5")) {
@@ -164,6 +172,32 @@ public class MokuVideoTest implements FabricClientGameTest {
 			FruitAbilities.use(p, slot);
 		});
 		film(ctx, name, ticks, frame);
+		server.runCommand("tick unfreeze");
+		TestCamera.freezeWithWorld = false;
+		ctx.waitTicks(3);
+		System.out.println("[MOKU-VIDEO] " + name + " : " + frame[0] + " images");
+	}
+
+	/** Effet Logia filmé : coup du husk au torse, flèche à la tête, flèche aux jambes (le corps de fumée laisse passer). */
+	private static void logiaClip(ClientGameTestContext ctx, TestServerContext server) {
+		String name = "7_logia";
+		int[] frame = {0};
+		TestCamera.freezeWithWorld = true;
+		server.runCommand("tick freeze");
+		ctx.waitTicks(3);
+		film(ctx, name, 8, frame);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			for (net.minecraft.world.entity.monster.zombie.Husk h : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class,
+					p.getBoundingBox().inflate(4))) {
+				p.hurtServer((ServerLevel) p.level(), p.level().damageSources().mobAttack(h), 4.0F);
+			}
+		});
+		film(ctx, name, 22, frame);
+		server.runCommand(String.format(Locale.ROOT, "summon minecraft:arrow %.2f %.2f %.2f {Motion:[0.0d,0.04d,1.6d]}", cx + 0.05, cy + 1.62, cz - 5.0));
+		film(ctx, name, 22, frame);
+		server.runCommand(String.format(Locale.ROOT, "summon minecraft:arrow %.2f %.2f %.2f {Motion:[0.0d,0.06d,1.6d]}", cx - 0.05, cy + 0.45, cz - 5.0));
+		film(ctx, name, 24, frame);
 		server.runCommand("tick unfreeze");
 		TestCamera.freezeWithWorld = false;
 		ctx.waitTicks(3);

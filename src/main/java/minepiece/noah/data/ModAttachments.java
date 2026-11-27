@@ -137,6 +137,15 @@ public final class ModAttachments {
 	);
 
 	/**
+	 * Moku Moku no Mi, effet Logia : dernier coup qui a traversé le corps de fumée (temps de jeu * 4 + partie touchée, voir
+	 * ability/moku/MokuLogia). Non sauvegardé, synchronisé à tous les clients (la partie se dissout puis se reforme).
+	 */
+	public static final AttachmentType<Long> MOKU_LOGIA = AttachmentRegistry.<Long>create(
+			MinePiece.id("moku_logia"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
 	 * Goro Goro no Mi : vrai quand le Défibrillateur a servi. Sauvegardé (une déconnexion ne le recharge pas) mais PAS
 	 * conservé à la mort : il redevient disponible après une vraie mort et la réapparition.
 	 */

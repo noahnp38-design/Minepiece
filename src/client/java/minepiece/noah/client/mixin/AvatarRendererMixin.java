@@ -84,12 +84,17 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 
 		// Moku Moku no Mi : pose animée (synchronisée par le serveur, avancement calculé depuis le temps de jeu)
 		Long moku = entity.getAttached(ModAttachments.MOKU_POSE);
-		if (moku == null) {
-			state.setData(RaceRenderData.MOKU_POSE, 0);
-		} else {
-			state.setData(RaceRenderData.MOKU_POSE, (int) (moku & 7L));
-			state.setData(RaceRenderData.MOKU_TIME, (float) (entity.level().getGameTime() - (moku >> 3)) + partialTicks);
+		int mokuPose = moku == null ? 0 : (int) (moku & 7L);
+		float mokuTime = moku == null ? -1.0F : (float) (entity.level().getGameTime() - (moku >> 3)) + partialTicks;
+		state.setData(RaceRenderData.MOKU_POSE, mokuPose);
+		if (moku != null) {
+			state.setData(RaceRenderData.MOKU_TIME, mokuTime);
 		}
+		// effet Logia : parties du corps changées en fumée (coup traversé, bras ou jambes devenus fumée)
+		Long logia = entity.getAttached(ModAttachments.MOKU_LOGIA);
+		state.setData(RaceRenderData.MOKU_HIDE, minepiece.noah.client.moku.MokuAnim.hideMask(mokuPose, mokuTime,
+				logia == null ? 0 : (int) (logia & 3L),
+				logia == null ? -1.0F : (float) (entity.level().getGameTime() - (logia >> 2)) + partialTicks));
 
 		// Ishi Ishi no Mi : bras de pierre, Titan de pierre (le titan remplace le corps du joueur, comme la girafe)
 		minepiece.noah.client.ishi.IshiView ishi = minepiece.noah.client.ishi.IshiView.of(entity, partialTicks, ishiRealInvisible);

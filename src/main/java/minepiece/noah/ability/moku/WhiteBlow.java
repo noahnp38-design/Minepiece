@@ -170,6 +170,10 @@ final class WhiteBlow {
 			c.fist.move(fist, MokuFx.yawOf(face), MokuFx.pitchOf(face));
 		}
 		MokuFx.line(c.level, ModParticles.MOKU_TRAIL, hand, fist, 0.7, 0.1);
+		// le vrai bras est devenu fumée (caché côté client) : un flot de fumée part de l'épaule jusqu'au bras 3D
+		Vec3 shoulder = GoroFx.shoulder(c.owner, true);
+		Vec3 armStart = len > START ? hand.add(d.scale(START / len)) : fist;
+		MokuFx.line(c.level, ModParticles.MOKU_SMOKE, shoulder, armStart, 0.45, 0.07);
 		MokuFx.smoke(c.level, fist, 1, 0.2, 0.01);
 		if (c.age % 2 == 0) {
 			MokuFx.velocity(c.level, ModParticles.MOKU_WISP, fist, d.normalize().scale(-0.08), false);

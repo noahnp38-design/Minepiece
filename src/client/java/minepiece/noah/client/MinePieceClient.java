@@ -72,6 +72,7 @@ public class MinePieceClient implements ClientModInitializer {
 		particles.register(minepiece.noah.particle.ModParticles.ELECTRIC_CHARGE, minepiece.noah.client.goro.ElectricParticle.Charge::new);
 		// Moku Moku no Mi : fumée blanche (textures : tools/MakeMokuTextures.java)
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_SMOKE, minepiece.noah.client.moku.SmokeParticle.Smoke::new);
+		particles.register(minepiece.noah.particle.ModParticles.MOKU_BILLOW, minepiece.noah.client.moku.SmokeParticle.Billow::new);
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_PUFF, minepiece.noah.client.moku.SmokeParticle.Puff::new);
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_TRAIL, minepiece.noah.client.moku.SmokeParticle.Trail::new);
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_WISP, minepiece.noah.client.moku.SmokeParticle.Wisp::new);

@@ -20,14 +20,13 @@ import net.minecraft.world.phys.Vec3;
  * Effets visuels du Moku Moku no Mi, dans l'esprit du Goro Goro no Mi :
  * - particules de fumée dessinées pour le mod (ModParticles.MOKU_*, client : SmokeParticle), envoyées par le serveur ;
  * - modèles 3D temporaires (item_display, voir ZushiDisplay) : bouffées de fumée enchaînées (bras, corps des serpents,
- *   queue de propulsion), poing, têtes de serpent, nuages du White Out, ondes de fumée au sol ;
+ *   queue de propulsion), poing, têtes de serpent, ondes de fumée au sol (le White Out n'utilise que des particules) ;
  * - secousse de caméra (ZushiFx.shake).
  * Réglages communs : densité des particules, secousse et nombre de modèles 3D (config/minepiece-zushi.json).
  * Les modèles temporaires sont comptés ici (TEMP) et avancent avec le monde (rien ne bouge pendant /tick freeze).
  */
 final class MokuFx {
 	private static final String[] PUFFS = {"moku_puff_a", "moku_puff_b", "moku_puff_c"};
-	private static final String[] CLOUDS = {"moku_cloud_a", "moku_cloud_b", "moku_cloud_c"};
 
 	/** Distance (au carré) aux yeux du lanceur en dessous de laquelle il ne reçoit pas la particule. */
 	private static final double NEAR_EYE_SQ = 2.5 * 2.5;
@@ -203,12 +202,6 @@ final class MokuFx {
 
 	static ZushiDisplay model(ServerLevel level, String name, Vec3 pos, float yaw, float pitch, double scale, int teleportTicks) {
 		return ZushiDisplay.create(level, name, pos, yaw, pitch, scale, 0.0, teleportTicks, 2.0F, false);
-	}
-
-	static ZushiDisplay cloudModel(ServerLevel level, Vec3 pos, double scale, int teleportTicks) {
-		RandomSource r = level.getRandom();
-		return ZushiDisplay.create(level, CLOUDS[r.nextInt(CLOUDS.length)], pos, r.nextFloat() * 360.0F, 0.0F, scale, 0.0,
-				teleportTicks, 3.0F, false);
 	}
 
 	/**
