@@ -36,6 +36,7 @@ public final class FruitHud {
 	private static final Identifier[] BARA_ICONS = icons("bara", 6);
 	private static final Identifier[] GURA_ICONS = icons("gura", 4);
 	private static final Identifier[] PHOENIX_ICONS = icons("phoenix");
+	private static final Identifier[] MOKU_ICONS = icons("moku", 4);
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -63,6 +64,7 @@ public final class FruitHud {
 			case BARA_BARA_NO_MI -> BARA_ICONS;
 			case GURA_GURA_NO_MI -> GURA_ICONS;
 			case TORI_TORI_NO_MI_PHOENIX -> PHOENIX_ICONS;
+			case MOKU_MOKU_NO_MI -> MOKU_ICONS;
 		};
 	}
 
@@ -81,6 +83,7 @@ public final class FruitHud {
 			case BARA_BARA_NO_MI -> 0xFFFF6A3A;
 			case GURA_GURA_NO_MI -> 0xFFE8F4FF;
 			case TORI_TORI_NO_MI_PHOENIX -> 0xFF5EF2FF;
+			case MOKU_MOKU_NO_MI -> 0xFFDADFE4;
 		};
 	}
 	private static final int SIZE = 18;
@@ -172,7 +175,7 @@ public final class FruitHud {
 
 		if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI || fruit == DevilFruit.GORO_GORO_NO_MI || fruit == DevilFruit.ISHI_ISHI_NO_MI
 				|| fruit == DevilFruit.BARA_BARA_NO_MI || fruit == DevilFruit.GURA_GURA_NO_MI || fruit == DevilFruit.MERA_MERA_NO_MI
-				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
+				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX || fruit == DevilFruit.MOKU_MOKU_NO_MI) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
 			g.blit(RenderPipelines.GUI_TEXTURED, iconsOf(fruit)[slot], x, y, 0, 0, SIZE, SIZE, 16, 16, 16, 16);
 		} else {

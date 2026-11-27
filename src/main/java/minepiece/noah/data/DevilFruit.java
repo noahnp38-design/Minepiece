@@ -90,6 +90,13 @@ public enum DevilFruit {
 			new String[] {"Blue Bird", "Hoo-in", "Tempête du Phénix"},
 			new int[] {50, 240, 400}, // affichage ; valeurs réelles (selon la maîtrise) : config/minepiece-phoenix.json
 			false
+	),
+	MOKU_MOKU_NO_MI(
+			"Moku Moku no Mi",
+			"Fruit de la Fumée (Logia, Smoker) : ton corps est de fumée, immunisé aux attaques physiques et aux chutes. Quatre techniques : W White Blow, X White Launcher, C White Snake, V White Out.",
+			new String[] {"White Blow", "White Launcher", "White Snake", "White Out"},
+			new int[] {120, 160, 280, 900}, // W 6 s, X 8 s, C 14 s, V 45 s (affichage) ; valeurs réelles : config/minepiece-moku.json
+			true
 	);
 
 	/** Techniques par page (touches W / X / V). */
@@ -119,8 +126,8 @@ public enum DevilFruit {
 	public int cooldownTicks(int slot) { return cooldowns[slot]; }
 	/** Nombre de techniques (3, ou 6 sur deux pages). */
 	public int abilityCount() { return abilityNames.length; }
-	/** Techniques affichées par page : 4 (W, X, C, V) pour le Gura Gura no Mi, 3 (W, X, C) pour les autres fruits. */
-	public int perPage() { return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI ? 4 : ABILITY_COUNT; }
+	/** Techniques affichées par page : 4 (W, X, C, V) pour les Gura Gura, Mera Mera et Moku Moku no Mi, 3 (W, X, C) pour les autres fruits. */
+	public int perPage() { return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI || this == MOKU_MOKU_NO_MI ? 4 : ABILITY_COUNT; }
 	/** Nombre de pages de techniques. */
 	public int pages() { return (abilityNames.length + perPage() - 1) / perPage(); }
 	public boolean isLogia() { return logia; }
