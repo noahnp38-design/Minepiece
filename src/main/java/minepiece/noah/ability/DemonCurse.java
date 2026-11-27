@@ -85,6 +85,9 @@ public final class DemonCurse {
 	// ------------------------------------------------------------------ tick
 
 	public static void tick(MinecraftServer server) {
+		if (!server.tickRateManager().runsNormally()) {
+			return;   // /tick freeze : la malédiction se fige avec le monde
+		}
 		CurseConfig cfg = CurseConfig.get();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			update(player, cfg);
