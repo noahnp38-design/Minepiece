@@ -38,6 +38,11 @@ public class MakeYamiTextures {
 	static final double[] PURPLE = {0.36, 0.17, 0.58};
 	static final double[] VIOLET = {0.6, 0.36, 0.95};
 	static final double[] GLOW = {0.84, 0.7, 1.0};
+	// ténèbres de l'animé : noir d'encre, grain gris en pointillé sur les bords (pas de violet)
+	static final double[] BLACK = {0.03, 0.03, 0.035};
+	static final double[] SHADE = {0.09, 0.09, 0.1};
+	static final double[] GRAIN = {0.24, 0.24, 0.27};
+	static final double[] GRAIN_LIGHT = {0.4, 0.4, 0.44};
 
 	public static void main(String[] args) throws Exception {
 		for (Path p : new Path[] {ITEM_TEX, GUI, PARTICLE_TEX, PARTICLES, FX_TEX, MODELS, ITEMS}) {
@@ -262,63 +267,112 @@ public class MakeYamiTextures {
 
 	// ------------------------------------------------------------------ particules
 
+	/** Pointillé déterministe (grain de trame) : vrai pour une proportion "density" des pixels. */
+	static boolean dot(int x, int y, long seed, double density) {
+		return hash(x * 7 + 3, y * 13 + 5, 1 << 20, seed) < density;
+	}
+
+	/**
+	 * Particules dans le style des ténèbres de Barbe Noire (animé) : formes noires déchiquetées, contour irrégulier,
+	 * halo de grain gris en pointillé tout autour (32 x 32).
+	 *  - yami_dark_0..5  : masses de ténèbres déchirées ;
+	 *  - yami_flame_0..7 : flamme noire qui naît, s'étire en langue déchiquetée puis se disloque (images jouées dans
+	 *                      l'ordre pendant la vie de la particule) ;
+	 *  - yami_charge_0..1 : filet de ténèbres aspiré ;
+	 *  - yami_spark_0..2 : grains gris qui s'éparpillent.
+	 */
 	static void particles() throws Exception {
-		// masse de ténèbres : 6 formes lobées, cœur noir, liseré violet diffus
+		int n = 32;
 		for (int i = 0; i < 6; i++) {
-			BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+			BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
 			long seed = 101 + i * 17;
-			for (int y = 0; y < 16; y++) {
-				for (int x = 0; x < 16; x++) {
-					double dx = x + 0.5 - 8, dy = y + 0.5 - 8;
-					double ang = Math.atan2(dy, dx);
-					double edge = 5.9 + 0.55 * Math.sin(ang * (4 + i % 3) + i) + (fbm(x / 4.0, y / 4.0, 4, seed) - 0.5) * 1.6;
-					double r = Math.sqrt(dx * dx + dy * dy);
-					if (r > edge) {
-						continue;
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double dx = (x + 0.5 - 16) / 16.0, dy = (y + 0.5 - 16) / 16.0;
+					double r = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
+					// bord déchiré : pointes aiguës + bruit
+					double tears = (fbm(ang * 2.5 + 10, i * 3.0, 16, seed + 11) - 0.5) * 0.45;   // déchirures irrégulières
+					double edge = 0.6 + tears + (fbm(x / 5.0, y / 5.0, 8, seed) - 0.5) * 0.25;
+					if (r <= edge) {
+						double[] c = fbm(x / 4.0, y / 4.0, 8, seed + 3) > 0.62 ? SHADE : BLACK;
+						if (r > edge - 0.08 && dot(x, y, seed, 0.35)) {
+							c = GRAIN;
+						}
+						px(img, x, y, argb(1, c));
+					} else if (r <= edge + 0.22 && dot(x, y, seed + 9, 0.42 * (1 - (r - edge) / 0.22))) {
+						px(img, x, y, argb(1, dot(x, y, seed + 2, 0.3) ? GRAIN_LIGHT : GRAIN));
 					}
-					double rim = smooth(edge - 2.2, edge, r);
-					double n = fbm(x / 3.0, y / 3.0, 6, seed + 3);
-					double[] c = mix(INK, DEEP, n * 0.6);
-					c = mix(c, PURPLE, rim * 0.75);
-					double a = 1.0 - smooth(edge - 1.0, edge, r) * 0.85;
-					px(img, x, y, argb(a, c));
 				}
 			}
 			save(img, PARTICLE_TEX.resolve("yami_dark_" + i + ".png"));
 		}
-		// aspiration : petit noyau noir, halo violet
+		// flamme noire : 8 images (naissance -> langue de feu déchiquetée -> dislocation)
+		for (int f = 0; f < 8; f++) {
+			BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+			double life = f / 7.0;
+			double height = 0.55 + 0.45 * Math.min(1.0, life * 3.0);          // la flamme s'étire
+			double widthK = 0.9 - 0.4 * life;                                  // puis s'amincit
+			double holes = Math.max(0.0, life - 0.55) * 1.6;                   // et se disloque
+			long seed = 400 + f * 31;
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double u = (x + 0.5 - 16) / 16.0;          // -1..1
+					double v = (31.5 - y) / 32.0;              // 0 (bas) .. 1 (haut)
+					if (v > height) {
+						continue;
+					}
+					double hv = v / height;                    // 0..1 le long de la flamme
+					// profil : base arrondie, pointe effilée ; elle ondule en montant
+					double sway = Math.sin(hv * 4.2 + f * 0.9) * 0.18 * hv;
+					double prof = Math.sin(Math.PI * Math.min(1.0, hv * 1.25 + 0.08)) * (1.0 - hv * 0.65) * 0.62 * widthK;
+					double jag = (fbm(x / 3.5, y / 5.0 + f * 1.3, 10, seed) - 0.5) * 0.28;
+					double du = Math.abs(u - sway);
+					if (du <= prof + jag && fbm(x / 3.0 + f, y / 3.0, 11, seed + 5) > holes) {
+						double[] c = BLACK;
+						if (du > prof + jag - 0.1 && dot(x, y, seed, 0.4)) {
+							c = GRAIN;
+						}
+						px(img, x, y, argb(1, c));
+					} else if (du <= prof + jag + 0.18 && dot(x, y, seed + 7, 0.3 + holes * 0.2)) {
+						px(img, x, y, argb(1, dot(x, y, seed + 1, 0.3) ? GRAIN_LIGHT : GRAIN));
+					}
+				}
+			}
+			save(img, PARTICLE_TEX.resolve("yami_flame_" + f + ".png"));
+		}
+		// filet aspiré : virgule noire allongée, grain sur les bords
 		for (int i = 0; i < 2; i++) {
-			BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-			for (int y = 0; y < 16; y++) {
-				for (int x = 0; x < 16; x++) {
-					double r = Math.hypot(x + 0.5 - 8, y + 0.5 - 8);
-					if (r < 3.5 + i) {
-						px(img, x, y, argb(1, INK));
-					} else if (r < 6.5 + i) {
-						px(img, x, y, argb(0.85 * smooth(6.5 + i, 3.5 + i, r), PURPLE));
+			BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double dx = (x + 0.5 - 16) / 16.0, dy = (y + 0.5 - 16) / 16.0;
+					double e = Math.sqrt(dx * dx / (0.55 + i * 0.1) + dy * dy / 0.12);
+					if (e < 0.75) {
+						px(img, x, y, argb(1, e > 0.6 && dot(x, y, 61 + i, 0.4) ? GRAIN : BLACK));
+					} else if (e < 1.0 && dot(x, y, 77 + i, 0.3)) {
+						px(img, x, y, argb(1, GRAIN));
 					}
 				}
 			}
 			save(img, PARTICLE_TEX.resolve("yami_charge_" + i + ".png"));
 		}
-		// éclat : étoile violette lumineuse à 4 branches
+		// grains gris (trame qui s'éparpille)
 		for (int i = 0; i < 3; i++) {
-			BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-			double len = 6.5 - i;
-			for (int y = 0; y < 16; y++) {
-				for (int x = 0; x < 16; x++) {
-					double dx = Math.abs(x + 0.5 - 8), dy = Math.abs(y + 0.5 - 8);
-					double cross = Math.max(smooth(1.6, 0.0, dx) * smooth(len, 0, dy), smooth(1.6, 0.0, dy) * smooth(len, 0, dx));
-					double core = smooth(3.0, 0.0, Math.hypot(dx, dy));
-					double t = Math.max(cross, core);
-					if (t > 0.04) {
-						px(img, x, y, argb(t, mix(VIOLET, GLOW, core)));
-					}
+			BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+			Random rnd = new Random(900 + i);
+			for (int k = 0; k < 14 - i * 3; k++) {
+				double a = rnd.nextDouble() * Math.PI * 2, d = Math.sqrt(rnd.nextDouble()) * 12;
+				int x = (int) (16 + Math.cos(a) * d), y = (int) (16 + Math.sin(a) * d);
+				double[] c = rnd.nextDouble() < 0.35 ? GRAIN_LIGHT : rnd.nextDouble() < 0.5 ? GRAIN : BLACK;
+				px(img, x, y, argb(1, c));
+				if (rnd.nextDouble() < 0.4) {
+					px(img, x + 1, y, argb(1, c));
 				}
 			}
 			save(img, PARTICLE_TEX.resolve("yami_spark_" + i + ".png"));
 		}
 		list("yami_dark", 6);
+		list("yami_flame", 8);
 		list("yami_charge", 2);
 		list("yami_spark", 3);
 	}
@@ -386,11 +440,10 @@ public class MakeYamiTextures {
 
 	/**
 	 * Disques du tourbillon (128 x 128, 4 images animées) d'après le manga : lames noires épaisses, recourbées en
-	 * spirale, au bord irrégulier comme un trait d'encre, qui se rejoignent au centre ; liseré violet sur le bord
-	 * d'attaque (style de l'animé, et lisible dans le noir), pointes qui s'effilent. Les vides entre les lames sont
-	 * transparents.
+	 * spirale, au bord irrégulier comme un trait d'encre, qui se rejoignent au centre ; bords en grain gris pointillé
+	 * comme les ténèbres de l'animé, pointes qui s'effilent en grain. Les vides entre les lames sont transparents.
 	 *  - yami_vortex      : 7 lames, grande courbure (disques du milieu et de l'extérieur) ;
-	 *  - yami_vortex_core : 5 lames très enroulées, plus de violet (disque au creux de la paume).
+	 *  - yami_vortex_core : 5 lames très enroulées, plus de grain (disque au creux de la paume).
 	 */
 	static void vortexTextures() throws Exception {
 		vortex("yami_vortex", 7, 2.3, 0.86, 0.35, 11);
@@ -425,22 +478,29 @@ public class MakeYamiTextures {
 					if (!core && !inBlade) {
 						continue;
 					}
-					double[] c = mix(INK, DEEP, 0.15 + 0.35 * (1.0 - r));
+					double[] c = BLACK;
 					double a = 1.0;
+					int sx = x + f * 3, sy = y + f * 5;   // le grain bouge d'une image à l'autre
 					if (!core) {
-						// liseré violet sur le bord d'attaque, reflet violet discret à l'intérieur
-						double toEdge = (hi - local) * r * (n / 2.0);   // distance au bord d'attaque, en pixels environ
-						if (toEdge < 2.2) {
-							c = mix(c, VIOLET, glow * (1.0 - toEdge / 2.2) + 0.15);
-						}
+						// bords : grain gris en pointillé (trame de l'animé) ; reflet sombre à l'intérieur de la lame
+						double toEdge = (hi - local) * r * (n / 2.0);
 						double toBack = (local - lo) * r * (n / 2.0);
-						if (toBack < 1.2) {
-							c = mix(c, PURPLE, 0.35);
+						if (toEdge < 2.5 && dot(sx, sy, seed, 0.55 * (1.0 - toEdge / 2.5) + 0.1)) {
+							c = dot(sx, sy, seed + 4, 0.3) ? GRAIN_LIGHT : GRAIN;
+						} else if (toBack < 1.5 && dot(sx, sy, seed + 8, 0.35)) {
+							c = GRAIN;
+						} else if (fbm(x / 6.0, y / 6.0, 21, seed + 2) > 0.66) {
+							c = SHADE;
 						}
-						// pointes : s'effilent et deviennent translucides
-						a = 1.0 - smooth(0.82, 1.0, r) * 0.8;
-					} else if (r > 0.13) {
-						c = mix(c, PURPLE, glow * 0.6);
+						// pointes : s'effilent en grain
+						if (r > 0.82) {
+							a = dot(sx, sy, seed + 6, 1.0 - (r - 0.82) / 0.18) ? 1.0 : 0.0;
+						}
+					} else if (r > 0.13 && dot(sx, sy, seed + 3, glow * 0.5)) {
+						c = GRAIN;
+					}
+					if (a <= 0.0) {
+						continue;
 					}
 					img.setRGB(x, y + f * n, argb(a, c));
 				}

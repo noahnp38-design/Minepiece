@@ -9,17 +9,22 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
 
 /**
- * Particules de ténèbres du Yami Yami no Mi (Barbe Noire) : un noir d'encre aux reflets violets.
+ * Particules de ténèbres du Yami Yami no Mi (Barbe Noire), dans le style de l'animé : noir d'encre, bords déchirés,
+ * halo de grain gris en pointillé.
  * - Dark   : masse de ténèbres qui gonfle, tournoie lentement, puis se résorbe en rétrécissant (pas de voile gris :
  *            les ténèbres restent noires jusqu'au bout) ;
  * - Charge : part de position + vitesse et est aspirée vers la position (ténèbres qui rentrent dans la main) ;
- * - Spark  : éclat violet lumineux (toujours pleinement éclairé) qui scintille puis s'éteint.
+ * - Spark  : grains gris qui s'éparpillent et s'éteignent ;
+ * - Flame  : flamme noire qui monte en ondulant ; ses images se jouent dans l'ordre (naissance, langue déchiquetée,
+ *            dislocation en grain).
  * Les textures portent déjà la couleur (tools/MakeYamiTextures.java).
  */
 public class DarkParticle extends SingleQuadParticle {
-	private enum Kind { DARK, CHARGE, SPARK }
+	private enum Kind { DARK, CHARGE, SPARK, FLAME }
 
 	private final Kind kind;
+	private final SpriteSet sprites;
+	private final float sway;
 	private final float baseSize;
 	private final float growth;
 	private final float spin;
@@ -35,6 +40,8 @@ public class DarkParticle extends SingleQuadParticle {
 			SpriteSet sprites, Kind kind) {
 		super(level, x, y, z, sprites.get(level.getRandom()));
 		this.kind = kind;
+		this.sprites = sprites;
+		this.sway = this.random.nextFloat() * 6.28F;
 		this.hasPhysics = false;
 		this.gravity = 0.0F;
 		this.tx = x;
@@ -65,6 +72,16 @@ public class DarkParticle extends SingleQuadParticle {
 				this.spin = (this.random.nextFloat() - 0.5F) * 0.3F;
 				this.maxAlpha = 1.0F;
 			}
+			case FLAME -> {
+				this.xd = xd; this.yd = yd; this.zd = zd;
+				this.friction = 0.9F;
+				this.lifetime = 12 + this.random.nextInt(8);
+				this.baseSize = 0.14F + r * 0.14F;
+				this.growth = 1.35F;
+				this.spin = 0.0F;
+				this.maxAlpha = 1.0F;
+				this.setSpriteFromAge(sprites);
+			}
 			default -> {   // CHARGE
 				this.xd = 0; this.yd = 0; this.zd = 0;
 				this.friction = 1.0F;
@@ -79,7 +96,7 @@ public class DarkParticle extends SingleQuadParticle {
 		}
 		this.quadSize = this.baseSize;
 		this.alpha = kind == Kind.CHARGE ? 0.0F : this.maxAlpha;
-		this.roll = this.random.nextFloat() * 6.2832F;
+		this.roll = kind == Kind.FLAME ? (this.random.nextFloat() - 0.5F) * 0.5F : this.random.nextFloat() * 6.2832F;
 		this.oRoll = this.roll;
 	}
 
@@ -112,6 +129,15 @@ public class DarkParticle extends SingleQuadParticle {
 				this.quadSize = this.baseSize * (1.0F + (this.growth - 1.0F) * swell) * (1.0F - 0.6F * out);
 				this.alpha = this.maxAlpha * (1.0F - out * out);
 			}
+			case FLAME -> {
+				// monte en ondulant, les images défilent (naissance -> langue -> dislocation)
+				this.setSpriteFromAge(this.sprites);
+				this.yd += 0.006;
+				this.xd += Math.sin(this.age * 0.6F + this.sway) * 0.004;
+				this.zd += Math.cos(this.age * 0.6F + this.sway) * 0.004;
+				this.quadSize = this.baseSize * (1.0F + (this.growth - 1.0F) * Math.min(1.0F, life * 2.5F));
+				this.alpha = life > 0.85F ? this.maxAlpha * (1.0F - (life - 0.85F) / 0.15F) : this.maxAlpha;
+			}
 			case SPARK -> {
 				// scintille
 				float flicker = 0.65F + 0.35F * (float) Math.sin(this.age * 1.7F + this.baseSize * 40.0F);
@@ -130,11 +156,6 @@ public class DarkParticle extends SingleQuadParticle {
 		return SingleQuadParticle.Layer.TRANSLUCENT;
 	}
 
-	@Override
-	protected int getLightCoords(float partialTick) {
-		// les éclats violets brillent dans le noir ; les ténèbres gardent l'éclairage du monde
-		return this.kind == Kind.SPARK ? 0xF000F0 : super.getLightCoords(partialTick);
-	}
 
 	private abstract static class Base implements ParticleProvider<SimpleParticleType> {
 		private final SpriteSet sprites;
@@ -161,6 +182,12 @@ public class DarkParticle extends SingleQuadParticle {
 	public static final class Charge extends Base {
 		public Charge(SpriteSet sprites) {
 			super(sprites, Kind.CHARGE);
+		}
+	}
+
+	public static final class Flame extends Base {
+		public Flame(SpriteSet sprites) {
+			super(sprites, Kind.FLAME);
 		}
 	}
 

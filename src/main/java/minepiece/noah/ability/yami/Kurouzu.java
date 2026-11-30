@@ -203,12 +203,18 @@ final class Kurouzu {
 		YamiFx.sound(c.level, at, SoundEvents.WARDEN_ATTACK_IMPACT, 0.9F, 0.7F);
 		YamiFx.shake(c.level, at, 8, 1, 5);
 		YamiAbilities.addStock(c.owner, 1.0);
+		// les ténèbres commencent à recouvrir le bras droit (du poing à l'épaule)
+		YamiPose.set(c.owner, YamiPose.KUROUZU_HOLD);
+		YamiFx.sound(c.level, c.owner.position(), SoundEvents.SCULK_CATALYST_BLOOM, 0.8F, 0.5F);
 		c.phase(Phase.HOLD);
 	}
 
 	/** Maintien : la cible est plaquée contre le tourbillon, des liens de ténèbres l'enserrent. */
 	private static void hold(Cast c, YamiConfig cfg) {
 		holdTarget(c);
+		// le bras droit se couvre de ténèbres : des flammes noires montent de la partie couverte
+		double cover = Math.min(1.0, c.t / (double) YamiPose.DARK_GROW);
+		YamiFx.armFlames(c.level, GoroFx.shoulder(c.owner, true), restHand(c.owner), 1.0 - cover, 3);
 		if (c.t >= cfg.kurouzuHoldTicks) {
 			YamiPose.set(c.owner, YamiPose.KUROUZU_PUNCH);
 			YamiFx.sound(c.level, c.owner.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.6F, 0.6F);
@@ -219,13 +225,12 @@ final class Kurouzu {
 	/** Coup de poing du bras droit : la cible reste collée pendant l'élan, puis l'impact la projette. */
 	private static void punch(Cast c, YamiConfig cfg) {
 		int impact = YamiPose.PUNCH_WIND + YamiPose.PUNCH_HIT;
+		Vec3 shoulder = GoroFx.shoulder(c.owner, true);
+		Vec3 hand = c.t < YamiPose.PUNCH_WIND ? windHand(c.owner) : shoulder.add(c.owner.getLookAngle().scale(0.72));
+		// bras droit entièrement en ténèbres pendant tout le coup
+		YamiFx.armFlames(c.level, shoulder, hand, 0.0, c.t >= YamiPose.PUNCH_WIND ? 6 : 4);
 		if (c.t < impact) {
 			holdTarget(c);
-			if (c.t >= YamiPose.PUNCH_WIND) {
-				// le poing part : les ténèbres s'enroulent autour du bras droit
-				Vec3 fist = GoroFx.shoulder(c.owner, true).add(c.owner.getLookAngle().scale(0.8));
-				YamiFx.charge(c.level, fist, 0.6, 4, false);
-			}
 			return;
 		}
 		if (c.t == impact) {
@@ -266,6 +271,7 @@ final class Kurouzu {
 		}
 		YamiFx.dark(c.level, at, 16, 0.3, 0.12, false);
 		YamiFx.spark(c.level, at, 10, 0.25, 0.15, false);
+		YamiFx.flame(c.level, at, 10, 0.5, false);
 		YamiFx.sound(c.level, at, SoundEvents.GENERIC_EXPLODE.value(), 0.7F, 1.5F);
 		YamiFx.sound(c.level, at, SoundEvents.PLAYER_ATTACK_STRONG, 1.0F, 0.6F);
 		YamiFx.sound(c.level, at, SoundEvents.WARDEN_ATTACK_IMPACT, 1.0F, 0.9F);
@@ -309,6 +315,9 @@ final class Kurouzu {
 			Vec3 from = s.scale(Math.cos(a) * rad).add(u.scale(Math.sin(a) * rad)).add(dir.scale(0.3 + r.nextDouble() * 0.6));
 			YamiFx.velocity(c.level, ModParticles.YAMI_CHARGE, palm, from, false);
 		}
+		// flammes noires qui s'échappent du bord du tourbillon
+		double a = r.nextDouble() * Math.PI * 2.0;
+		YamiFx.flame(c.level, palm.add(dir.scale(0.6)).add(s.scale(Math.cos(a) * rad * 0.9)).add(u.scale(Math.sin(a) * rad * 0.9)), 1, 0.1, false);
 		if (target != null) {
 			// filets de ténèbres qui filent de la cible vers le tourbillon (courant d'aspiration)
 			Vec3 line = target.subtract(mouth);
@@ -342,6 +351,7 @@ final class Kurouzu {
 		}
 		CASTS.remove(c.owner.getUUID(), c);
 		YamiPose.clear(c.owner, YamiPose.KUROUZU);
+		YamiPose.clear(c.owner, YamiPose.KUROUZU_HOLD);
 		YamiPose.clear(c.owner, YamiPose.KUROUZU_PUNCH);
 	}
 
@@ -406,6 +416,18 @@ final class Kurouzu {
 			}
 		}
 		return c.owner.getLookAngle();
+	}
+
+	/** Main droite repliée, poing prêt (pose KUROUZU_HOLD) : un peu sous l'épaule, légèrement en arrière. */
+	private static Vec3 restHand(ServerPlayer p) {
+		Vec3 back = GoroFx.bodyRight(p).cross(new Vec3(0, 1, 0)).normalize();   // vers l'arrière du corps
+		return GoroFx.shoulder(p, true).add(0, -0.58, 0).add(back.scale(0.2));
+	}
+
+	/** Main droite pendant l'élan du coup de poing : tirée en arrière. */
+	private static Vec3 windHand(ServerPlayer p) {
+		Vec3 back = GoroFx.bodyRight(p).cross(new Vec3(0, 1, 0)).normalize();
+		return GoroFx.shoulder(p, true).add(0, -0.3, 0).add(back.scale(0.55));
 	}
 
 	/** Paume gauche, bras tendu dans la direction du regard (pose KUROUZU : le bras suit la tête). */

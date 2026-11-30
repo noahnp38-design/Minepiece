@@ -87,10 +87,11 @@ public class YamiVideoTest implements FabricClientGameTest {
 			YamiConfig c = YamiConfig.get();
 
 			if (ONLY.contains("1")) {
-				// W : Kurouzu (vue de côté : la main gauche aspire la cible, puis le coup de poing du bras droit)
+				// W : Kurouzu (vue de côté, du côté du bras droit du joueur — il regarde vers +Z, sa droite est vers -X :
+				// la main gauche aspire la cible, puis le bras droit changé en ténèbres frappe)
 				reset(ctx, server);
 				summon(server, "~ ~ ~11", 40);
-				camera(ctx, cx - 6.5, cy + 2.2, cz + 3.2, cx, cy + 1.3, cz + 4.5);
+				camera(ctx, cx - 4.6, cy + 1.9, cz + 2.2, cx, cy + 1.2, cz + 3.4);
 				clip(ctx, server, "1_kurouzu", 0, 10, 70);
 				// même technique, vue de face (le tourbillon vu par la cible)
 				reset(ctx, server);

@@ -15,6 +15,8 @@ public final class YamiPose {
 	public static final int KUROUZU = 1;
 	/** Kurouzu : la main gauche tient toujours la cible ; le bras droit recule puis frappe (coup de poing). */
 	public static final int KUROUZU_PUNCH = 2;
+	/** Kurouzu : la cible est collée au tourbillon ; les ténèbres recouvrent le bras droit, du poing à l'épaule. */
+	public static final int KUROUZU_HOLD = 3;
 
 	/** Kurouzu : ticks d'élan (le bras gauche se tend, le tourbillon s'ouvre) avant l'aspiration. */
 	public static final int KUROUZU_WIND = 6;
@@ -22,6 +24,8 @@ public final class YamiPose {
 	public static final int PUNCH_WIND = 5;
 	/** Kurouzu : ticks entre le départ du coup et l'impact. */
 	public static final int PUNCH_HIT = 2;
+	/** Kurouzu : durée (ticks) pendant laquelle les ténèbres montent du poing à l'épaule (pose KUROUZU_HOLD). */
+	public static final int DARK_GROW = 8;
 
 	private YamiPose() {}
 

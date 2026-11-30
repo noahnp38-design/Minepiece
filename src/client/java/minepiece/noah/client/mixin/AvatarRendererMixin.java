@@ -58,6 +58,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		// Haki : skin durci de l'Armement (poings et avant-bras), arcs des Rois, yeux de l'Observation, pose animée
 		state.setData(minepiece.noah.client.haki.HakiRenderData.BUSO_SKIN,
 				minepiece.noah.client.haki.buso.BusoVisual.texture(entity, state.skin, partialTicks));
+		// Yami Yami no Mi : bras droit changé en ténèbres (coup de poing du Kurouzu), prioritaire sur le Haki
+		state.setData(RaceRenderData.YAMI_SKIN, minepiece.noah.client.yami.YamiArmVisual.texture(entity, state.skin, partialTicks));
 		Integer hakiFlags = entity.getAttached(ModAttachments.HAKI_FLAGS);
 		int hf = hakiFlags == null ? 0 : hakiFlags;
 		state.setData(minepiece.noah.client.haki.HakiRenderData.KING_FRAME, minepiece.noah.client.haki.HakiLayer.kingFrame(entity));
@@ -169,6 +171,11 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 	@Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)Lnet/minecraft/resources/Identifier;",
 			at = @At("RETURN"), cancellable = true)
 	private void minepiece$busoSkin(AvatarRenderState state, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.resources.Identifier> cir) {
+		net.minecraft.resources.Identifier yami = state.getData(RaceRenderData.YAMI_SKIN);
+		if (yami != null) {
+			cir.setReturnValue(yami);
+			return;
+		}
 		net.minecraft.resources.Identifier buso = state.getData(minepiece.noah.client.haki.HakiRenderData.BUSO_SKIN);
 		if (buso != null) {
 			cir.setReturnValue(buso);
@@ -179,6 +186,11 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 	@org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Lnet/minecraft/client/model/geom/ModelPart;Z)V",
 			at = @At("HEAD"), argsOnly = true)
 	private net.minecraft.resources.Identifier minepiece$busoHandSkin(net.minecraft.resources.Identifier skin) {
+		// Yami Yami no Mi : bras droit en ténèbres (prioritaire sur le Haki de l'Armement)
+		net.minecraft.resources.Identifier yami = minepiece.noah.client.yami.YamiArmVisual.firstPersonSkin(skin);
+		if (yami != skin) {
+			return yami;
+		}
 		return minepiece.noah.client.haki.buso.BusoVisual.firstPersonSkin(skin);
 	}
 

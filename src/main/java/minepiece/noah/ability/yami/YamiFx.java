@@ -34,8 +34,14 @@ final class YamiFx {
 
 	private static void send(ServerLevel level, ParticleOptions type, boolean far, double x, double y, double z, int count,
 			double dx, double dy, double dz, double speed) {
+		send(level, type, far, x, y, z, count, dx, dy, dz, speed, NEAR_EYE_SQ);
+	}
+
+	/** nearEyeSq : en dessous de cette distance (au carré) aux yeux du lanceur, il ne reçoit pas la particule. */
+	private static void send(ServerLevel level, ParticleOptions type, boolean far, double x, double y, double z, int count,
+			double dx, double dy, double dz, double speed, double nearEyeSq) {
 		ServerPlayer c = caster;
-		if (c == null || YamiAbilities.spectatorView || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
+		if (c == null || YamiAbilities.spectatorView || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= nearEyeSq) {
 			level.sendParticles(type, false, far, x, y, z, count, dx, dy, dz, speed);
 			return;
 		}
@@ -67,6 +73,30 @@ final class YamiFx {
 	/** Éclats violets. */
 	static void spark(ServerLevel level, Vec3 at, int count, double spread, double speed, boolean far) {
 		sendN(level, ModParticles.YAMI_SPARK, far, at, count, spread, spread, spread, speed);
+	}
+
+	/** Flammes noires qui montent (ténèbres qui s'échappent du corps). */
+	static void flame(ServerLevel level, Vec3 at, int count, double spread, boolean far) {
+		RandomSource r = level.getRandom();
+		for (int i = 0, n = ZushiFx.n(count); i < n; i++) {
+			Vec3 p = at.add((r.nextDouble() - 0.5) * 2 * spread, (r.nextDouble() - 0.5) * spread, (r.nextDouble() - 0.5) * 2 * spread);
+			Vec3 v = new Vec3((r.nextDouble() - 0.5) * 0.02, 0.03 + r.nextDouble() * 0.03, (r.nextDouble() - 0.5) * 0.02);
+			send(level, ModParticles.YAMI_FLAME, far, p.x, p.y, p.z, 0, v.x, v.y, v.z, 1.0);
+		}
+	}
+
+	/**
+	 * Le bras droit du lanceur couvert de ténèbres : flammes noires le long du bras, de la main (fraction 1) à l'épaule
+	 * (fraction 0), sur la partie couverte (from..1). Le lanceur les voit aussi, sauf tout près de ses yeux (1re personne).
+	 */
+	static void armFlames(ServerLevel level, Vec3 shoulder, Vec3 hand, double from, int count) {
+		RandomSource r = level.getRandom();
+		for (int i = 0, n = ZushiFx.n(count); i < n; i++) {
+			double f = from + (1.0 - from) * r.nextDouble();
+			Vec3 p = shoulder.add(hand.subtract(shoulder).scale(f)).add((r.nextDouble() - 0.5) * 0.22, (r.nextDouble() - 0.5) * 0.16, (r.nextDouble() - 0.5) * 0.22);
+			Vec3 v = new Vec3((r.nextDouble() - 0.5) * 0.02, 0.035 + r.nextDouble() * 0.035, (r.nextDouble() - 0.5) * 0.02);
+			send(level, r.nextInt(4) == 0 ? ModParticles.YAMI_SPARK : ModParticles.YAMI_FLAME, false, p.x, p.y, p.z, 0, v.x, v.y, v.z, 1.0, 0.75 * 0.75);
+		}
 	}
 
 	/** Une particule avec une vitesse précise. */

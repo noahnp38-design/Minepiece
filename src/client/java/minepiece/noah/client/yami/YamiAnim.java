@@ -50,6 +50,17 @@ public final class YamiAnim {
 				m.rightLeg.xRot += 0.22F * k;
 				m.leftLeg.xRot += -0.26F * k;
 			}
+			case YamiPose.KUROUZU_HOLD -> {
+				// la gauche tient la cible collée au tourbillon ; le poing droit se serre, le bras se couvre de ténèbres
+				float tremble = Mth.sin(t * 2.4F) * 0.035F;
+				leftForward(m, 1.0F, tremble);
+				float k = sm(t / 4.0F);
+				float shake = Mth.sin(t * 3.1F) * 0.03F * k;
+				set(m.rightArm, 0.45F + 0.25F * k + shake, -0.1F + 0.15F * k, 0.22F + 0.08F * k, 1.0F);
+				m.body.yRot += 0.28F + 0.08F * k;
+				m.rightLeg.xRot += 0.22F;
+				m.leftLeg.xRot += -0.26F;
+			}
 			case YamiPose.KUROUZU_PUNCH -> {
 				int impact = YamiPose.PUNCH_WIND + YamiPose.PUNCH_HIT;
 				// la main gauche tient la cible jusqu'à l'impact, puis la lâche
@@ -86,6 +97,8 @@ public final class YamiAnim {
 	private static final MokuAnim.Arm REST = arm(0.50F, -0.82F, -0.66F, 0.26F, 0.38F, -0.44F);
 	private static final MokuAnim.Arm BACK = arm(0.50F, -0.74F, -0.52F, 0.05F, 0.82F, -0.45F);
 	private static final MokuAnim.Arm PUNCH = arm(0.26F, -0.62F, -0.82F, -0.22F, 0.34F, -1.0F);
+	/** Poing serré, relevé dans le coin de l'écran (on voit les ténèbres le recouvrir). */
+	private static final MokuAnim.Arm READY = arm(0.44F, -0.70F, -0.62F, 0.1F, 0.66F, -0.5F);
 	/** Main tendue vers le centre de l'écran, paume vers la cible (bras gauche une fois inversé). */
 	private static final MokuAnim.Arm REACH = arm(0.30F, -0.58F, -0.86F, -0.26F, 0.46F, -1.0F);
 
@@ -112,8 +125,9 @@ public final class YamiAnim {
 		int impact = YamiPose.PUNCH_WIND + YamiPose.PUNCH_HIT;
 		Key[] keys = switch (pose) {
 			case YamiPose.KUROUZU -> primary ? null : new Key[] {k(0, REST), k(YamiPose.KUROUZU_WIND * 0.8F, REACH)};
+			case YamiPose.KUROUZU_HOLD -> primary ? new Key[] {k(0, REST), k(4, READY)} : new Key[] {k(0, REACH)};
 			case YamiPose.KUROUZU_PUNCH -> primary
-					? new Key[] {k(0, REST), k(YamiPose.PUNCH_WIND, BACK), k(impact, PUNCH), k(impact + 5, PUNCH)}
+					? new Key[] {k(0, READY), k(YamiPose.PUNCH_WIND, BACK), k(impact, PUNCH), k(impact + 5, PUNCH)}
 					: new Key[] {k(0, REACH), k(impact, REACH), k(impact + 5, REST)};
 			default -> null;
 		};
@@ -133,7 +147,10 @@ public final class YamiAnim {
 			}
 		}
 		// la main qui tient le tourbillon tremble
-		float tremble = !primary && (pose == YamiPose.KUROUZU ? t > YamiPose.KUROUZU_WIND : t < impact) ? 0.03F : 0.0F;
+		float tremble = !primary && (pose == YamiPose.KUROUZU ? t > YamiPose.KUROUZU_WIND : pose == YamiPose.KUROUZU_HOLD || t < impact) ? 0.03F : 0.0F;
+		if (primary && pose == YamiPose.KUROUZU_HOLD) {
+			tremble = 0.02F;   // le poing tremble de puissance contenue
+		}
 		Vector3f d = new Vector3f(res.d()).add(Mth.sin(t * 2.4F) * tremble, Mth.cos(t * 2.1F) * tremble, 0.0F);
 		return new MokuAnim.Arm(res.s(), d.normalize());
 	}

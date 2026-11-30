@@ -102,8 +102,10 @@ public final class ModParticles {
 	public static final SimpleParticleType YAMI_DARK = register("yami_dark");
 	/** Ténèbres aspirées : part de position + vitesse et rejoint la position (charge des techniques). */
 	public static final SimpleParticleType YAMI_CHARGE = register("yami_charge");
-	/** Éclat violet qui scintille puis s'éteint. */
+	/** Grains gris qui s'éparpillent (trame des ténèbres de l'animé). */
 	public static final SimpleParticleType YAMI_SPARK = register("yami_spark");
+	/** Flamme noire déchiquetée qui monte, ondule et se disloque en grain (ténèbres qui s'échappent du corps). */
+	public static final SimpleParticleType YAMI_FLAME = register("yami_flame");
 
 	// ---- Tori Tori no Mi, modèle Phénix
 	/** Plume lumineuse bleue qui flotte (régénération, envol). */

@@ -37,5 +37,8 @@ public final class RaceRenderData {
 	/** Yami Yami no Mi : ticks écoulés depuis le début de la pose (avec la fraction de tick). */
 	public static final RenderStateDataKey<Float> YAMI_TIME = RenderStateDataKey.create(() -> "minepiece yami time");
 
+	/** Yami Yami no Mi : skin avec le bras droit en ténèbres (Kurouzu), null = skin normal. */
+	public static final RenderStateDataKey<net.minecraft.resources.Identifier> YAMI_SKIN = RenderStateDataKey.create(() -> "minepiece yami skin");
+
 	private RaceRenderData() {}
 }
