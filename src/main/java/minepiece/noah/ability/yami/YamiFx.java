@@ -35,7 +35,7 @@ final class YamiFx {
 	private static void send(ServerLevel level, ParticleOptions type, boolean far, double x, double y, double z, int count,
 			double dx, double dy, double dz, double speed) {
 		ServerPlayer c = caster;
-		if (c == null || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
+		if (c == null || YamiAbilities.spectatorView || c.level() != level || c.getEyePosition().distanceToSqr(x, y, z) >= NEAR_EYE_SQ) {
 			level.sendParticles(type, false, far, x, y, z, count, dx, dy, dz, speed);
 			return;
 		}

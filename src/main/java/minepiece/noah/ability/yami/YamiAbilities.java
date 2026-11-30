@@ -49,6 +49,12 @@ public final class YamiAbilities {
 	/** Position au tick précédent (détection du mouvement pour l'aura). */
 	private static final Map<UUID, Vec3> LAST_POS = new HashMap<>();
 
+	/**
+	 * Vrai : le lanceur reçoit aussi les particules nées près de ses yeux, comme un spectateur. Réservé aux tests vidéo
+	 * (filmés depuis le client du lanceur avec une caméra placée ailleurs) ; en jeu, toujours faux.
+	 */
+	public static volatile boolean spectatorView = false;
+
 	private YamiAbilities() {}
 
 	public static void init() {

@@ -1,0 +1,217 @@
+package minepiece.noah.test;
+
+import java.nio.file.Path;
+import java.util.Locale;
+
+import minepiece.noah.ability.FruitAbilities;
+import minepiece.noah.ability.yami.YamiAbilities;
+import minepiece.noah.ability.yami.YamiConfig;
+import minepiece.noah.data.DevilFruit;
+import minepiece.noah.data.ModAttachments;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * Vidéos des 4 techniques du Yami Yami no Mi, enchaînées comme dans un combat (Kurouzu et Black Hole remplissent la
+ * réserve des ténèbres, Liberation la relâche, puis Black World). Chaque technique est filmée par une caméra fixe
+ * (TestCamera), HUD masqué, deux images par tick (40 images par seconde, vitesse réelle). Les images sont rangées par
+ * technique dans YAMI_VIDEO_DIR (par défaut yami_video, dans le dossier de lancement du test) ; on les assemble ensuite :
+ *   ffmpeg -framerate 40 -i yami_video/1_kurouzu/f%05d.png -c:v libx264 -pix_fmt yuv420p kurouzu.mp4
+ * Pour lancer : mettre minepiece.noah.test.YamiVideoTest dans src/gametest/resources/fabric.mod.json, puis
+ *   ./gradlew runClientGameTest
+ */
+public class YamiVideoTest implements FabricClientGameTest {
+	private static final int OFFSET = 300;
+	private static final int W = 1280, H = 720;
+	/** Images par tick. */
+	private static final int SUB = 2;
+	private static final Path OUT = Path.of(System.getenv().getOrDefault("YAMI_VIDEO_DIR", "yami_video"));
+	/** Techniques à filmer (ex. "1,4") ; toutes par défaut. */
+	private static final String ONLY = System.getenv().getOrDefault("YAMI_VIDEO_ONLY", "1,2,3,4");
+	private static double cx, cy, cz;
+	private static TestServerContext SERVER;
+
+	@Override
+	public void runTest(ClientGameTestContext ctx) {
+		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+			TestServerContext server = sp.getServer();
+			SERVER = server;
+			ctx.waitTicks(60);
+			ctx.setScreen(() -> null);
+			ctx.waitTicks(5);
+			ctx.setScreen(() -> null);
+			ctx.getInput().resizeWindow(W, H);
+			server.runCommand("time set noon");
+			server.runCommand("weather clear");
+			server.runCommand("gamerule spawn_mobs false");
+			server.runCommand("gamerule advance_time false");
+			server.runCommand("gamerule show_advancement_messages false");
+			// filmé depuis le client du lanceur, caméra ailleurs : il reçoit tous les effets, comme un spectateur
+			YamiAbilities.spectatorView = true;
+			server.runOnServer(s -> {
+				ServerPlayer p = player(s);
+				p.setAttached(ModAttachments.FRUIT, DevilFruit.YAMI_YAMI_NO_MI);
+				YamiConfig.get().unlockLevels = new int[4];
+				ServerLevel level = (ServerLevel) p.level();
+				int x = p.getBlockX() + OFFSET, z = p.getBlockZ();
+				level.getChunk(x >> 4, z >> 4);
+				int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+				cx = x + 0.5;
+				cy = y;
+				cz = z + 0.5;
+				p.teleportTo(level, cx, cy, cz, java.util.Set.of(), 0.0F, 5.0F, true);
+			});
+			ctx.waitTicks(40);
+			ctx.setScreen(() -> null);
+			server.runOnServer(s -> buildScene(player(s)));
+			server.runCommand("gamemode survival @a");
+			ctx.waitTicks(40);
+			ctx.runOnClient(mc -> {
+				mc.options.fov().set(70);
+				mc.options.setCameraType(CameraType.FIRST_PERSON);
+				if (!mc.gui.hud.isHidden()) {
+					mc.gui.hud.toggle();
+				}
+			});
+			YamiConfig c = YamiConfig.get();
+
+			if (ONLY.contains("1")) {
+				// W : Kurouzu (vue de côté : la cible est aspirée jusqu'à la main)
+				reset(ctx, server);
+				summon(server, "~ ~ ~10", 30);
+				camera(ctx, cx - 7.0, cy + 2.4, cz + 3.0, cx, cy + 1.2, cz + 5.0);
+				clip(ctx, server, "1_kurouzu", 0, 12, 50);
+			}
+
+			if (ONLY.contains("2")) {
+				// X : Black Hole (plongée : tout le disque de ténèbres)
+				reset(ctx, server);
+				for (String pos : new String[] {"~5 ~ ~3", "~-5 ~ ~4", "~1 ~ ~6", "~-2 ~ ~-5"}) {
+					summon(server, pos, 60);
+				}
+				camera(ctx, cx + 9.0, cy + 7.5, cz - 9.0, cx, cy + 0.5, cz + 0.5);
+				clip(ctx, server, "2_black_hole", 1, 12, c.blackHoleTicks + 20);
+			}
+
+			if (ONLY.contains("3")) {
+				// C : Liberation (vue de côté, des débris jusqu'au mur)
+				reset(ctx, server);
+				summon(server, "~1 ~ ~8", 40);
+				summon(server, "~-1 ~ ~12", 40);
+				camera(ctx, cx - 9.0, cy + 3.2, cz + 6.0, cx, cy + 1.3, cz + 9.0);
+				clip(ctx, server, "3_liberation", 2, 12, c.liberationTicks + 40);
+			}
+
+			if (ONLY.contains("4")) {
+				// V : Black World (de loin, en hauteur : la singularité, l'aspiration et l'implosion)
+				reset(ctx, server);
+				for (String pos : new String[] {"~6 ~ ~5", "~-7 ~ ~3", "~3 ~ ~-7", "~-5 ~ ~-6", "~0 ~ ~9"}) {
+					summon(server, pos, 80);
+				}
+				camera(ctx, cx + 15.0, cy + 8.0, cz - 15.0, cx, cy + 2.5, cz);
+				clip(ctx, server, "4_black_world", 3, 12, c.blackWorldChargeTicks + c.blackWorldTicks + 50);
+			}
+
+			TestCamera.active = false;
+			YamiAbilities.spectatorView = false;
+		}
+	}
+
+	/**
+	 * Filme "lead" ticks avant la technique, la lance, puis filme "ticks" ticks. Chaque capture d'écran fait passer des
+	 * ticks : le monde est donc figé (/tick freeze) et avancé d'exactement un tick par image (/tick step 1).
+	 */
+	private static void clip(ClientGameTestContext ctx, TestServerContext server, String name, int slot, int lead, int ticks) {
+		int[] frame = {0};
+		TestCamera.freezeWithWorld = true;
+		server.runCommand("tick freeze");
+		ctx.waitTicks(3);
+		film(ctx, name, lead, frame);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			FruitAbilities.resetCooldowns(p);
+			FruitAbilities.use(p, slot);
+			System.out.println("[YAMI-VIDEO] " + name + " : réserve des ténèbres " + YamiAbilities.stock(p));
+		});
+		film(ctx, name, ticks, frame);
+		server.runCommand("tick unfreeze");
+		TestCamera.freezeWithWorld = false;
+		ctx.waitTicks(3);
+		System.out.println("[YAMI-VIDEO] " + name + " : " + frame[0] + " images");
+	}
+
+	private static void film(ClientGameTestContext ctx, String name, int ticks, int[] frame) {
+		Path dir = OUT.resolve(name);
+		for (int t = 0; t < ticks; t++) {
+			// un tick de jeu : le serveur puis le client (qui reçoit l'ordre d'avancer au tick suivant)
+			SERVER.runCommand("tick step 1");
+			ctx.waitTicks(3);
+			for (int k = 0; k < SUB; k++) {
+				ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "f%05d", frame[0]++))
+						.withDeltaTicks(k / (float) SUB).withSize(W, H).withDestinationDir(dir).disableCounterPrefix());
+			}
+		}
+	}
+
+	/** Caméra fixe en (x, y, z), tournée vers le point (tx, ty, tz) ; vue troisième personne pour que le joueur soit dessiné. */
+	private static void camera(ClientGameTestContext ctx, double x, double y, double z, double tx, double ty, double tz) {
+		TestCamera.lookAt(x, y, z, tx, ty, tz);
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		ctx.waitTicks(2);
+	}
+
+	private static ServerPlayer player(MinecraftServer s) {
+		return s.getPlayerList().getPlayers().get(0);
+	}
+
+	/** Scène reconstruite, joueur replacé au centre, anciennes cibles retirées (la réserve des ténèbres est gardée). */
+	private static void reset(ClientGameTestContext ctx, TestServerContext server) {
+		server.runCommand("kill @e[type=minecraft:husk]");
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.teleportTo((ServerLevel) p.level(), cx, cy, cz, java.util.Set.of(), 0.0F, 5.0F, true);
+			p.setHealth(p.getMaxHealth());
+			buildScene(p);
+		});
+		// les husks tués à la remise à zéro disparaissent en bouffées blanches : on attend qu'elles se dissipent
+		ctx.waitTicks(100);
+	}
+
+	private static void summon(TestServerContext server, String rel, int health) {
+		server.runCommand("execute positioned " + cx + " " + cy + " " + cz + " run summon minecraft:husk " + rel
+				+ " {PersistenceRequired:1b,Silent:1b,attributes:[{id:\"minecraft:max_health\",base:" + health + ".0}],Health:" + health + ".0f}");
+	}
+
+	/** Sol plat en herbe, mur de briques droit devant (les débris de Liberation s'y brisent). */
+	private static void buildScene(ServerPlayer p) {
+		ServerLevel level = (ServerLevel) p.level();
+		int px = (int) Math.floor(cx), py = (int) Math.floor(cy), pz = (int) Math.floor(cz);
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		for (int dx = -24; dx <= 24; dx++) {
+			for (int dz = -20; dz <= 30; dz++) {
+				for (int dy = -3; dy <= 30; dy++) {
+					m.set(px + dx, py + dy, pz + dz);
+					BlockState st = dy < -1 ? Blocks.STONE.defaultBlockState() : dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState()
+							: Blocks.AIR.defaultBlockState();
+					level.setBlock(m, st, 2);
+				}
+			}
+		}
+		for (int dx = -5; dx <= 5; dx++) {
+			for (int dy = 0; dy < 5; dy++) {
+				level.setBlock(m.set(px + dx, py + dy, pz + 22), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+			}
+		}
+	}
+}
