@@ -69,6 +69,7 @@ public final class YamiAbilities {
 			Liberation.tick();
 			BlackWorld.tick();
 			YamiSeal.tick(server);
+			YamiAura.tick(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> cleanupAll());
 		// Contact des ténèbres : un vrai coup au corps à corps scelle le fruit de la cible (après les dégâts, pour qu'un
@@ -307,6 +308,7 @@ public final class YamiAbilities {
 		Liberation.cleanupAll();
 		BlackWorld.cleanupAll();
 		YamiSeal.cleanupAll();
+		YamiAura.cleanupAll();
 		STOCK.clear();
 		LAST_POS.clear();
 	}

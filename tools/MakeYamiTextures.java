@@ -444,34 +444,9 @@ public class MakeYamiTextures {
 	// ------------------------------------------------------------------ textures des modèles 3D
 
 	static void fxTextures() throws Exception {
-		// disque de ténèbres (vu de dessus) : 8 images, bras de spirale violets qui tournent vers le centre
-		int size = 64, frames = 8;
-		BufferedImage pool = new BufferedImage(size, size * frames, BufferedImage.TYPE_INT_ARGB);
-		for (int f = 0; f < frames; f++) {
-			double phase = f / (double) frames * Math.PI * 2.0 / 3.0;   // 3 bras : 1/3 de tour par cycle = boucle parfaite
-			for (int y = 0; y < size; y++) {
-				for (int x = 0; x < size; x++) {
-					double dx = (x + 0.5 - 32) / 32.0, dy = (y + 0.5 - 32) / 32.0;
-					double r = Math.sqrt(dx * dx + dy * dy);
-					double ang = Math.atan2(dy, dx);
-					double wob = 0.035 * Math.sin(ang * 7 + f * 0.785) + 0.02 * Math.sin(ang * 13 - f * 0.785 * 2);
-					double edge = 0.95 + wob;
-					if (r > edge) {
-						continue;
-					}
-					double arm = Math.sin((ang - phase) * 3 + Math.log(r + 0.05) * 5.0);
-					double armT = smooth(0.55, 1.0, arm) * smooth(0.05, 0.35, r) * (1 - smooth(edge - 0.2, edge, r) * 0.5);
-					double[] c = mix(INK, DEEP, smooth(0.2, 0.9, r) * 0.6);
-					c = mix(c, PURPLE, armT * 0.8);
-					double rim = smooth(edge - 0.12, edge - 0.02, r);
-					c = mix(c, VIOLET, rim * 0.85);
-					double a = 1.0 - smooth(edge - 0.03, edge, r) * 0.7;
-					pool.setRGB(x, y + f * size, argb(a, c));
-				}
-			}
-		}
-		save(pool, FX_TEX.resolve("yami_pool.png"));
-		write(FX_TEX.resolve("yami_pool.png.mcmeta"), "{\"animation\": {\"frametime\": 3, \"interpolate\": true}}\n");
+		// disque du Black Hole et flaque de ténèbres sous les pieds (aura) : encre noire, style de l'animé
+		inkPool("yami_pool", 1.0, 0.25, 21);
+		inkPool("yami_puddle", 0.45, 0.6, 37);
 
 		// singularité : 4 images, noir avec veines violettes qui palpitent
 		int s = 16, of = 4;
@@ -489,6 +464,79 @@ public class MakeYamiTextures {
 		}
 		save(orb, FX_TEX.resolve("yami_orb.png"));
 		write(FX_TEX.resolve("yami_orb.png.mcmeta"), "{\"animation\": {\"frametime\": 5, \"interpolate\": true}}\n");
+	}
+
+	/**
+	 * Flaque de ténèbres vue de dessus (128 x 128, 8 images animées) : encre noire au bord déchiré, coulures qui
+	 * s'étirent et se rétractent, grain gris en pointillé sur le bord, éclaboussures autour ; spirale gris très sombre qui
+	 * tourne vers le centre (forte pour le Black Hole, discrète pour la flaque de l'aura).
+	 * @param spiral force de la spirale (0..1)  @param splash quantité de coulures et d'éclaboussures (0..1)
+	 */
+	static void inkPool(String name, double spiral, double splash, long seed) throws Exception {
+		int n = 128, frames = 8;
+		Random rnd = new Random(seed);
+		int tendrils = 9 + (int) (splash * 8);
+		double[] tAng = new double[tendrils], tLen = new double[tendrils], tPh = new double[tendrils];
+		for (int i = 0; i < tendrils; i++) {
+			tAng[i] = rnd.nextDouble() * Math.PI * 2;
+			tLen[i] = 0.06 + rnd.nextDouble() * 0.16 * (0.5 + splash);
+			tPh[i] = rnd.nextDouble() * Math.PI * 2;
+		}
+		int drops = (int) (splash * 26);
+		double[][] dr = new double[drops][3];
+		for (int i = 0; i < drops; i++) {
+			double a = rnd.nextDouble() * Math.PI * 2, d = 0.84 + rnd.nextDouble() * 0.13;
+			dr[i] = new double[] {Math.cos(a) * d, Math.sin(a) * d, 0.012 + rnd.nextDouble() * 0.03};
+		}
+		BufferedImage img = new BufferedImage(n, n * frames, BufferedImage.TYPE_INT_ARGB);
+		for (int f = 0; f < frames; f++) {
+			double ph = f / (double) frames * Math.PI * 2.0;
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double dx = (x + 0.5 - n / 2.0) / (n / 2.0), dy = (y + 0.5 - n / 2.0) / (n / 2.0);
+					double r = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
+					// bord déchiré : bruit qui ondule + coulures qui s'étirent et se rétractent
+					double edge = 0.74 + (fbm(Math.cos(ang) * 2 + 5 + Math.sin(ph) * 0.3, Math.sin(ang) * 2 + 5 + Math.cos(ph) * 0.3, 16, seed) - 0.5) * 0.16;
+					for (int i = 0; i < tendrils; i++) {
+						double da = Math.atan2(Math.sin(ang - tAng[i]), Math.cos(ang - tAng[i]));
+						edge += tLen[i] * (0.65 + 0.35 * Math.sin(ph + tPh[i])) * Math.exp(-da * da / 0.004);
+					}
+					boolean in = r <= edge;
+					boolean drop = false;
+					if (!in) {
+						for (double[] d : dr) {
+							if (Math.hypot(dx - d[0], dy - d[1]) < d[2]) {
+								drop = true;
+								break;
+							}
+						}
+					}
+					int sx = x + f * 5, sy = y + f * 3;
+					if (!in && !drop) {
+						// grain qui déborde un peu du bord
+						if (r <= edge + 0.04 && dot(sx, sy, seed, 0.35)) {
+							img.setRGB(x, y + f * n, argb(1, GRAIN));
+						}
+						continue;
+					}
+					double[] c = BLACK;
+					if (in) {
+						double arm = Math.sin((ang + ph / 3.0) * 3 + Math.log(r + 0.05) * 5.0);
+						double armT = smooth(0.6, 1.0, arm) * smooth(0.05, 0.3, r) * spiral;
+						if (armT > 0.25) {
+							c = dot(sx, sy, seed + 4, 0.18 * armT) ? GRAIN : SHADE;
+						}
+						double toEdge = edge - r;
+						if (toEdge < 0.06 && dot(sx, sy, seed + 1, 0.55 * (1.0 - toEdge / 0.06))) {
+							c = dot(sx, sy, seed + 2, 0.3) ? GRAIN_LIGHT : GRAIN;
+						}
+					}
+					img.setRGB(x, y + f * n, argb(1, c));
+				}
+			}
+		}
+		save(img, FX_TEX.resolve(name + ".png"));
+		write(FX_TEX.resolve(name + ".png.mcmeta"), "{\"animation\": {\"frametime\": 3, \"interpolate\": true}}\n");
 	}
 
 	// ------------------------------------------------------------------ tourbillon du Kurouzu
@@ -573,6 +621,10 @@ public class MakeYamiTextures {
 				"{\"textures\":{\"0\":\"minepiece:item/fx/yami_pool\",\"particle\":\"minepiece:item/fx/yami_pool\"},"
 						+ "\"elements\":[{\"name\":\"disque\",\"from\":[-16.0,8.0,-16.0],\"to\":[32.0,8.0,32.0],"
 						+ "\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"},\"down\":{\"uv\":[0,16,16,0],\"texture\":\"#0\"}}}]}");
+				write(MODELS.resolve("yami_puddle.json"),
+				"{\"textures\":{\"0\":\"minepiece:item/fx/yami_puddle\",\"particle\":\"minepiece:item/fx/yami_puddle\"},"
+						+ "\"elements\":[{\"name\":\"disque\",\"from\":[-16.0,8.0,-16.0],\"to\":[32.0,8.0,32.0],"
+						+ "\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"},\"down\":{\"uv\":[0,16,16,0],\"texture\":\"#0\"}}}]}");
 		// sphère approchée : cube central + cubes tournés de 45° sur chaque axe
 		StringBuilder b = new StringBuilder("{\"textures\":{\"0\":\"minepiece:item/fx/yami_orb\",\"particle\":\"minepiece:item/fx/yami_orb\"},\"elements\":[");
 		String[][] rots = {{"y", "0"}, {"y", "45"}, {"x", "45"}, {"z", "45"}, {"x", "-22.5"}, {"z", "22.5"}};
@@ -601,7 +653,7 @@ public class MakeYamiTextures {
 							+ "\"elements\":[{\"name\":\"disque\",\"from\":[-8.0,-8.0,8.0],\"to\":[24.0,24.0,8.0],"
 							+ "\"faces\":{\"north\":{\"uv\":[16,0,0,16],\"texture\":\"#0\"},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"}}}]}");
 		}
-		for (String m : new String[] {"yami_pool", "yami_orb", "yami_vortex", "yami_vortex_core"}) {
+		for (String m : new String[] {"yami_pool", "yami_puddle", "yami_orb", "yami_vortex", "yami_vortex_core"}) {
 			write(ITEMS.resolve(m + ".json"), "{\n \"model\": {\n  \"type\": \"minecraft:model\",\n  \"model\": \"minepiece:item/fx/" + m + "\"\n }\n}\n");
 		}
 		// objet du fruit

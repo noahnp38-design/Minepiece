@@ -98,6 +98,12 @@ public final class YamiAuraClient {
 			Vec3 v = new Vec3((r.nextDouble() - 0.5) * 0.025, 0.16 + r.nextDouble() * 0.08, (r.nextDouble() - 0.5) * 0.025).add(back.scale(0.012));
 			add(level, ModParticles.YAMI_SMOKE, at, v, self, cam);
 		}
+		// gouttes de ténèbres qui tombent du corps dans la flaque au sol
+		if (r.nextFloat() < 0.6F * k) {
+			double a = r.nextDouble() * Math.PI * 2.0;
+			Vec3 at = base.add(Math.cos(a) * 0.38, 0.6 + r.nextDouble() * h * 0.5, Math.sin(a) * 0.38);
+			add(level, ModParticles.YAMI_DARK, at, new Vec3(0, -0.12, 0), self, cam);
+		}
 		// quelques flammes noires qui s'échappent du corps
 		if (r.nextFloat() < 0.5F * k) {
 			double a = backAngle + (r.nextDouble() - 0.5) * 4.0;

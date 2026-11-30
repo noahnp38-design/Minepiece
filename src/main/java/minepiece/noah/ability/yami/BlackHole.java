@@ -58,7 +58,7 @@ final class BlackHole {
 		}
 		Vec3 c = ground(level, p.position());
 		Hole h = new Hole(p, level, c, YamiAbilities.damage(p, YamiConfig.get().blackHoleTickDamage));
-		h.pool = ZushiDisplay.create(level, "yami_pool", c.add(0, 0.04, 0), 0.0F, 0.0F, 0.05, 0.0, 1, 2.0F, true);
+		h.pool = ZushiDisplay.create(level, "yami_pool", c.add(0, 0.06, 0), 0.0F, 0.0F, 0.05, 0.0, 1, 2.0F, true);
 		HOLES.put(p.getUUID(), h);
 		YamiFx.sound(level, c, SoundEvents.SCULK_CATALYST_BLOOM, 1.4F, 0.5F);
 		YamiFx.sound(level, c, SoundEvents.WARDEN_HEARTBEAT, 1.2F, 0.7F);
