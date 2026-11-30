@@ -28,8 +28,13 @@ public record MeraFxPayload(int kind, int id, double x, double y, double z, floa
 	public static final int PILLAR = 3;
 	/** C : le poing de feu part (pos, vitesse, a = rayon). */
 	public static final int HIKEN_FIST = 4;
-	/** C : fin du poing id (b = 1 : explosion de rayon a ; 0 : il s'éteint). */
+	/** C : fin du poing id (b = 1 : explosion de rayon a ; 0 : il s'éteint ; -1 : englouti, aucun effet de fin). */
 	public static final int HIKEN_END = 5;
+	/**
+	 * C : le poing id est retenu (englouti par les ténèbres du Yami Yami no Mi) : il se place en pos, orienté selon v,
+	 * à la fraction a de sa taille (1 -> 0). Envoyé chaque tick tant qu'il est retenu.
+	 */
+	public static final int HIKEN_HOLD = 9;
 	/**
 	 * V : état du soleil du Dai Enkai id (pos ; v = position relative aux pieds du lanceur pendant la charge, vitesse en
 	 * vol ; a = rayon dessiné ; b = charge 0..1 ; owner = lanceur ; ticks = âge * 2 + 1 si en vol).

@@ -64,6 +64,12 @@ public final class YamiConfig {
 	public double kurouzuPunchKnockback = 2.0;
 	/** Le fruit de la cible collée au bras est scellé pendant ce nombre de ticks. */
 	public int kurouzuSealTicks = 100;
+	/** Attaques de fruit en vol (Hiken, Pheasant Beak...) happées par le tourbillon : distance maximale (blocs). */
+	public double kurouzuCatchRange = 14.0;
+	/** ... et demi-angle du cône devant le tourbillon (degrés). */
+	public double kurouzuCatchAngle = 40.0;
+	/** Durée d'engloutissement d'une attaque moyenne (ticks) ; une grosse attaque met plus longtemps (jusqu'à x2,5). */
+	public int kurouzuEngulfTicks = 40;
 
 	// ---- X : Black Hole (les ténèbres s'étendent au sol et engloutissent tout)
 	public double blackHoleRadius = 8.0;
@@ -174,6 +180,9 @@ public final class YamiConfig {
 		kurouzuVortexScale = clamp(kurouzuVortexScale, 0.3, 3);
 		kurouzuPunchKnockback = clamp(kurouzuPunchKnockback, 0, 5);
 		kurouzuSealTicks = (int) clamp(kurouzuSealTicks, 0, 600);
+		kurouzuCatchRange = clamp(kurouzuCatchRange, 0, 40);
+		kurouzuCatchAngle = clamp(kurouzuCatchAngle, 5, 90);
+		kurouzuEngulfTicks = (int) clamp(kurouzuEngulfTicks, 5, 400);
 		blackHoleRadius = clamp(blackHoleRadius, 2, 24);
 		blackHoleGrowTicks = (int) clamp(blackHoleGrowTicks, 1, 100);
 		blackHoleTicks = (int) clamp(blackHoleTicks, blackHoleGrowTicks + 10, 600);

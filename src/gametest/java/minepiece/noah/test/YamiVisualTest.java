@@ -115,6 +115,10 @@ public class YamiVisualTest implements FabricClientGameTest {
 			cast(ctx, server, 0, new int[] {4, 12, 24, 31, 34}, "yami_2_W_kurouzu");
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 
+			// W contre des attaques de fruit : le tourbillon engloutit un Hiken, puis un oiseau de glace
+			engulfCheck(ctx, server, "Hiken", true);
+			engulfCheck(ctx, server, "Pheasant Beak", false);
+
 			// X : Black Hole (cibles robustes, une flèche tirée dans les ténèbres)
 			reset(ctx, server);
 			for (String pos : new String[] {"~4 ~ ~3", "~-4 ~ ~4", "~1 ~ ~6"}) {
@@ -232,6 +236,56 @@ public class YamiVisualTest implements FabricClientGameTest {
 					+ (sealed && suppressed && !blockedWhileSealed ? " OK" : " ECHEC"));
 		});
 		ctx.waitTicks(5);
+	}
+
+	/**
+	 * Le joueur ouvre le Kurouzu, un ennemi (faux joueur) tire une attaque de fruit vers lui depuis 24 blocs : elle doit
+	 * être happée et engloutie petit à petit (le joueur n'est pas touché, l'attaque disparaît, la réserve augmente).
+	 */
+	private static void engulfCheck(ClientGameTestContext ctx, TestServerContext server, String name, boolean hiken) {
+		reset(ctx, server);
+		float[] hp = new float[1];
+		double[] stock = new double[1];
+		// le joueur se tourne vers -Z (côté sans mur), l'ennemi tire depuis 19 blocs
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.teleportTo((ServerLevel) p.level(), cx, cy, cz, java.util.Set.of(), 180.0F, 5.0F, true);
+		});
+		ctx.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.setHealth(p.getMaxHealth());
+			hp[0] = p.getHealth();
+			stock[0] = YamiAbilities.stock(p);
+			FruitAbilities.resetCooldowns(p);
+			FruitAbilities.use(p, 0);
+		});
+		ctx.waitTicks(3);
+		server.runOnServer(s -> {
+			ServerLevel level = (ServerLevel) player(s).level();
+			net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(cx, cy, cz - 19);
+			net.minecraft.world.phys.Vec3 to = player(s).getEyePosition();
+			if (hiken) {
+				TestEnemies.hiken(level, from, to);
+			} else {
+				TestEnemies.pheasant(level, from, to, 0.5);
+			}
+		});
+		String tag = hiken ? "yami_7_W_engloutit_hiken" : "yami_8_W_engloutit_oiseau";
+		int t = 0;
+		for (int shot : new int[] {6, 14, 30, 50, 75}) {
+			ctx.waitTicks(shot - t);
+			t = shot;
+			ctx.takeScreenshot(tag + "_t" + shot);
+		}
+		ctx.waitTicks(60);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			int left = minepiece.noah.ability.Engulfable.active().size();
+			log("Kurouzu contre " + name + " : vie du joueur " + hp[0] + " -> " + p.getHealth() + ", attaques encore en vol " + left
+					+ ", réserve " + stock[0] + " -> " + YamiAbilities.stock(p)
+					+ (p.getHealth() >= hp[0] && left == 0 && YamiAbilities.stock(p) > stock[0] + 2 ? " OK" : " ECHEC"));
+		});
 	}
 
 	/** Black World : captures + vérification de l'aspiration pendant les ténèbres et de l'implosion finale. */

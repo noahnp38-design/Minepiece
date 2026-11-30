@@ -129,6 +129,16 @@ public class YamiVideoTest implements FabricClientGameTest {
 				clip(ctx, server, "4_black_world", 3, 12, c.blackWorldChargeTicks + c.blackWorldTicks + 50);
 			}
 
+			if (ONLY.contains("6")) {
+				// W contre un Hiken : un ennemi (Ace) tire, le tourbillon happe le poing de feu et l'engloutit petit à petit
+				engulfClip(ctx, server, "6_kurouzu_contre_hiken", true);
+			}
+
+			if (ONLY.contains("7")) {
+				// W contre un oiseau de glace (Pheasant Beak)
+				engulfClip(ctx, server, "7_kurouzu_contre_oiseau_de_glace", false);
+			}
+
 			if (ONLY.contains("5")) {
 				// 1re personne, comme en jeu : main gauche et tourbillon, coup de poing du bras droit (HUD affiché : mains)
 				TestCamera.active = false;
@@ -170,6 +180,50 @@ public class YamiVideoTest implements FabricClientGameTest {
 		server.runCommand("tick unfreeze");
 		TestCamera.freezeWithWorld = false;
 		ctx.waitTicks(3);
+		System.out.println("[YAMI-VIDEO] " + name + " : " + frame[0] + " images");
+	}
+
+	/**
+	 * Kurouzu ouvert, puis attaque ennemie tirée depuis 19 blocs, côté sans mur (le joueur se tourne vers -Z ; un husk
+	 * figure le lanceur, à côté de la ligne de tir).
+	 */
+	private static void engulfClip(ClientGameTestContext ctx, TestServerContext server, String name, boolean hiken) {
+		reset(ctx, server);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.teleportTo((ServerLevel) p.level(), cx, cy, cz, java.util.Set.of(), 180.0F, 5.0F, true);
+		});
+		summon(server, "~2.6 ~ ~-19.5", 40);
+		server.runCommand("execute positioned " + cx + " " + cy + " " + cz + " run data merge entity @e[type=minecraft:husk,limit=1,sort=nearest] {NoAI:1b,Rotation:[0f,0f]}");
+		ctx.waitTicks(5);
+		camera(ctx, cx + 9.0, cy + 3.6, cz - 5.0, cx, cy + 1.6, cz - 7.0);
+		int[] frame = {0};
+		TestCamera.freezeWithWorld = true;
+		server.runCommand("tick freeze");
+		ctx.waitTicks(3);
+		film(ctx, name, 8, frame);
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			FruitAbilities.resetCooldowns(p);
+			FruitAbilities.use(p, 0);
+		});
+		film(ctx, name, 3, frame);
+		server.runOnServer(s -> {
+			ServerLevel level = (ServerLevel) player(s).level();
+			net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(cx, cy, cz - 19);
+			net.minecraft.world.phys.Vec3 to = player(s).getEyePosition();
+			if (hiken) {
+				TestEnemies.hiken(level, from, to);
+			} else {
+				TestEnemies.pheasant(level, from, to, 0.6);
+			}
+		});
+		film(ctx, name, 110, frame);
+		server.runCommand("tick unfreeze");
+		TestCamera.freezeWithWorld = false;
+		ctx.waitTicks(3);
+		server.runOnServer(s -> System.out.println("[YAMI-VIDEO] " + name + " : vie du joueur " + player(s).getHealth()
+				+ ", attaques en vol " + minepiece.noah.ability.Engulfable.active().size() + ", réserve " + YamiAbilities.stock(player(s))));
 		System.out.println("[YAMI-VIDEO] " + name + " : " + frame[0] + " images");
 	}
 

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import minepiece.noah.ability.Engulfable;
 import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.network.MeraFxPayload;
 import net.minecraft.core.BlockPos;
@@ -27,13 +28,15 @@ import net.minecraft.world.phys.Vec3;
  * enflamme le terrain sous son passage, brûle à travers le feuillage, puis EXPLOSE au contact d'un obstacle solide
  * (onde de choc, cratère moyen, braises, fumée) ; en fin de course il s'éteint sans exploser.
  * L'explosion est plus faible que celle de l'Entei.
+ * Le poing peut être ENGLOUTI en vol (Kurouzu du Yami Yami no Mi, voir Engulfable) : il s'arrête, rétrécit petit à petit
+ * dans les ténèbres puis disparaît sans exploser.
  */
 final class Hiken {
 	private static final List<Fist> FISTS = new ArrayList<>();
 
 	private Hiken() {}
 
-	private static final class Fist {
+	private static final class Fist implements Engulfable {
 		final ServerLevel level;
 		final UUID owner;
 		final ServerPlayer ownerPlayer;
@@ -44,6 +47,10 @@ final class Hiken {
 		Vec3 pos;
 		double travelled;
 		int age;
+		/** Fini (explosé, éteint, englouti) ; englouti : suspendu dans les ténèbres. */
+		boolean finished;
+		boolean engulfed;
+		double engulfScale = 1.0;
 
 		Fist(ServerLevel level, ServerPlayer owner, int id, Vec3 pos, Vec3 vel, double radius) {
 			this.level = level;
@@ -53,6 +60,67 @@ final class Hiken {
 			this.pos = pos;
 			this.vel = vel;
 			this.radius = radius;
+		}
+
+		// ---- Engulfable
+
+		@Override
+		public ServerLevel level() {
+			return level;
+		}
+
+		@Override
+		public UUID ownerId() {
+			return owner;
+		}
+
+		@Override
+		public Vec3 position() {
+			return pos;
+		}
+
+		@Override
+		public double radius() {
+			return radius * engulfScale;
+		}
+
+		@Override
+		public boolean canBeEngulfed() {
+			return !finished && !engulfed;
+		}
+
+		@Override
+		public void engulfBegin() {
+			engulfed = true;
+		}
+
+		@Override
+		public void engulfHold(Vec3 p, Vec3 dir, double scale) {
+			if (finished) {
+				return;
+			}
+			pos = p;
+			engulfScale = Math.max(0.0, Math.min(1.0, scale));
+			MeraNet.send(level, 1.3, MeraFxPayload.HIKEN_HOLD, id, p, dir, engulfScale, 0.0, -1, 0);
+		}
+
+		@Override
+		public void engulfEnd() {
+			if (finished) {
+				return;
+			}
+			finished = true;
+			MeraNet.send(level, 1.3, MeraFxPayload.HIKEN_END, id, pos, vel, 0.0, -1.0, -1, 0);
+		}
+
+		@Override
+		public net.minecraft.core.particles.ParticleOptions engulfParticle() {
+			return net.minecraft.core.particles.ParticleTypes.FLAME;
+		}
+
+		@Override
+		public net.minecraft.sounds.SoundEvent engulfSound() {
+			return SoundEvents.FIRE_EXTINGUISH;
 		}
 	}
 
@@ -66,6 +134,7 @@ final class Hiken {
 		Vec3 start = fist.add(dir.scale(cfg.hikenRadius * 0.9));
 		Fist f = new Fist(level, p, MeraNet.newId(), start, dir.scale(cfg.hikenSpeed), cfg.hikenRadius);
 		FISTS.add(f);
+		Engulfable.register(f);
 		MeraNet.send(level, 1.3, MeraFxPayload.HIKEN_FIST, f.id, start, f.vel, f.radius, 0.0, p.getId(),
 				(int) Math.ceil(cfg.hikenRange / cfg.hikenSpeed));
 		level.playSound(null, start.x, start.y, start.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 3.0F, 0.45F);
@@ -85,6 +154,9 @@ final class Hiken {
 
 	/** @return false quand le poing est fini */
 	private static boolean step(Fist f) {
+		if (f.engulfed || f.finished) {
+			return !f.finished;   // retenu par les ténèbres : celui qui l'engloutit le place lui-même
+		}
 		MeraConfig cfg = MeraConfig.get();
 		f.age++;
 		int steps = Math.max(1, (int) Math.ceil(f.vel.length() / 0.5));
@@ -138,6 +210,7 @@ final class Hiken {
 	}
 
 	private static void end(Fist f, boolean exploded) {
+		f.finished = true;
 		MeraNet.send(f.level, 1.3, MeraFxPayload.HIKEN_END, f.id, f.pos, f.vel, MeraConfig.get().hikenBlastRadius, exploded ? 1.0 : 0.0, -1, 0);
 	}
 

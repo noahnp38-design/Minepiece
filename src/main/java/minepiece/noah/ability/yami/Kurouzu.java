@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import minepiece.noah.ability.Engulfable;
 import minepiece.noah.ability.goro.GoroFx;
 import minepiece.noah.ability.zushi.ZushiDisplay;
 import minepiece.noah.particle.ModParticles;
@@ -28,6 +29,12 @@ import net.minecraft.world.phys.Vec3;
  *  4. coup de poing : le bras droit recule puis frappe (YamiPose.KUROUZU_PUNCH) : gros dégâts, la cible est projetée,
  *     le tourbillon se referme.
  * Sans cible, le tourbillon tourne quelques instants dans la main puis se referme.
+ *
+ * Attaques de fruit en vol (Hiken, oiseau de glace du Pheasant Beak... voir Engulfable) : tant que le tourbillon est
+ * ouvert, celles qui arrivent devant lui sont happées, attirées jusqu'à sa bouche puis ENGLOUTIES PETIT À PETIT : elles
+ * rétrécissent en tournoyant pendant que des flammes noires les rongent et que leurs flammes / leur givre sont aspirés
+ * dans la paume ; plus l'attaque est grosse, plus c'est long. Le tourbillon reste ouvert jusqu'à la fin. L'attaque
+ * disparaît sans exploser et remplit la réserve des ténèbres.
  *
  * Le tourbillon est en 3D : trois disques plats à spirale (modèles « yami_vortex » et « yami_vortex_core », textures
  * animées de tools/MakeYamiTextures.java) empilés en entonnoir ouvert vers la cible, qui tournent chacun à sa vitesse
@@ -65,6 +72,10 @@ final class Kurouzu {
 		int age;
 		/** Ouverture du tourbillon (0..1). */
 		double open;
+		/** Attaques de fruit en train d'être englouties. */
+		final List<Swallow> swallows = new java.util.ArrayList<>();
+		/** Le tourbillon doit se refermer dès que les attaques en cours sont englouties. */
+		boolean closeAfterSwallow;
 
 		Cast(ServerPlayer owner, ServerLevel level, float damage) {
 			this.owner = owner;
@@ -75,6 +86,24 @@ final class Kurouzu {
 		void phase(Phase p) {
 			phase = p;
 			t = 0;
+		}
+	}
+
+	/** Une attaque happée : attirée jusqu'à la bouche du tourbillon, puis engloutie petit à petit. */
+	private static final class Swallow {
+		final Engulfable attack;
+		final double startRadius;
+		/** Ticks nécessaires pour l'engloutir une fois à la bouche (selon sa taille). */
+		final int engulfTicks;
+		boolean atMouth;
+		int t;
+		double progress;
+		double spin;
+
+		Swallow(Engulfable attack, int engulfTicks) {
+			this.attack = attack;
+			this.startRadius = attack.radius();
+			this.engulfTicks = engulfTicks;
 		}
 	}
 
@@ -110,7 +139,7 @@ final class Kurouzu {
 			ServerPlayer p = c.owner;
 			YamiFx.caster(p);
 			try {
-				if (!YamiAbilities.active(p, c.level) || c.age > 200) {
+				if (!YamiAbilities.active(p, c.level) || c.age > 600) {
 					finish(c);
 					continue;
 				}
@@ -133,6 +162,15 @@ final class Kurouzu {
 					}
 				}
 				if (CASTS.get(p.getUUID()) == c) {
+					// attaques de fruit qui arrivent : happées tant que le tourbillon est ouvert
+					if (vortexOpen(c)) {
+						catchAttacks(c, cfg);
+					}
+					tickSwallows(c, cfg);
+					if (c.closeAfterSwallow && c.swallows.isEmpty()) {
+						c.closeAfterSwallow = false;
+						close(c);
+					}
 					updateDiscs(c, cfg);
 				}
 			} finally {
@@ -243,8 +281,134 @@ final class Kurouzu {
 	private static void empty(Cast c, YamiConfig cfg) {
 		Vec3 palm = palm(c.owner);
 		suction(c, palm, null);
-		if (c.t >= cfg.kurouzuEmptyTicks) {
+		if (c.t >= cfg.kurouzuEmptyTicks && c.swallows.isEmpty()) {
 			close(c);
+		}
+	}
+
+	// ------------------------------------------------------------------ attaques englouties
+
+	/** Le tourbillon est ouvert (il peut happer) : de la fin de l'ouverture jusqu'au coup de poing. */
+	private static boolean vortexOpen(Cast c) {
+		return switch (c.phase) {
+			case WIND -> c.t >= 2;
+			case PULL, HOLD, EMPTY -> true;
+			case PUNCH -> c.t < YamiPose.PUNCH_WIND + YamiPose.PUNCH_HIT;
+			default -> false;
+		};
+	}
+
+	/** Bouche du tourbillon : là où les attaques happées sont englouties. */
+	private static Vec3 mouth(Cast c, YamiConfig cfg) {
+		return palm(c.owner).add(c.owner.getLookAngle().scale(DISC_OFFSET[2] * cfg.kurouzuVortexScale + 0.15));
+	}
+
+	/** Happe les attaques de fruit qui arrivent devant le tourbillon (ou tout près de lui). */
+	private static void catchAttacks(Cast c, YamiConfig cfg) {
+		Vec3 palm = palm(c.owner);
+		Vec3 look = c.owner.getLookAngle();
+		double cos = Math.cos(Math.toRadians(cfg.kurouzuCatchAngle));
+		for (Engulfable e : Engulfable.active()) {
+			if (e.level() != c.level || c.owner.getUUID().equals(e.ownerId())) {
+				continue;
+			}
+			Vec3 to = e.position().subtract(palm);
+			double d = to.length();
+			if (d > cfg.kurouzuCatchRange + e.radius()) {
+				continue;
+			}
+			if (d > 3.0 + e.radius() && to.scale(1.0 / d).dot(look) < cos) {
+				continue;   // pas devant le tourbillon
+			}
+			int ticks = (int) Math.round(Math.max(cfg.kurouzuEngulfTicks * 0.6,
+					Math.min(cfg.kurouzuEngulfTicks * 2.5, cfg.kurouzuEngulfTicks * (0.55 + 0.25 * e.radius()))));
+			e.engulfBegin();
+			c.swallows.add(new Swallow(e, ticks));
+			YamiFx.sound(c.level, e.position(), SoundEvents.WARDEN_SONIC_CHARGE, 1.2F, 0.5F);
+			YamiFx.sound(c.level, palm, SoundEvents.SCULK_CATALYST_BLOOM, 1.0F, 0.5F);
+		}
+	}
+
+	/** Chaque attaque happée : attirée jusqu'à la bouche, puis engloutie petit à petit (elle rétrécit, rongée de ténèbres). */
+	private static void tickSwallows(Cast c, YamiConfig cfg) {
+		if (c.swallows.isEmpty()) {
+			return;
+		}
+		Vec3 palm = palm(c.owner);
+		Vec3 mouth = mouth(c, cfg);
+		Vec3 look = c.owner.getLookAngle();
+		RandomSource r = c.level.getRandom();
+		for (java.util.Iterator<Swallow> it = c.swallows.iterator(); it.hasNext();) {
+			Swallow s = it.next();
+			s.t++;
+			Engulfable e = s.attack;
+			if (!s.atMouth) {
+				// attirée vers la bouche du tourbillon, de plus en plus vite
+				Vec3 to = mouth.subtract(e.position());
+				double d = to.length();
+				double speed = Math.min(1.6, 0.35 + s.t * 0.08);
+				Vec3 next = d <= speed ? mouth : e.position().add(to.scale(speed / d));
+				Vec3 dir = d > 1.0E-3 ? to.scale(-1.0 / d) : look.scale(-1.0);
+				e.engulfHold(next, dir, 1.0);
+				if (s.t % 2 == 0) {
+					YamiFx.line(c.level, ModParticles.YAMI_CHARGE, mouth, next, 1.0, 0.25);
+				}
+				if (d <= speed + 0.05) {
+					s.atMouth = true;
+					s.t = 0;
+					YamiFx.sound(c.level, mouth, SoundEvents.WARDEN_ATTACK_IMPACT, 1.0F, 0.6F);
+					YamiFx.shake(c.level, mouth, 10, 2, 6);
+				}
+				continue;
+			}
+			// engloutie petit à petit : elle rétrécit en tournoyant au cœur du tourbillon
+			s.progress = Math.min(1.0, s.progress + 1.0 / s.engulfTicks);
+			double k = s.progress;
+			double scale = 1.0 - k * k * (3.0 - 2.0 * k) * 0.97;
+			s.spin += 0.35 + k * 0.6;
+			Vec3 up = Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+			Vec3 side = look.cross(up).normalize(), vert = side.cross(look).normalize();
+			double wob = 0.25 * (1.0 - k) * s.startRadius * 0.3;
+			Vec3 at = mouth.add(side.scale(Math.cos(s.spin) * wob)).add(vert.scale(Math.sin(s.spin) * wob))
+					.subtract(look.scale(0.4 * k));   // elle s'enfonce dans le tourbillon
+			Vec3 dir = side.scale(Math.cos(s.spin * 0.7)).add(look.scale(-1.0)).normalize();
+			e.engulfHold(at, dir, scale);
+			double rad = s.startRadius * scale;
+			// flammes noires qui rongent son contour, grain des ténèbres
+			for (int i = 0; i < 3; i++) {
+				Vec3 o = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(rad * (0.7 + r.nextDouble() * 0.4));
+				YamiFx.flame(c.level, at.add(o), 1, 0.05, false);
+			}
+			if (s.t % 2 == 0) {
+				YamiFx.spark(c.level, at, 2, rad * 0.6, 0.02, false);
+			}
+			// son élément est arraché et aspiré dans la paume
+			if (e.engulfParticle() != null) {
+				for (int i = 0; i < 3; i++) {
+					Vec3 o = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(rad);
+					Vec3 from = at.add(o);
+					Vec3 v = palm.subtract(from).scale(0.12);
+					c.level.sendParticles(e.engulfParticle(), from.x, from.y, from.z, 0, v.x, v.y, v.z, 1.0);
+				}
+			}
+			YamiFx.charge(c.level, palm, 0.9, 2, false);
+			if (s.t % 6 == 0) {
+				YamiFx.sound(c.level, at, SoundEvents.BREEZE_INHALE, 0.9F, 0.45F + (float) k * 0.3F);
+				if (e.engulfSound() != null) {
+					YamiFx.sound(c.level, at, e.engulfSound(), 0.6F, 0.7F + (float) k * 0.5F);
+				}
+			}
+			if (s.t % 10 == 0) {
+				YamiFx.shake(c.level, mouth, 8, 1, 5);
+			}
+			if (s.progress >= 1.0) {
+				e.engulfEnd();
+				it.remove();
+				YamiAbilities.addStock(c.owner, 2.0 + s.startRadius);
+				YamiFx.dark(c.level, at, 10, 0.3, 0.04, false);
+				YamiFx.sound(c.level, at, SoundEvents.SCULK_CATALYST_HIT, 1.2F, 0.5F);
+				YamiFx.sound(c.level, at, SoundEvents.WARDEN_SONIC_BOOM, 0.4F, 1.6F);
+			}
 		}
 	}
 
@@ -339,11 +503,23 @@ final class Kurouzu {
 		if (c.phase == Phase.CLOSING) {
 			return;
 		}
+		if (!c.swallows.isEmpty()) {
+			// le tourbillon reste ouvert jusqu'à ce que les attaques happées soient englouties
+			c.closeAfterSwallow = true;
+			if (c.phase != Phase.PUNCH) {
+				c.phase(Phase.EMPTY);
+			}
+			return;
+		}
 		c.phase(Phase.CLOSING);
 		YamiFx.sound(c.level, palm(c.owner), SoundEvents.SCULK_CATALYST_BREAK, 0.8F, 1.2F);
 	}
 
 	private static void finish(Cast c) {
+		for (Swallow s : c.swallows) {
+			s.attack.engulfEnd();   // tourbillon interrompu : ce qui était happé est perdu dans les ténèbres
+		}
+		c.swallows.clear();
 		for (ZushiDisplay d : c.discs) {
 			if (d != null) {
 				d.remove();
@@ -415,6 +591,15 @@ final class Kurouzu {
 				return d.normalize();
 			}
 		}
+		// une attaque happée qui arrive encore : le tourbillon se tourne vers elle
+		for (Swallow s : c.swallows) {
+			if (!s.atMouth) {
+				Vec3 d = s.attack.position().subtract(palm(c.owner));
+				if (d.lengthSqr() > 1.0E-4) {
+					return d.normalize();
+				}
+			}
+		}
 		return c.owner.getLookAngle();
 	}
 
@@ -475,6 +660,10 @@ final class Kurouzu {
 		if (c == null) {
 			return false;
 		}
+		for (Swallow s : c.swallows) {
+			s.attack.engulfEnd();
+		}
+		c.swallows.clear();
 		for (ZushiDisplay d : c.discs) {
 			if (d != null) {
 				d.remove();
@@ -486,6 +675,9 @@ final class Kurouzu {
 
 	static void cleanupAll() {
 		for (Cast c : CASTS.values()) {
+			for (Swallow s : c.swallows) {
+				s.attack.engulfEnd();
+			}
 			for (ZushiDisplay d : c.discs) {
 				if (d != null) {
 					d.remove();
