@@ -4,7 +4,7 @@
  *   java tools/MakeYamiTextures.java        (depuis la racine du projet)
  *
  * Produit :
- *   - textures/item/yami_yami_no_mi.png        le fruit (16 x 16) : violet sombre à spirales, tige recourbée
+ *   - textures/item/yami_yami_no_mi.png        le fruit : le logo tools/yami/logo_yami_yami_no_mi.png, recadré et réduit
  *   - textures/gui/fruit/yami_0..3.png         icônes des techniques (Kurouzu, Black Hole, Liberation, Black World)
  *   - textures/particle/yami_*.png             particules (masse de ténèbres, aspiration, éclat violet) 16 x 16
  *   - particles/yami_*.json                    listes d'images des particules
@@ -115,188 +115,57 @@ public class MakeYamiTextures {
 
 	// ------------------------------------------------------------------ fruit
 
+	/** Taille de la texture du fruit (puissance de deux). */
+	static final int FRUIT_SIZE = 128;
+
 	/**
-	 * Le fruit (64 x 64), d'après le logo fourni : une baie ronde violet vif faite de lobes en goutte (pointe vers le
-	 * haut à droite), chacun marqué d'une spirale sombre et d'un reflet, cernés de violet très foncé ; trois feuilles
-	 * vertes au sommet (une à gauche, une petite au centre, une longue qui se recourbe vers la droite).
+	 * Le fruit : le logo fourni (tools/yami/logo_yami_yami_no_mi.png, fond déjà transparent) n'est PAS redessiné : il est
+	 * seulement recadré sur sa partie visible, centré dans un carré et réduit en FRUIT_SIZE x FRUIT_SIZE (moyenne des
+	 * pixels, puis alpha net : les objets de Minecraft n'ont pas de transparence partielle).
 	 */
 	static void fruit() throws Exception {
-		int n = 64;
-		int[] img = new int[n * n];
-		double[] base = {0.6, 0.12, 0.76}, light = {0.76, 0.3, 0.9}, hi = {0.96, 0.75, 1.0}, shade = {0.4, 0.05, 0.56};
-		double[] line = {0.2, 0.02, 0.29};
-		// feuilles (derrière les lobes du haut)
-		leaf(img, n, 31, 21, 6, 15, 14, 21, 5.5);      // gauche
-		leaf(img, n, 31, 17, 27, 2, 24, 9, 4.0);       // centre
-		leaf(img, n, 32, 18, 59, 25, 49, 3, 5.5);      // longue, vers la droite
-		stem(img, n);
-		// lobes, du fond (haut) vers l'avant (bas)
-		double cx = 32, cy = 40, R = 23.0;
-		double[][] lobes = {
-				{27, 23, 6.5}, {40, 22, 6.5}, {51, 27, 5},
-				{14, 32, 6.5}, {26, 31, 7.5}, {39, 32, 7.5}, {51, 35, 6.5},
-				{10, 41, 5.5}, {21, 41, 7.5}, {34, 41, 8}, {47, 43, 7.5}, {56, 44, 4.5},
-				{15, 51, 7}, {28, 51, 8}, {41, 52, 8}, {53, 51, 5.5},
-				{22, 58, 6.5}, {35, 59, 6.5}, {47, 58, 6}};
-		// spirale « @ » (1 = trait sombre), posée sur la partie visible de chaque lobe
-		int[][] spiral = {
-				{0, 1, 1, 1, 0},
-				{1, 0, 0, 0, 1},
-				{1, 0, 1, 0, 1},
-				{1, 0, 1, 1, 0},
-				{0, 1, 0, 0, 0}};
-		int[][] spiralSmall = {
-				{1, 1, 1},
-				{1, 0, 1},
-				{1, 1, 0}};
-		// propriétaire de chaque pixel (indice du lobe visible, -1 : rien ou contour) : la spirale et le reflet sont posés
-		// ensuite sur la partie VISIBLE de chaque lobe
-		int[] owner = new int[n * n];
-		java.util.Arrays.fill(owner, -1);
-		for (int li = 0; li < lobes.length; li++) {
-			double[] l = lobes[li];
-			double lx = l[0], ly = l[1], lr = l[2];
-			double tip = Math.toRadians(-55);   // pointe de la goutte : vers le haut à droite
-			for (int y = 0; y < n; y++) {
-				for (int x = 0; x < n; x++) {
-					double px = x + 0.5, py = y + 0.5;
-					// la baie reste ronde
-					if (Math.hypot(px - cx, py - cy) > R) {
-						continue;
-					}
-					double dx = px - lx, dy = py - ly, d = Math.hypot(dx, dy);
-					double a = Math.atan2(dy, dx);
-					double bulge = Math.pow(Math.max(0, Math.cos(a - tip)), 10) * 0.75;
-					double edge = lr * (1 + bulge);
-					if (d > edge) {
-						continue;
-					}
-					int idx = y * n + x;
-					if (d > edge - 1.15) {
-						img[idx] = argb(1, line);
-						owner[idx] = -1;
-						continue;
-					}
-					owner[idx] = li;
-					// volume : clair en haut à gauche, sombre en bas à droite
-					double lit = 0.5 - (dx * 0.55 + dy * 0.85) / (lr * 2.0);
-					double[] c = lit > 0.55 ? mix(base, light, (lit - 0.55) * 2.2) : mix(shade, base, Math.min(1, lit * 1.8 + 0.1));
-					img[idx] = argb(1, c);
+		BufferedImage logo = ImageIO.read(Path.of(System.getProperty("user.dir")).resolve("tools/yami/logo_yami_yami_no_mi.png").toFile());
+		int minX = logo.getWidth(), minY = logo.getHeight(), maxX = -1, maxY = -1;
+		for (int y = 0; y < logo.getHeight(); y++) {
+			for (int x = 0; x < logo.getWidth(); x++) {
+				if ((logo.getRGB(x, y) >>> 24) > 16) {
+					minX = Math.min(minX, x);
+					minY = Math.min(minY, y);
+					maxX = Math.max(maxX, x);
+					maxY = Math.max(maxY, y);
 				}
 			}
 		}
-		for (int li = 0; li < lobes.length; li++) {
-			double sumX = 0, sumY = 0;
-			int count = 0;
-			for (int y = 0; y < n; y++) {
-				for (int x = 0; x < n; x++) {
-					if (owner[y * n + x] == li) {
-						sumX += x;
-						sumY += y;
-						count++;
+		int side = Math.max(maxX - minX + 1, maxY - minY + 1);
+		int ox = minX - (side - (maxX - minX + 1)) / 2, oy = minY - (side - (maxY - minY + 1)) / 2;
+		BufferedImage out = new BufferedImage(FRUIT_SIZE, FRUIT_SIZE, BufferedImage.TYPE_INT_ARGB);
+		double cell = side / (double) FRUIT_SIZE;
+		for (int y = 0; y < FRUIT_SIZE; y++) {
+			for (int x = 0; x < FRUIT_SIZE; x++) {
+				// moyenne de la zone source (couleurs pondérées par l'alpha)
+				double a = 0, r = 0, g = 0, b = 0;
+				int n = 0;
+				for (int sy = (int) Math.floor(oy + y * cell); sy < (int) Math.floor(oy + (y + 1) * cell); sy++) {
+					for (int sx = (int) Math.floor(ox + x * cell); sx < (int) Math.floor(ox + (x + 1) * cell); sx++) {
+						n++;
+						if (sx < 0 || sy < 0 || sx >= logo.getWidth() || sy >= logo.getHeight()) {
+							continue;
+						}
+						int c = logo.getRGB(sx, sy);
+						double ca = (c >>> 24) / 255.0;
+						a += ca;
+						r += ((c >> 16) & 255) * ca;
+						g += ((c >> 8) & 255) * ca;
+						b += (c & 255) * ca;
 					}
 				}
-			}
-			if (count < 8) {
-				continue;
-			}
-			double mx = sumX / count, my = sumY / count;
-			int[][] sp = count >= 40 ? spiral : spiralSmall;
-			int sx = (int) Math.round(mx + 0.4 - sp.length / 2.0), sy = (int) Math.round(my + 0.2 - sp.length / 2.0);
-			for (int yy = 0; yy < sp.length; yy++) {
-				for (int xx = 0; xx < sp.length; xx++) {
-					int x = sx + xx, y = sy + yy;
-					if (sp[yy][xx] == 1 && x >= 0 && y >= 0 && x < n && y < n && owner[y * n + x] == li) {
-						img[y * n + x] = argb(1, line);
-					}
-				}
-			}
-			// reflet : petit trait clair en haut à gauche de la partie visible
-			int hx = (int) Math.round(mx - sp.length / 2.0 - 1.5), hy = (int) Math.round(my - sp.length / 2.0 - 1.0);
-			int[][] glint = {{0, 1}, {1, 0}, {2, 0}, {0, 2}};
-			for (int[] g : glint) {
-				int x = hx + g[0], y = hy + g[1];
-				if (x >= 0 && y >= 0 && x < n && y < n && owner[y * n + x] == li) {
-					img[y * n + x] = argb(1, g[1] == 2 ? mix(hi, light, 0.5) : hi);
-				}
-			}
-		}
-		// contour extérieur sombre
-		int[] out = img.clone();
-		int outline = argb(1, 0.13, 0.01, 0.18);
-		for (int y = 0; y < n; y++) {
-			for (int x = 0; x < n; x++) {
-				if ((img[y * n + x] >>> 24) != 0) {
+				if (n == 0 || a / n < 0.5) {
 					continue;
 				}
-				boolean near = false;
-				for (int[] o : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-					int xx = x + o[0], yy = y + o[1];
-					if (xx >= 0 && yy >= 0 && xx < n && yy < n && (img[yy * n + xx] >>> 24) != 0) {
-						near = true;
-					}
-				}
-				if (near) {
-					out[y * n + x] = outline;
-				}
+				out.setRGB(x, y, 0xFF000000 | (int) Math.round(r / a) << 16 | (int) Math.round(g / a) << 8 | (int) Math.round(b / a));
 			}
 		}
-		BufferedImage bi = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
-		bi.setRGB(0, 0, n, n, out, 0, n);
-		save(bi, ITEM_TEX.resolve("yami_yami_no_mi.png"));
-	}
-
-	static void set(int[] img, int n, int x, int y, int c) {
-		if (x >= 0 && y >= 0 && x < n && y < n && (img[y * n + x] >>> 24) != 0) {
-			img[y * n + x] = c;
-		}
-	}
-
-	/** Feuille le long d'une courbe de Bézier (x0,y0) -> (x1,y1), point de contrôle (qx,qy) : clair dessus, nervure. */
-	static void leaf(int[] img, int n, double x0, double y0, double x1, double y1, double qx, double qy, double width) {
-		double[] dark = {0.12, 0.33, 0.05}, base = {0.27, 0.6, 0.12}, light = {0.55, 0.85, 0.25}, vein = {0.18, 0.45, 0.08};
-		int steps = 160;
-		for (int y = 0; y < n; y++) {
-			for (int x = 0; x < n; x++) {
-				double px = x + 0.5, py = y + 0.5;
-				double best = 1e9, side = 0, bt = 0;
-				for (int i = 0; i <= steps; i++) {
-					double t = i / (double) steps, u = 1 - t;
-					double bx = u * u * x0 + 2 * u * t * qx + t * t * x1, by = u * u * y0 + 2 * u * t * qy + t * t * y1;
-					double d = Math.hypot(px - bx, py - by);
-					if (d < best) {
-						best = d;
-						bt = t;
-						double tx = 2 * u * (qx - x0) + 2 * t * (x1 - qx), ty = 2 * u * (qy - y0) + 2 * t * (y1 - qy);
-						side = (px - bx) * -ty + (py - by) * tx;   // signe : côté de la courbe
-					}
-				}
-				double w = width * Math.pow(Math.sin(Math.PI * Math.min(1, bt * 1.08 + 0.04)), 0.8);
-				if (best > w) {
-					continue;
-				}
-				double[] c;
-				if (best > w - 1.0) {
-					c = new double[] {0.07, 0.17, 0.03};
-				} else if (best < 0.6 && bt > 0.12 && bt < 0.85) {
-					c = vein;
-				} else {
-					c = side < 0 ? mix(base, light, 1 - best / w) : mix(dark, base, 0.4 + 0.6 * (1 - best / w));
-				}
-				img[y * n + x] = argb(1, c);
-			}
-		}
-	}
-
-	/** Petite tige au centre, d'où partent les feuilles. */
-	static void stem(int[] img, int n) {
-		int c = argb(1, 0.2, 0.45, 0.08), o = argb(1, 0.07, 0.17, 0.03);
-		for (int y = 14; y <= 21; y++) {
-			img[y * n + 30] = o;
-			img[y * n + 31] = c;
-			img[y * n + 32] = c;
-			img[y * n + 33] = o;
-		}
+		save(out, ITEM_TEX.resolve("yami_yami_no_mi.png"));
 	}
 
 	// ------------------------------------------------------------------ icônes des techniques
