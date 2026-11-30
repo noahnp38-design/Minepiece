@@ -561,7 +561,7 @@ public class ProfileScreen extends Screen {
 		String name = fruit.displayName();
 		float nameScale = Math.min(1.3F, IW / (float) this.font.width(name));
 		UiUtil.centeredScaled(g, this.font, name, cx, py + 103, nameScale, INK, false);
-		if (fruit.isLogia()) {
+		if (fruit.isLogiaType()) {
 			valueRow(g, x0, x1, py + 115, "TYPE", "Logia");
 		}
 

@@ -56,6 +56,15 @@ public abstract class LivingEntityMixin {
 		return minepiece.noah.ability.giraffe.GiraffeAbilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
 	}
 
+	/** Yami Yami no Mi : les ténèbres attirent tout, même la douleur (dégâts reçus x painMultiplier, config). */
+	@ModifyVariable(
+			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+			at = @At("HEAD"),
+			argsOnly = true)
+	private float minepiece$yamiPain(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.ability.yami.YamiAbilities.modifyDamage((LivingEntity) (Object) this, source, amount);
+	}
+
 	/** Stats du joueur attaquant (Épée, Pistolet, Fruit, Mêlée), voir stats/StatSystem. */
 	@ModifyVariable(
 			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",

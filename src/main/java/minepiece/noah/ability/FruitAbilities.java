@@ -44,6 +44,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.gura.GuraAbilities.init();
 		minepiece.noah.ability.phoenix.PhoenixAbilities.init();
 		minepiece.noah.ability.moku.MokuAbilities.init();
+		minepiece.noah.ability.yami.YamiAbilities.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -57,6 +58,8 @@ public final class FruitAbilities {
 					MeraAbilities.tickPassive(player);
 				} else if (fruit == DevilFruit.MOKU_MOKU_NO_MI) {
 					minepiece.noah.ability.moku.MokuAbilities.tickPassive(player);
+				} else if (fruit == DevilFruit.YAMI_YAMI_NO_MI) {
+					minepiece.noah.ability.yami.YamiAbilities.tickPassive(player);
 				}
 			}
 			MeraAbilities.tick(server);
@@ -100,6 +103,7 @@ public final class FruitAbilities {
 			minepiece.noah.ability.bara.BaraAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.gura.GuraAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.moku.MokuAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.yami.YamiAbilities.disconnect(handler.getPlayer());
 		});
 	}
 
@@ -142,7 +146,9 @@ public final class FruitAbilities {
 			return;   // KO (Défibrillateur) : aucune attaque
 		}
 		if (DemonCurse.isSuppressed(player)) {
-			player.sendSystemMessage(Component.literal("Malédiction du Démon : ton fruit est scellé sous l'eau."), true);
+			player.sendSystemMessage(Component.literal(minepiece.noah.ability.yami.YamiSeal.isSealed(player.getUUID())
+					? "§5Ton fruit est scellé par les ténèbres : encore " + minepiece.noah.ability.yami.YamiSeal.secondsLeft(player) + " s"
+					: "Malédiction du Démon : ton fruit est scellé sous l'eau."), true);
 			return;
 		}
 
@@ -168,6 +174,7 @@ public final class FruitAbilities {
 			case GURA_GURA_NO_MI -> minepiece.noah.ability.gura.GuraAbilities.cast(player, level, slot);
 			case TORI_TORI_NO_MI_PHOENIX -> minepiece.noah.ability.phoenix.PhoenixAbilities.cast(player, level, slot);
 			case MOKU_MOKU_NO_MI -> minepiece.noah.ability.moku.MokuAbilities.cast(player, level, slot);
+			case YAMI_YAMI_NO_MI -> minepiece.noah.ability.yami.YamiAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
@@ -179,7 +186,8 @@ public final class FruitAbilities {
 					|| (fruit == DevilFruit.ISHI_ISHI_NO_MI && minepiece.noah.ability.ishi.IshiAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.BARA_BARA_NO_MI && minepiece.noah.ability.bara.BaraAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX && minepiece.noah.ability.phoenix.PhoenixAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.MOKU_MOKU_NO_MI && minepiece.noah.ability.moku.MokuAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.MOKU_MOKU_NO_MI && minepiece.noah.ability.moku.MokuAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.YAMI_YAMI_NO_MI && minepiece.noah.ability.yami.YamiAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
@@ -226,6 +234,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.bara.BaraAbilities.forget(player);
 		minepiece.noah.ability.phoenix.PhoenixAbilities.cancel(player);
 		minepiece.noah.ability.moku.MokuAbilities.forget(player);
+		minepiece.noah.ability.yami.YamiAbilities.forget(player);
 	}
 
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */

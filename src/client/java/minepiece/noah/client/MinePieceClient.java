@@ -79,6 +79,10 @@ public class MinePieceClient implements ClientModInitializer {
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_TRAIL, minepiece.noah.client.moku.SmokeParticle.Trail::new);
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_WISP, minepiece.noah.client.moku.SmokeParticle.Wisp::new);
 		particles.register(minepiece.noah.particle.ModParticles.MOKU_CHARGE, minepiece.noah.client.moku.SmokeParticle.Charge::new);
+		// Yami Yami no Mi : ténèbres (textures : tools/MakeYamiTextures.java)
+		particles.register(minepiece.noah.particle.ModParticles.YAMI_DARK, minepiece.noah.client.yami.DarkParticle.Dark::new);
+		particles.register(minepiece.noah.particle.ModParticles.YAMI_CHARGE, minepiece.noah.client.yami.DarkParticle.Charge::new);
+		particles.register(minepiece.noah.particle.ModParticles.YAMI_SPARK, minepiece.noah.client.yami.DarkParticle.Spark::new);
 		// Haki
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_BOLT, minepiece.noah.client.haki.HakiParticle.Bolt::new);
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_ARC, minepiece.noah.client.haki.HakiParticle.Arc::new);

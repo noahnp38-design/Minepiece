@@ -152,6 +152,10 @@ public final class LogiaProtection {
 		if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
+		// Yami Yami no Mi : les ténèbres de Barbe Noire attirent le vrai corps du Logia (coup ou technique au contact).
+		if (minepiece.noah.ability.yami.YamiAbilities.touches(source)) {
+			return false;
+		}
 		boolean physical = source.is(DamageTypeTags.IS_PROJECTILE) || source.getDirectEntity() instanceof LivingEntity;
 		if (!physical || isFruitAttack(source)) {
 			return false;

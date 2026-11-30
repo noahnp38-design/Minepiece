@@ -371,6 +371,7 @@ public final class BaraAbilities {
 			Integer flags = ap.getAttached(ModAttachments.HAKI_FLAGS);
 			if (flags != null && (flags & 1) != 0) return amount;                // Haki de l'Armement : touche le vrai corps
 		}
+		if (minepiece.noah.ability.yami.YamiAbilities.touches(source)) return amount;   // ténèbres du Yami Yami no Mi : vrai corps
 		// la lame passe entre les morceaux : le corps se sépare un instant
 		level.sendParticles(RED, p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.3, 0.3, 0.3, 0.0);
 		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8F, 1.6F);
