@@ -139,10 +139,10 @@ final class BlackWorld {
 			w.orb.setTransform(0, 1, 0, (t * 9) % 360, 1.1 + 0.18 * Math.sin(t * 0.4), 0.0, 8);
 		}
 		// tourbillon géant, voile de ténèbres et cercle au sol
-		YamiFx.vortex(level, w.core, radius * 0.55, radius * 0.35, 10, t * 0.22, true);
-		YamiFx.vortex(level, w.core, 2.2, 1.0, 5, -t * 0.5, true);
-		YamiFx.dark(level, w.core, 3, 0.5, 0.01, true);
-		for (int i = 0; i < 6; i++) {
+		YamiFx.vortex(level, w.core, radius * 0.55, radius * 0.35, 6, t * 0.22, true);
+		YamiFx.vortex(level, w.core, 2.2, 1.0, 3, -t * 0.5, true);
+		YamiFx.dark(level, w.core, 2, 0.5, 0.01, true);
+		for (int i = 0; i < 4; i++) {
 			Vec3 off = new Vec3(r.nextDouble() - 0.5, (r.nextDouble() - 0.5) * 0.7, r.nextDouble() - 0.5).normalize().scale(radius * (0.3 + r.nextDouble() * 0.7));
 			// chaque volute dérive vers la singularité
 			YamiFx.velocity(level, ModParticles.YAMI_DARK, w.core.add(off), off.normalize().scale(-0.12), true);
@@ -202,7 +202,7 @@ final class BlackWorld {
 		YamiFx.sound(level, w.core, SoundEvents.WARDEN_SONIC_BOOM, 2.0F, 0.35F);
 		YamiFx.shake(level, w.core, radius * 2.5, 4, 22);
 		// sphère de ténèbres qui explose
-		for (int i = 0; i < 70; i++) {
+		for (int i = 0; i < 50; i++) {
 			Vec3 v = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(0.35 + r.nextDouble() * 0.5);
 			YamiFx.velocity(level, i % 4 == 0 ? ModParticles.YAMI_SPARK : ModParticles.YAMI_DARK, w.core, v, true);
 		}

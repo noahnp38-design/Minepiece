@@ -201,6 +201,9 @@ final class Kurouzu {
 		t.setDeltaMovement(Vec3.ZERO);
 		YamiAbilities.sync(t);
 		YamiAbilities.hurt(c.level, c.owner, t, c.damage);
+		// la cible reste dans la main : pas de recul après l'étranglement
+		t.setDeltaMovement(Vec3.ZERO);
+		YamiAbilities.sync(t);
 		YamiAbilities.seal(t, cfg.kurouzuSealTicks, c.owner);
 		t.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 2, false, true, true));
 		if (t instanceof ServerPlayer) {

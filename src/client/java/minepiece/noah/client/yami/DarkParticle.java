@@ -49,8 +49,8 @@ public class DarkParticle extends SingleQuadParticle {
 				this.xd = xd; this.yd = yd; this.zd = zd;
 				this.friction = 0.9F;
 				this.lifetime = 22 + this.random.nextInt(20);
-				this.baseSize = 0.18F + r * 0.2F;
-				this.growth = 1.9F + this.random.nextFloat() * 0.6F;
+				this.baseSize = 0.13F + r * 0.15F;
+				this.growth = 1.7F + this.random.nextFloat() * 0.4F;
 				this.spin = (this.random.nextFloat() - 0.5F) * 0.08F;
 				this.maxAlpha = 0.9F + this.random.nextFloat() * 0.08F;
 				float shade = 0.85F + this.random.nextFloat() * 0.15F;
