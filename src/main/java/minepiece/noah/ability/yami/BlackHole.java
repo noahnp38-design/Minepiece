@@ -120,6 +120,7 @@ final class BlackHole {
 				}
 				visuals(h, r);
 				engulf(h, r, cfg);
+				YamiAura.keep(h.owner, 20);
 			} finally {
 				YamiFx.caster(null);
 			}

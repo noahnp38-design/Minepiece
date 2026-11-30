@@ -43,6 +43,10 @@ public final class YamiConfig {
 	public int touchSealRetrigger = 100;
 	/** Volutes de ténèbres autour des pieds du joueur. */
 	public boolean darkAura = true;
+	/** Aura de fumée noire autour du corps et au-dessus quand le joueur utilise une technique. */
+	public boolean attackAura = true;
+	/** L'aura reste ce nombre de ticks après le lancement (et tant que la technique est en cours). */
+	public int attackAuraTicks = 40;
 
 	// ---- W : Kurouzu (main gauche : tourbillon noir qui aspire la cible jusqu'au bras, puis coup de poing du droit)
 	public double kurouzuRange = 20.0;
@@ -170,6 +174,7 @@ public final class YamiConfig {
 		hakiMultiplier = clamp(hakiMultiplier, 1.0, 3.0);
 		painMultiplier = clamp(painMultiplier, 1.0, 2.0);
 		touchSealTicks = (int) clamp(touchSealTicks, 0, 400);
+		attackAuraTicks = (int) clamp(attackAuraTicks, 0, 600);
 		touchSealRetrigger = (int) clamp(touchSealRetrigger, 0, 1200);
 		kurouzuRange = clamp(kurouzuRange, 3, 40);
 		kurouzuAimRadius = clamp(kurouzuAimRadius, 0.3, 4);

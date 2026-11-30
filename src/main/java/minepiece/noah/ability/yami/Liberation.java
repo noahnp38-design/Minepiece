@@ -153,6 +153,7 @@ final class Liberation {
 		if (!YamiAbilities.active(v.owner, v.level)) {
 			return false;
 		}
+		YamiAura.keep(v.owner, 20);
 		v.age++;
 		ServerPlayer p = v.owner;
 		Vec3 look = p.getLookAngle();

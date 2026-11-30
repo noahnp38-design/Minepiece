@@ -146,6 +146,15 @@ public final class ModAttachments {
 	);
 
 	/**
+	 * Yami Yami no Mi : aura de ténèbres (fumée noire autour du corps et au-dessus) visible jusqu'à ce temps de jeu
+	 * (voir ability/yami/YamiAura). Non sauvegardée, synchronisée à tous les clients, qui dessinent la fumée eux-mêmes.
+	 */
+	public static final AttachmentType<Long> YAMI_AURA = AttachmentRegistry.<Long>create(
+			MinePiece.id("yami_aura"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
 	 * Moku Moku no Mi, effet Logia : dernier coup qui a traversé le corps de fumée (temps de jeu * 4 + partie touchée, voir
 	 * ability/moku/MokuLogia). Non sauvegardé, synchronisé à tous les clients (la partie se dissout puis se reforme).
 	 */

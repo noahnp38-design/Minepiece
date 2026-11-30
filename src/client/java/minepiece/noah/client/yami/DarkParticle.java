@@ -15,12 +15,13 @@ import net.minecraft.util.RandomSource;
  *            les ténèbres restent noires jusqu'au bout) ;
  * - Charge : part de position + vitesse et est aspirée vers la position (ténèbres qui rentrent dans la main) ;
  * - Spark  : grains gris qui s'éparpillent et s'éteignent ;
+ * - Smoke  : grosse fumée noire en lobes (aura) qui gonfle, monte lentement puis se résorbe ;
  * - Flame  : flamme noire qui monte en ondulant ; ses images se jouent dans l'ordre (naissance, langue déchiquetée,
  *            dislocation en grain).
  * Les textures portent déjà la couleur (tools/MakeYamiTextures.java).
  */
 public class DarkParticle extends SingleQuadParticle {
-	private enum Kind { DARK, CHARGE, SPARK, FLAME }
+	private enum Kind { DARK, CHARGE, SPARK, FLAME, SMOKE }
 
 	private final Kind kind;
 	private final SpriteSet sprites;
@@ -71,6 +72,15 @@ public class DarkParticle extends SingleQuadParticle {
 				this.growth = 0.6F;
 				this.spin = (this.random.nextFloat() - 0.5F) * 0.3F;
 				this.maxAlpha = 1.0F;
+			}
+			case SMOKE -> {
+				this.xd = xd; this.yd = yd; this.zd = zd;
+				this.friction = 0.95F;
+				this.lifetime = 48 + this.random.nextInt(30);
+				this.baseSize = 0.3F + r * 0.28F;
+				this.growth = 2.3F + this.random.nextFloat() * 0.8F;   // gonfle en montant : la colonne s'élargit en haut
+				this.spin = (this.random.nextFloat() - 0.5F) * 0.025F;
+				this.maxAlpha = 0.97F;
 			}
 			case FLAME -> {
 				this.xd = xd; this.yd = yd; this.zd = zd;
@@ -129,6 +139,16 @@ public class DarkParticle extends SingleQuadParticle {
 				this.quadSize = this.baseSize * (1.0F + (this.growth - 1.0F) * swell) * (1.0F - 0.6F * out);
 				this.alpha = this.maxAlpha * (1.0F - out * out);
 			}
+			case SMOKE -> {
+				// gonfle vite puis lentement, monte et dérive ; reste opaque puis se résorbe en rétrécissant
+				this.yd += 0.003;
+				this.xd += Math.sin(this.age * 0.12F + this.sway) * 0.0015;
+				this.zd += Math.cos(this.age * 0.12F + this.sway) * 0.0015;
+				float swell = 1.0F - (1.0F - life) * (1.0F - life);
+				float out = life < 0.72F ? 0.0F : (life - 0.72F) / 0.28F;
+				this.quadSize = this.baseSize * (1.0F + (this.growth - 1.0F) * swell) * (1.0F - 0.4F * out);
+				this.alpha = this.maxAlpha * (1.0F - out * out);
+			}
 			case FLAME -> {
 				// monte en ondulant, les images défilent (naissance -> langue -> dislocation)
 				this.setSpriteFromAge(this.sprites);
@@ -182,6 +202,12 @@ public class DarkParticle extends SingleQuadParticle {
 	public static final class Charge extends Base {
 		public Charge(SpriteSet sprites) {
 			super(sprites, Kind.CHARGE);
+		}
+	}
+
+	public static final class Smoke extends Base {
+		public Smoke(SpriteSet sprites) {
+			super(sprites, Kind.SMOKE);
 		}
 	}
 

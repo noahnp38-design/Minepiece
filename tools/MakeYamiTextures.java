@@ -371,10 +371,65 @@ public class MakeYamiTextures {
 			}
 			save(img, PARTICLE_TEX.resolve("yami_spark_" + i + ".png"));
 		}
+		smoke();
 		list("yami_dark", 6);
+		list("yami_smoke", 6);
 		list("yami_flame", 8);
 		list("yami_charge", 2);
 		list("yami_spark", 3);
+	}
+
+	/**
+	 * Fumée noire de l'aura (32 x 32, 6 variantes), comme la colonne de ténèbres qui s'élève derrière Barbe Noire dans
+	 * l'animé : nuage en lobes arrondis, noir-gris, chaque lobe éclairé en haut à gauche, creux plus sombres entre les
+	 * lobes, bord net légèrement adouci.
+	 */
+	static void smoke() throws Exception {
+		int n = 32;
+		double[] base = {0.085, 0.085, 0.095}, light = {0.17, 0.17, 0.19}, lighter = {0.25, 0.25, 0.28}, crease = {0.035, 0.035, 0.04};
+		for (int v = 0; v < 6; v++) {
+			Random rnd = new Random(1200 + v * 7);
+			int lobes = 5 + rnd.nextInt(3);
+			double[][] c = new double[lobes][3];
+			for (int i = 0; i < lobes; i++) {
+				double a = rnd.nextDouble() * Math.PI * 2, d = i == 0 ? 0 : 4 + rnd.nextDouble() * 5;
+				c[i][0] = 16 + Math.cos(a) * d;
+				c[i][1] = 17 + Math.sin(a) * d * 0.8;
+				c[i][2] = i == 0 ? 8.5 : 4.5 + rnd.nextDouble() * 3.0;
+			}
+			BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double px = x + 0.5, py = y + 0.5;
+					int best = -1, second = -1;
+					double bv = -1e9, sv = -1e9;
+					for (int i = 0; i < lobes; i++) {
+						double val = c[i][2] - Math.hypot(px - c[i][0], py - c[i][1]);
+						if (val > bv) {
+							sv = bv;
+							second = best;
+							bv = val;
+							best = i;
+						} else if (val > sv) {
+							sv = val;
+							second = i;
+						}
+					}
+					if (bv < 0) {
+						continue;
+					}
+					double dx = (px - c[best][0]) / c[best][2], dy = (py - c[best][1]) / c[best][2];
+					double lit = -(dx * 0.6 + dy * 0.8);                 // éclairé en haut à gauche
+					double[] col = lit > 0.2 ? mix(light, lighter, smooth(0.45, 0.85, lit)) : mix(base, light, smooth(-0.2, 0.2, lit));
+					if (second >= 0 && sv > -0.8 && Math.abs(bv - sv) < 0.55) {
+						col = mix(crease, base, 0.35);                    // creux entre deux lobes
+					}
+					double a = bv < 0.8 ? 0.55 + 0.45 * bv / 0.8 : 1.0;  // bord légèrement adouci
+					px(img, x, y, argb(a, col));
+				}
+			}
+			save(img, PARTICLE_TEX.resolve("yami_smoke_" + v + ".png"));
+		}
 	}
 
 	static void list(String name, int n) throws Exception {

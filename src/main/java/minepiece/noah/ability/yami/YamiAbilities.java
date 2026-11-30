@@ -84,6 +84,7 @@ public final class YamiAbilities {
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p) {
 				disconnect(p);   // mort : techniques coupées, réserve vidée, sceau effacé
+				YamiAura.clear(p);
 			}
 		});
 	}
@@ -117,6 +118,7 @@ public final class YamiAbilities {
 		}
 		if (ok) {
 			FruitAbilities.startCooldown(player, slot, c.cooldowns[slot]);
+			YamiAura.start(player);   // fumée noire autour du corps et au-dessus
 		}
 		return ok;
 	}

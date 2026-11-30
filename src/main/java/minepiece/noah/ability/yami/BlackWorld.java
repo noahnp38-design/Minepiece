@@ -83,6 +83,7 @@ final class BlackWorld {
 					end(w);
 					continue;
 				}
+				YamiAura.keep(w.owner, 20);
 				int charge = cfg.blackWorldChargeTicks;
 				int active = charge + cfg.blackWorldTicks;
 				if (w.age <= charge) {

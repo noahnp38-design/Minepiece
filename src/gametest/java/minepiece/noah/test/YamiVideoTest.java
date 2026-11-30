@@ -139,6 +139,14 @@ public class YamiVideoTest implements FabricClientGameTest {
 				engulfClip(ctx, server, "7_kurouzu_contre_oiseau_de_glace", false);
 			}
 
+			if (ONLY.contains("8")) {
+				// aura de ténèbres : caméra basse, de face en diagonale (comme Barbe Noire dans l'animé) pendant un Kurouzu
+				reset(ctx, server);
+				summon(server, "~ ~ ~11", 40);
+				camera(ctx, cx + 3.0, cy + 0.8, cz + 4.4, cx, cy + 2.6, cz);
+				clip(ctx, server, "8_aura_de_tenebres", 0, 10, 80);
+			}
+
 			if (ONLY.contains("5")) {
 				// 1re personne, comme en jeu : main gauche et tourbillon, coup de poing du bras droit (HUD affiché : mains)
 				TestCamera.active = false;

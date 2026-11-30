@@ -162,6 +162,7 @@ final class Kurouzu {
 					}
 				}
 				if (CASTS.get(p.getUUID()) == c) {
+					YamiAura.keep(p, 20);   // la fumée noire reste tant que le tourbillon est là
 					// attaques de fruit qui arrivent : happées tant que le tourbillon est ouvert
 					if (vortexOpen(c)) {
 						catchAttacks(c, cfg);

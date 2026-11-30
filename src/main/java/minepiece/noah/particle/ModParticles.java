@@ -106,6 +106,8 @@ public final class ModParticles {
 	public static final SimpleParticleType YAMI_SPARK = register("yami_spark");
 	/** Flamme noire déchiquetée qui monte, ondule et se disloque en grain (ténèbres qui s'échappent du corps). */
 	public static final SimpleParticleType YAMI_FLAME = register("yami_flame");
+	/** Grosse fumée noire en lobes qui gonfle et monte lentement (aura de ténèbres autour du corps et au-dessus). */
+	public static final SimpleParticleType YAMI_SMOKE = register("yami_smoke");
 
 	// ---- Tori Tori no Mi, modèle Phénix
 	/** Plume lumineuse bleue qui flotte (régénération, envol). */
