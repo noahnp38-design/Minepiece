@@ -90,6 +90,12 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		if (moku != null) {
 			state.setData(RaceRenderData.MOKU_TIME, mokuTime);
 		}
+		// Yami Yami no Mi : pose animée (main gauche du Kurouzu, coup de poing)
+		Long yami = entity.getAttached(ModAttachments.YAMI_POSE);
+		state.setData(RaceRenderData.YAMI_POSE, yami == null ? 0 : (int) (yami & 7L));
+		if (yami != null) {
+			state.setData(RaceRenderData.YAMI_TIME, (float) (entity.level().getGameTime() - (yami >> 3)) + partialTicks);
+		}
 		// effet Logia : parties du corps changées en fumée (coup traversé, bras ou jambes devenus fumée)
 		Long logia = entity.getAttached(ModAttachments.MOKU_LOGIA);
 		state.setData(RaceRenderData.MOKU_HIDE, minepiece.noah.client.moku.MokuAnim.hideMask(mokuPose, mokuTime,

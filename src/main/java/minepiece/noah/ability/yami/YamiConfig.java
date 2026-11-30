@@ -44,20 +44,26 @@ public final class YamiConfig {
 	/** Volutes de ténèbres autour des pieds du joueur. */
 	public boolean darkAura = true;
 
-	// ---- W : Kurouzu (vortex qui attire la cible, la saisit et scelle son fruit)
-	public double kurouzuRange = 18.0;
+	// ---- W : Kurouzu (main gauche : tourbillon noir qui aspire la cible jusqu'au bras, puis coup de poing du droit)
+	public double kurouzuRange = 20.0;
 	/** Tolérance de visée (rayon autour de la ligne de visée, blocs). */
 	public double kurouzuAimRadius = 1.6;
-	/** Vitesse de traction de la cible vers le joueur (blocs par tick). */
-	public double kurouzuPullSpeed = 1.15;
-	/** Durée maximale de la traction (ticks). */
-	public int kurouzuPullTicks = 24;
-	/** Dégâts à la saisie (étranglement). */
-	public double kurouzuDamage = 9.0;
-	/** Le fruit de la cible saisie est scellé pendant ce nombre de ticks. */
+	/** Vitesse maximale d'aspiration de la cible (blocs par tick). */
+	public double kurouzuPullSpeed = 1.2;
+	/** Durée maximale de l'aspiration (ticks) : au-delà, la cible est collée au bras là où elle est arrivée. */
+	public int kurouzuPullTicks = 30;
+	/** Temps pendant lequel la cible reste collée au bras gauche avant le coup de poing (ticks). */
+	public int kurouzuHoldTicks = 10;
+	/** Sans cible, le tourbillon tourne dans la main ce nombre de ticks puis se referme. */
+	public int kurouzuEmptyTicks = 16;
+	/** Taille du tourbillon (1 = environ 2,4 blocs de diamètre pour le grand disque ; 1,25 = 3 blocs). */
+	public double kurouzuVortexScale = 1.25;
+	/** Dégâts du coup de poing. */
+	public double kurouzuPunchDamage = 14.0;
+	/** Projection de la cible par le coup de poing (blocs par tick). */
+	public double kurouzuPunchKnockback = 2.0;
+	/** Le fruit de la cible collée au bras est scellé pendant ce nombre de ticks. */
 	public int kurouzuSealTicks = 100;
-	/** Les créatures proches de la ligne sont aussi attirées (plus faiblement) dans ce rayon autour du vortex. */
-	public double kurouzuSideRadius = 4.0;
 
 	// ---- X : Black Hole (les ténèbres s'étendent au sol et engloutissent tout)
 	public double blackHoleRadius = 8.0;
@@ -109,7 +115,7 @@ public final class YamiConfig {
 	/** Rayon autour de la singularité dans lequel les fruits sont scellés. */
 	public double blackWorldSealRadius = 5.0;
 
-	public int configVersion = 1;
+	public int configVersion = 2;
 
 	private static YamiConfig instance = new YamiConfig();
 
@@ -163,8 +169,11 @@ public final class YamiConfig {
 		kurouzuAimRadius = clamp(kurouzuAimRadius, 0.3, 4);
 		kurouzuPullSpeed = clamp(kurouzuPullSpeed, 0.2, 3);
 		kurouzuPullTicks = (int) clamp(kurouzuPullTicks, 4, 80);
+		kurouzuHoldTicks = (int) clamp(kurouzuHoldTicks, 0, 60);
+		kurouzuEmptyTicks = (int) clamp(kurouzuEmptyTicks, 2, 80);
+		kurouzuVortexScale = clamp(kurouzuVortexScale, 0.3, 3);
+		kurouzuPunchKnockback = clamp(kurouzuPunchKnockback, 0, 5);
 		kurouzuSealTicks = (int) clamp(kurouzuSealTicks, 0, 600);
-		kurouzuSideRadius = clamp(kurouzuSideRadius, 0, 10);
 		blackHoleRadius = clamp(blackHoleRadius, 2, 24);
 		blackHoleGrowTicks = (int) clamp(blackHoleGrowTicks, 1, 100);
 		blackHoleTicks = (int) clamp(blackHoleTicks, blackHoleGrowTicks + 10, 600);

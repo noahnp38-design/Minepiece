@@ -75,25 +75,44 @@ public class YamiVisualTest implements FabricClientGameTest {
 
 			passive(ctx, server);
 
-			// W : Kurouzu
+			// W : Kurouzu (aspirée, collée au bras gauche, puis projetée par le coup de poing)
 			reset(ctx, server);
-			summon(server, "~ ~ ~11", 20);
+			summon(server, "~ ~ ~11", 40);
 			ctx.waitTicks(10);
 			double[] d0 = new double[1];
-			server.runOnServer(s -> d0[0] = nearestHusk(s).distanceTo(player(s)));
-			cast(ctx, server, 0, new int[] {4, 9, 14, 22}, "yami_1_W_kurouzu_3p");
+			double[] held = new double[1];
+			server.runOnServer(s -> {
+				d0[0] = nearestHusk(s).distanceTo(player(s));
+				FruitAbilities.resetCooldowns(player(s));
+				FruitAbilities.use(player(s), 0);
+			});
+			int[] shots = {4, 10, 18, 26};
+			int t = 0;
+			for (int shot : shots) {
+				ctx.waitTicks(shot - t);
+				t = shot;
+				ctx.takeScreenshot("yami_1_W_kurouzu_3p_t" + shot);
+			}
+			server.runOnServer(s -> held[0] = nearestHusk(s).distanceTo(player(s)));
+			for (int shot : new int[] {33, 36, 44}) {
+				ctx.waitTicks(shot - t);
+				t = shot;
+				ctx.takeScreenshot("yami_1_W_kurouzu_3p_t" + shot);
+			}
+			ctx.waitTicks(20);
 			server.runOnServer(s -> {
 				Husk h = nearestHusk(s);
 				double d = h.distanceTo(player(s));
-				log("Kurouzu : distance de la cible " + String.format("%.1f", d0[0]) + " -> " + String.format("%.1f", d)
-						+ ", vie " + h.getHealth() + "/" + h.getMaxHealth() + ", réserve " + YamiAbilities.stock(player(s))
-						+ (d < 3.5 && h.getHealth() < h.getMaxHealth() ? " OK" : " ECHEC"));
+				log("Kurouzu : distance " + String.format("%.1f", d0[0]) + " -> collée au bras " + String.format("%.1f", held[0])
+						+ " -> après le coup de poing " + String.format("%.1f", d) + ", vie " + h.getHealth() + "/" + h.getMaxHealth()
+						+ ", réserve " + YamiAbilities.stock(player(s))
+						+ (held[0] < 2.6 && d > 4.0 && h.getHealth() < h.getMaxHealth() ? " OK" : " ECHEC"));
 			});
 			reset(ctx, server);
-			summon(server, "~ ~ ~10", 20);
+			summon(server, "~ ~ ~10", 40);
 			ctx.waitTicks(10);
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-			cast(ctx, server, 0, new int[] {5, 10}, "yami_2_W_kurouzu");
+			cast(ctx, server, 0, new int[] {4, 12, 24, 31, 34}, "yami_2_W_kurouzu");
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 
 			// X : Black Hole (cibles robustes, une flèche tirée dans les ténèbres)

@@ -137,6 +137,15 @@ public final class ModAttachments {
 	);
 
 	/**
+	 * Yami Yami no Mi : pose animée du joueur (temps de jeu du début * 8 + pose, voir ability/yami/YamiPose). Non
+	 * sauvegardée, synchronisée à tous les clients (main gauche du Kurouzu, coup de poing du bras droit).
+	 */
+	public static final AttachmentType<Long> YAMI_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("yami_pose"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
 	 * Moku Moku no Mi, effet Logia : dernier coup qui a traversé le corps de fumée (temps de jeu * 4 + partie touchée, voir
 	 * ability/moku/MokuLogia). Non sauvegardé, synchronisé à tous les clients (la partie se dissout puis se reforme).
 	 */

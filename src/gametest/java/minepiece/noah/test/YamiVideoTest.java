@@ -38,7 +38,7 @@ public class YamiVideoTest implements FabricClientGameTest {
 	private static final int SUB = 2;
 	private static final Path OUT = Path.of(System.getenv().getOrDefault("YAMI_VIDEO_DIR", "yami_video"));
 	/** Techniques à filmer (ex. "1,4") ; toutes par défaut. */
-	private static final String ONLY = System.getenv().getOrDefault("YAMI_VIDEO_ONLY", "1,2,3,4");
+	private static final String ONLY = System.getenv().getOrDefault("YAMI_VIDEO_ONLY", "1,2,3,4,5");
 	private static double cx, cy, cz;
 	private static TestServerContext SERVER;
 
@@ -87,11 +87,16 @@ public class YamiVideoTest implements FabricClientGameTest {
 			YamiConfig c = YamiConfig.get();
 
 			if (ONLY.contains("1")) {
-				// W : Kurouzu (vue de côté : la cible est aspirée jusqu'à la main)
+				// W : Kurouzu (vue de côté : la main gauche aspire la cible, puis le coup de poing du bras droit)
 				reset(ctx, server);
-				summon(server, "~ ~ ~10", 30);
-				camera(ctx, cx - 7.0, cy + 2.4, cz + 3.0, cx, cy + 1.2, cz + 5.0);
-				clip(ctx, server, "1_kurouzu", 0, 12, 50);
+				summon(server, "~ ~ ~11", 40);
+				camera(ctx, cx - 6.5, cy + 2.2, cz + 3.2, cx, cy + 1.3, cz + 4.5);
+				clip(ctx, server, "1_kurouzu", 0, 10, 70);
+				// même technique, vue de face (le tourbillon vu par la cible)
+				reset(ctx, server);
+				summon(server, "~ ~ ~11", 40);
+				camera(ctx, cx + 2.6, cy + 2.0, cz + 7.5, cx, cy + 1.4, cz + 0.5);
+				clip(ctx, server, "1b_kurouzu_face", 0, 10, 50);
 			}
 
 			if (ONLY.contains("2")) {
@@ -121,6 +126,22 @@ public class YamiVideoTest implements FabricClientGameTest {
 				}
 				camera(ctx, cx + 15.0, cy + 8.0, cz - 15.0, cx, cy + 2.5, cz);
 				clip(ctx, server, "4_black_world", 3, 12, c.blackWorldChargeTicks + c.blackWorldTicks + 50);
+			}
+
+			if (ONLY.contains("5")) {
+				// 1re personne, comme en jeu : main gauche et tourbillon, coup de poing du bras droit (HUD affiché : mains)
+				TestCamera.active = false;
+				YamiAbilities.spectatorView = false;
+				ctx.runOnClient(mc -> {
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+					if (mc.gui.hud.isHidden()) {
+						mc.gui.hud.toggle();
+					}
+				});
+				reset(ctx, server);
+				summon(server, "~ ~ ~10", 40);
+				ctx.waitTicks(5);
+				clip(ctx, server, "5_kurouzu_premiere_personne", 0, 8, 56);
 			}
 
 			TestCamera.active = false;

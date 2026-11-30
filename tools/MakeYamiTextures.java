@@ -47,6 +47,7 @@ public class MakeYamiTextures {
 		icons();
 		particles();
 		fxTextures();
+		vortexTextures();
 		models();
 		System.out.println("Textures et modèles Yami Yami générés.");
 	}
@@ -381,6 +382,74 @@ public class MakeYamiTextures {
 		write(FX_TEX.resolve("yami_orb.png.mcmeta"), "{\"animation\": {\"frametime\": 5, \"interpolate\": true}}\n");
 	}
 
+	// ------------------------------------------------------------------ tourbillon du Kurouzu
+
+	/**
+	 * Disques du tourbillon (128 x 128, 4 images animées) d'après le manga : lames noires épaisses, recourbées en
+	 * spirale, au bord irrégulier comme un trait d'encre, qui se rejoignent au centre ; liseré violet sur le bord
+	 * d'attaque (style de l'animé, et lisible dans le noir), pointes qui s'effilent. Les vides entre les lames sont
+	 * transparents.
+	 *  - yami_vortex      : 7 lames, grande courbure (disques du milieu et de l'extérieur) ;
+	 *  - yami_vortex_core : 5 lames très enroulées, plus de violet (disque au creux de la paume).
+	 */
+	static void vortexTextures() throws Exception {
+		vortex("yami_vortex", 7, 2.3, 0.86, 0.35, 11);
+		vortex("yami_vortex_core", 5, 3.6, 0.9, 0.7, 29);
+	}
+
+	static void vortex(String name, int blades, double curl, double width, double glow, long seed) throws Exception {
+		int n = 128, frames = 4;
+		BufferedImage img = new BufferedImage(n, n * frames, BufferedImage.TYPE_INT_ARGB);
+		for (int f = 0; f < frames; f++) {
+			double ph = f / (double) frames;
+			for (int y = 0; y < n; y++) {
+				for (int x = 0; x < n; x++) {
+					double dx = (x + 0.5 - n / 2.0) / (n / 2.0), dy = (y + 0.5 - n / 2.0) / (n / 2.0);
+					double r = Math.sqrt(dx * dx + dy * dy);
+					if (r > 1.0) {
+						continue;
+					}
+					double th = Math.atan2(dy, dx);
+					// angle "déroulé" : les lames se recourbent en s'éloignant du centre
+					double spiral = th - curl * Math.pow(r, 0.85);
+					double sector = 2 * Math.PI / blades;
+					double local = ((spiral % sector) + sector) % sector - sector / 2.0;   // -sector/2 .. sector/2
+					// bord irrégulier (encre) qui ondule d'une image à l'autre
+					double rough = (fbm(th * 2.0 + ph * 4.0, r * 6.0 + ph * 3.0, 16, seed) - 0.5) * 0.35;
+					double taper = Math.pow(Math.max(0.0, 1.0 - Math.pow(r, 1.6)), 0.55);
+					double half = sector / 2.0 * width * taper * (1.0 + rough);
+					// lame en croissant : plus épaisse du côté arrière (local < 0)
+					double lo = -half * 1.15, hi = half * 0.75;
+					boolean core = r < 0.17 + rough * 0.05;
+					boolean inBlade = local >= lo && local <= hi;
+					if (!core && !inBlade) {
+						continue;
+					}
+					double[] c = mix(INK, DEEP, 0.15 + 0.35 * (1.0 - r));
+					double a = 1.0;
+					if (!core) {
+						// liseré violet sur le bord d'attaque, reflet violet discret à l'intérieur
+						double toEdge = (hi - local) * r * (n / 2.0);   // distance au bord d'attaque, en pixels environ
+						if (toEdge < 2.2) {
+							c = mix(c, VIOLET, glow * (1.0 - toEdge / 2.2) + 0.15);
+						}
+						double toBack = (local - lo) * r * (n / 2.0);
+						if (toBack < 1.2) {
+							c = mix(c, PURPLE, 0.35);
+						}
+						// pointes : s'effilent et deviennent translucides
+						a = 1.0 - smooth(0.82, 1.0, r) * 0.8;
+					} else if (r > 0.13) {
+						c = mix(c, PURPLE, glow * 0.6);
+					}
+					img.setRGB(x, y + f * n, argb(a, c));
+				}
+			}
+		}
+		save(img, FX_TEX.resolve(name + ".png"));
+		write(FX_TEX.resolve(name + ".png.mcmeta"), "{\"animation\": {\"frametime\": 2, \"interpolate\": true}}\n");
+	}
+
 	// ------------------------------------------------------------------ modèles 3D
 
 	static void models() throws Exception {
@@ -410,7 +479,14 @@ public class MakeYamiTextures {
 		}
 		b.append("]}");
 		write(MODELS.resolve("yami_orb.json"), b.toString());
-		for (String m : new String[] {"yami_pool", "yami_orb"}) {
+		// disques du tourbillon : plan vertical de 2 blocs, face à l'axe +Z (dirigé vers la cible par la rotation de l'entité)
+		for (String m : new String[] {"yami_vortex", "yami_vortex_core"}) {
+			write(MODELS.resolve(m + ".json"),
+					"{\"textures\":{\"0\":\"minepiece:item/fx/" + m + "\",\"particle\":\"minepiece:item/fx/" + m + "\"},"
+							+ "\"elements\":[{\"name\":\"disque\",\"from\":[-8.0,-8.0,8.0],\"to\":[24.0,24.0,8.0],"
+							+ "\"faces\":{\"north\":{\"uv\":[16,0,0,16],\"texture\":\"#0\"},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"}}}]}");
+		}
+		for (String m : new String[] {"yami_pool", "yami_orb", "yami_vortex", "yami_vortex_core"}) {
 			write(ITEMS.resolve(m + ".json"), "{\n \"model\": {\n  \"type\": \"minecraft:model\",\n  \"model\": \"minepiece:item/fx/" + m + "\"\n }\n}\n");
 		}
 		// objet du fruit
