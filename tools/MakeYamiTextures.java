@@ -5,10 +5,10 @@
  *
  * Produit :
  *   - textures/item/yami_yami_no_mi.png        le fruit : le logo tools/yami/logo_yami_yami_no_mi.png, recadré et réduit
- *   - textures/gui/fruit/yami_0..3.png         icônes des techniques (Kurouzu, Black Hole, Liberation, Black World)
+ *   - textures/gui/fruit/yami_0..3.png         icônes des techniques (Kurouzu, X vide, Liberation, Black World)
  *   - textures/particle/yami_*.png             particules (masse de ténèbres, aspiration, éclat violet) 16 x 16
  *   - particles/yami_*.json                    listes d'images des particules
- *   - textures/item/fx/yami_pool.png (+mcmeta) disque de ténèbres animé du Black Hole (8 images)
+ *   - textures/item/fx/yami_puddle.png (+mcmeta) flaque de ténèbres sous les pieds pendant l'aura (8 images)
  *   - textures/item/fx/yami_orb.png (+mcmeta)  singularité du Black World (4 images)
  *   - models/item/fx/yami_*.json + items/fx/yami_*.json   modèles 3D (disque plat, sphère de cubes)
  *
@@ -204,22 +204,16 @@ public class MakeYamiTextures {
 		}
 		save(k, GUI.resolve("yami_0.png"));
 
-		// 1 : Black Hole — disque noir au sol (ellipse), liseré violet, volutes qui montent
+		// 1 : X vide (technique à venir) — cercle en pointillé gris
 		BufferedImage h = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		for (int y = 0; y < 16; y++) {
 			for (int x = 0; x < 16; x++) {
-				double dx = (x + 0.5 - 8) / 7.4, dy = (y + 0.5 - 11) / 3.4, r = Math.sqrt(dx * dx + dy * dy);
-				if (r <= 1.0) {
-					double[] c = r > 0.82 ? mix(PURPLE, VIOLET, (r - 0.82) / 0.18) : mix(INK, DEEP, Math.max(0, r - 0.4));
-					px(h, x, y, argb(1, c));
+				double r = Math.hypot(x + 0.5 - 8, y + 0.5 - 8), a = Math.atan2(y + 0.5 - 8, x + 0.5 - 8);
+				if (Math.abs(r - 5.5) < 0.75 && Math.sin(a * 6) > -0.2) {
+					px(h, x, y, argb(0.8, GRAIN_LIGHT));
 				}
 			}
 		}
-		int[][] wisps = {{4, 7}, {4, 6}, {5, 5}, {5, 4}, {8, 6}, {8, 5}, {7, 4}, {7, 3}, {8, 2}, {11, 7}, {11, 6}, {12, 5}, {11, 4}};
-		for (int[] w : wisps) {
-			px(h, w[0], w[1], argb(0.9, w[1] < 4 ? VIOLET : DEEP));
-		}
-		px(h, 8, 11, argb(1, GLOW));
 		save(h, GUI.resolve("yami_1.png"));
 
 		// 2 : Liberation — brèche de ténèbres qui crache des débris (blocs)
@@ -444,8 +438,7 @@ public class MakeYamiTextures {
 	// ------------------------------------------------------------------ textures des modèles 3D
 
 	static void fxTextures() throws Exception {
-		// disque du Black Hole et flaque de ténèbres sous les pieds (aura) : encre noire, style de l'animé
-		inkPool("yami_pool", 1.0, 0.25, 21);
+		// flaque de ténèbres sous les pieds (aura) : encre noire, style de l'animé
 		inkPool("yami_puddle", 0.45, 0.6, 37);
 
 		// singularité : 4 images, noir avec veines violettes qui palpitent
@@ -469,7 +462,7 @@ public class MakeYamiTextures {
 	/**
 	 * Flaque de ténèbres vue de dessus (128 x 128, 8 images animées) : encre noire au bord déchiré, coulures qui
 	 * s'étirent et se rétractent, grain gris en pointillé sur le bord, éclaboussures autour ; spirale gris très sombre qui
-	 * tourne vers le centre (forte pour le Black Hole, discrète pour la flaque de l'aura).
+	 * tourne vers le centre (discrète pour la flaque de l'aura).
 	 * @param spiral force de la spirale (0..1)  @param splash quantité de coulures et d'éclaboussures (0..1)
 	 */
 	static void inkPool(String name, double spiral, double splash, long seed) throws Exception {
@@ -617,10 +610,6 @@ public class MakeYamiTextures {
 
 	static void models() throws Exception {
 		// disque plat de 3 blocs de diamètre, centré (même principe que l'anneau du Moku Moku no Mi)
-		write(MODELS.resolve("yami_pool.json"),
-				"{\"textures\":{\"0\":\"minepiece:item/fx/yami_pool\",\"particle\":\"minepiece:item/fx/yami_pool\"},"
-						+ "\"elements\":[{\"name\":\"disque\",\"from\":[-16.0,8.0,-16.0],\"to\":[32.0,8.0,32.0],"
-						+ "\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"},\"down\":{\"uv\":[0,16,16,0],\"texture\":\"#0\"}}}]}");
 				write(MODELS.resolve("yami_puddle.json"),
 				"{\"textures\":{\"0\":\"minepiece:item/fx/yami_puddle\",\"particle\":\"minepiece:item/fx/yami_puddle\"},"
 						+ "\"elements\":[{\"name\":\"disque\",\"from\":[-16.0,8.0,-16.0],\"to\":[32.0,8.0,32.0],"
@@ -653,7 +642,7 @@ public class MakeYamiTextures {
 							+ "\"elements\":[{\"name\":\"disque\",\"from\":[-8.0,-8.0,8.0],\"to\":[24.0,24.0,8.0],"
 							+ "\"faces\":{\"north\":{\"uv\":[16,0,0,16],\"texture\":\"#0\"},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#0\"}}}]}");
 		}
-		for (String m : new String[] {"yami_pool", "yami_puddle", "yami_orb", "yami_vortex", "yami_vortex_core"}) {
+		for (String m : new String[] {"yami_puddle", "yami_orb", "yami_vortex", "yami_vortex_core"}) {
 			write(ITEMS.resolve(m + ".json"), "{\n \"model\": {\n  \"type\": \"minecraft:model\",\n  \"model\": \"minepiece:item/fx/" + m + "\"\n }\n}\n");
 		}
 		// objet du fruit

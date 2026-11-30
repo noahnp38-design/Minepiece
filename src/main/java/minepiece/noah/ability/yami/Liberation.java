@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * C — Liberation. Les ténèbres s'ouvrent devant le joueur et relâchent d'un coup tout ce qu'elles ont englouti : une
  * rafale de débris (copies visuelles de vrais blocs : pierre, briques, planches, terre...) projetés dans la direction
  * visée. Chaque débris blesse la première créature qu'il touche et se brise contre les murs.
- * Le nombre de débris = liberationBaseDebris + réserve des ténèbres (remplie par Black Hole, Kurouzu, Black World...),
+ * Le nombre de débris = liberationBaseDebris + réserve des ténèbres (remplie par Kurouzu, Black World...),
  * puis la réserve est vidée. Aucun bloc n'est posé ni détruit.
  */
 final class Liberation {

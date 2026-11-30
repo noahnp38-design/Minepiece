@@ -32,7 +32,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * Test visuel et fonctionnel du Yami Yami no Mi : loin du village (zone protégée), sur un sol plat, chaque technique est
  * lancée sur des cibles (husks), des captures sont prises aux moments clés et les effets sont vérifiés dans le journal
- * (lignes "[YAMI-TEST]") : traction et saisie du Kurouzu, enlisement et projectiles avalés du Black Hole, débris de
+ * (lignes "[YAMI-TEST]") : traction et saisie du Kurouzu, attaques de fruit englouties, débris de
  * Liberation, aspiration et implosion du Black World ; passif : douleur attirée, sceau des fruits, contact des Logia.
  *   ./gradlew runClientGameTest     (entrypoint minepiece.noah.test.YamiVisualTest dans src/gametest/resources/fabric.mod.json ;
  *                                    captures : build/run/clientGameTest/screenshots, préfixe yami_)
@@ -86,14 +86,20 @@ public class YamiVisualTest implements FabricClientGameTest {
 				FruitAbilities.resetCooldowns(player(s));
 				FruitAbilities.use(player(s), 0);
 			});
-			int[] shots = {4, 10, 18, 26};
+			int[] shots = {4, 10, 18};
 			int t = 0;
 			for (int shot : shots) {
 				ctx.waitTicks(shot - t);
 				t = shot;
 				ctx.takeScreenshot("yami_1_W_kurouzu_3p_t" + shot);
 			}
-			server.runOnServer(s -> held[0] = nearestHusk(s).distanceTo(player(s)));
+			// distance minimale pendant le maintien (mesurée chaque tick : indépendant de la vitesse d'affichage)
+			held[0] = 99;
+			for (; t < 30; t++) {
+				ctx.waitTicks(1);
+				server.runOnServer(s -> held[0] = Math.min(held[0], nearestHusk(s).distanceTo(player(s))));
+			}
+			ctx.takeScreenshot("yami_1_W_kurouzu_3p_t30");
 			for (int shot : new int[] {33, 36, 44}) {
 				ctx.waitTicks(shot - t);
 				t = shot;
@@ -119,48 +125,15 @@ public class YamiVisualTest implements FabricClientGameTest {
 			engulfCheck(ctx, server, "Hiken", true);
 			engulfCheck(ctx, server, "Pheasant Beak", false);
 
-			// X : Black Hole (cibles robustes, une flèche tirée dans les ténèbres)
-			reset(ctx, server);
-			for (String pos : new String[] {"~4 ~ ~3", "~-4 ~ ~4", "~1 ~ ~6"}) {
-				summon(server, pos, 60);
-			}
-			ctx.waitTicks(10);
-			double[] stock0 = new double[1];
-			double[] dist0 = new double[1];
+			// X : vide pour l'instant (aucune technique ne part, pas de recharge)
 			server.runOnServer(s -> {
-				stock0[0] = YamiAbilities.stock(player(s));
-				dist0[0] = husks(s).stream().mapToDouble(h -> Math.hypot(h.getX() - cx, h.getZ() - cz)).average().orElse(0);
-				FruitAbilities.resetCooldowns(player(s));
-				FruitAbilities.use(player(s), 1);
+				ServerPlayer p = player(s);
+				FruitAbilities.resetCooldowns(p);
+				int before = minepiece.noah.ability.Engulfable.active().size();
+				FruitAbilities.use(p, 1);
+				log("X vide : aucune technique lancée" + (p.getAttached(ModAttachments.YAMI_AURA) == null
+						|| p.getAttached(ModAttachments.YAMI_AURA) <= p.level().getGameTime() ? " OK" : " ECHEC") + " (" + before + ")");
 			});
-			ctx.waitTicks(12);
-			ctx.takeScreenshot("yami_3_X_black_hole_t12");
-			server.runOnServer(s -> {
-				ServerLevel level = (ServerLevel) player(s).level();
-				Arrow a = new Arrow(net.minecraft.world.entity.EntityTypes.ARROW, level);
-				a.setPos(cx + 2, cy + 3, cz + 2);
-				a.setDeltaMovement(0, -0.6, 0);
-				level.addFreshEntity(a);
-			});
-			ctx.waitTicks(18);
-			ctx.takeScreenshot("yami_3_X_black_hole_t30");
-			server.runOnServer(s -> {
-				int slowed = 0;
-				List<Husk> hs = husks(s);
-				for (Husk h : hs) {
-					if (h.hasEffect(MobEffects.SLOWNESS)) {
-						slowed++;
-					}
-				}
-				double dist = hs.stream().mapToDouble(h -> Math.hypot(h.getX() - cx, h.getZ() - cz)).average().orElse(99);
-				int arrows = player(s).level().getEntitiesOfClass(Arrow.class, new AABB(cx - 10, cy - 3, cz - 10, cx + 10, cy + 10, cz + 10)).size();
-				log("Black Hole : " + slowed + "/" + hs.size() + " cibles enlisées, distance moyenne au centre " + String.format("%.1f", dist0[0])
-						+ " -> " + String.format("%.1f", dist) + ", flèches restantes " + arrows + ", réserve " + stock0[0] + " -> "
-						+ YamiAbilities.stock(player(s)) + (slowed == hs.size() && dist < dist0[0] - 1.0 && arrows == 0 ? " OK" : " ECHEC"));
-			});
-			ctx.waitTicks(40);
-			ctx.takeScreenshot("yami_3_X_black_hole_t70");
-			ctx.waitTicks(70);
 
 			// C : Liberation (relâche la réserve)
 			reset(ctx, server);

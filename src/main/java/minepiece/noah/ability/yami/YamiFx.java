@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
  * Effets visuels du Yami Yami no Mi : ténèbres d'un noir profond aux reflets violets.
  * - particules dessinées pour le mod (ModParticles.YAMI_*, client : DarkParticle), envoyées par le serveur :
  *   YAMI_DARK (masse de ténèbres qui gonfle puis s'efface), YAMI_CHARGE (aspirée vers un point), YAMI_SPARK (éclat violet) ;
- * - modèles 3D temporaires (ZushiDisplay) : flaque de ténèbres au sol (Black Hole), anneau, débris de Liberation ;
+ * - modèles 3D temporaires (ZushiDisplay) : tourbillon du Kurouzu, flaque de ténèbres au sol (aura), débris de Liberation ;
  * - secousse de caméra (ZushiFx.shake).
  * Les particules qui naissent tout près des yeux du lanceur ne lui sont pas envoyées (vue dégagée à la 1re personne).
  * Réglages communs : densité des particules et secousse (config/minepiece-zushi.json).

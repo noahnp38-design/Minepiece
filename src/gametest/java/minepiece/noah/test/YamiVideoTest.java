@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Vidéos des 4 techniques du Yami Yami no Mi, enchaînées comme dans un combat (Kurouzu et Black Hole remplissent la
+ * Vidéos des 4 techniques du Yami Yami no Mi, enchaînées comme dans un combat (Kurouzu remplissent la
  * réserve des ténèbres, Liberation la relâche, puis Black World). Chaque technique est filmée par une caméra fixe
  * (TestCamera), HUD masqué, deux images par tick (40 images par seconde, vitesse réelle). Les images sont rangées par
  * technique dans YAMI_VIDEO_DIR (par défaut yami_video, dans le dossier de lancement du test) ; on les assemble ensuite :
@@ -98,16 +98,6 @@ public class YamiVideoTest implements FabricClientGameTest {
 				summon(server, "~ ~ ~11", 40);
 				camera(ctx, cx + 2.6, cy + 2.0, cz + 7.5, cx, cy + 1.4, cz + 0.5);
 				clip(ctx, server, "1b_kurouzu_face", 0, 10, 50);
-			}
-
-			if (ONLY.contains("2")) {
-				// X : Black Hole (plongée : tout le disque de ténèbres)
-				reset(ctx, server);
-				for (String pos : new String[] {"~5 ~ ~3", "~-5 ~ ~4", "~1 ~ ~6", "~-2 ~ ~-5"}) {
-					summon(server, pos, 60);
-				}
-				camera(ctx, cx + 9.0, cy + 7.5, cz - 9.0, cx, cy + 0.5, cz + 0.5);
-				clip(ctx, server, "2_black_hole", 1, 12, c.blackHoleTicks + 20);
 			}
 
 			if (ONLY.contains("3")) {

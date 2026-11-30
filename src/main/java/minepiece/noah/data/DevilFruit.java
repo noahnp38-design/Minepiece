@@ -100,9 +100,9 @@ public enum DevilFruit {
 	),
 	YAMI_YAMI_NO_MI(
 			"Yami Yami no Mi",
-			"Fruit des Ténèbres (Logia, Barbe Noire) : les ténèbres engloutissent tout, même les pouvoirs des autres fruits. Pas d'intangibilité : ton corps attire la douleur, mais tes coups touchent les Logia et scellent le fruit de l'adversaire. Quatre techniques : W Kurouzu, X Black Hole, C Liberation, V Black World.",
-			new String[] {"Kurouzu", "Black Hole", "Liberation", "Black World"},
-			new int[] {140, 320, 240, 1200}, // W 7 s, X 16 s, C 12 s, V 60 s (affichage) ; valeurs réelles : config/minepiece-yami.json
+			"Fruit des Ténèbres (Logia, Barbe Noire) : les ténèbres engloutissent tout, même les pouvoirs des autres fruits. Pas d'intangibilité : ton corps attire la douleur, mais tes coups touchent les Logia et scellent le fruit de l'adversaire. Techniques : W Kurouzu, C Liberation, V Black World (X : à venir).",
+			new String[] {"Kurouzu", "(à venir)", "Liberation", "Black World"},
+			new int[] {140, 0, 240, 1200}, // W 7 s, X vide (à venir), C 12 s, V 60 s (affichage) ; valeurs réelles : config/minepiece-yami.json
 			false // Logia singulier : AUCUNE intangibilité (voir isLogiaType)
 	);
 

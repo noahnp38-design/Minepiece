@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Yami Yami no Mi (fruit des Ténèbres, Marshall D. Teach / Barbe Noire) — Logia singulier : point d'entrée.
  *  W  Kurouzu     : vortex de ténèbres qui attire la cible visée jusqu'à la main du joueur, l'étrangle et scelle son fruit ;
- *  X  Black Hole  : les ténèbres s'étendent au sol autour du joueur et engloutissent créatures et projectiles ;
+ *  X  (vide pour l'instant : la prochaine technique viendra ici) ;
  *  C  Liberation  : relâche d'un coup tout ce que les ténèbres ont englouti (débris projetés devant le joueur) ;
  *  V  Black World : ténèbres géantes ; tout est aspiré vers une singularité qui implose (ultime).
  * Passif (fidèle au manga) : pas d'intangibilité Logia — les ténèbres attirent tout, même la douleur (painMultiplier) —
@@ -65,7 +65,6 @@ public final class YamiAbilities {
 				return;   // /tick freeze : les techniques en cours se figent avec le monde
 			}
 			Kurouzu.tick();
-			BlackHole.tick();
 			Liberation.tick();
 			BlackWorld.tick();
 			YamiSeal.tick(server);
@@ -98,6 +97,10 @@ public final class YamiAbilities {
 		if (slot < 0 || slot > 3) {
 			return false;
 		}
+		if (slot == 1) {
+			player.sendSystemMessage(Component.literal("§7X : pas encore de technique (à venir)."), true);
+			return false;
+		}
 		int need = c.unlockLevels[slot];
 		if (ModAttachments.level(player).level() < need) {
 			player.sendSystemMessage(Component.literal("§7" + DevilFruit.YAMI_YAMI_NO_MI.abilityName(slot)
@@ -109,7 +112,6 @@ public final class YamiAbilities {
 		try {
 			ok = switch (slot) {
 				case 0 -> Kurouzu.cast(player, level);
-				case 1 -> BlackHole.cast(player, level);
 				case 2 -> Liberation.cast(player, level);
 				case 3 -> BlackWorld.cast(player, level);
 				default -> false;
@@ -288,7 +290,6 @@ public final class YamiAbilities {
 		}
 		UUID id = p.getUUID();
 		boolean posed = Kurouzu.forget(id) | BlackWorld.forget(id) | Liberation.forgetCaster(id);
-		BlackHole.forget(id);
 		LAST_POS.remove(id);
 		if (posed && p.getAttached(ModAttachments.FRUIT) == DevilFruit.YAMI_YAMI_NO_MI) {
 			GoroPose.clear(p);
@@ -304,7 +305,6 @@ public final class YamiAbilities {
 
 	public static void cleanupAll() {
 		Kurouzu.cleanupAll();
-		BlackHole.cleanupAll();
 		Liberation.cleanupAll();
 		BlackWorld.cleanupAll();
 		YamiSeal.cleanupAll();

@@ -19,8 +19,8 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class YamiConfig {
 	/** Multiplicateur global des dégâts du fruit. */
 	public double damageMultiplier = 1.0;
-	/** Recharges réelles (ticks, 20 = 1 s) : W, X, C, V. */
-	public int[] cooldowns = {140, 320, 240, 1200};
+	/** Recharges réelles (ticks, 20 = 1 s) : W, X (vide pour l'instant), C, V. */
+	public int[] cooldowns = {140, 0, 240, 1200};
 
 	// ---- progression
 	/** Niveau du joueur requis pour chaque technique : W, X, C, V (l'ultime se débloque tard). */
@@ -75,23 +75,10 @@ public final class YamiConfig {
 	/** Durée d'engloutissement d'une attaque moyenne (ticks) ; une grosse attaque met plus longtemps (jusqu'à x2,5). */
 	public int kurouzuEngulfTicks = 40;
 
-	// ---- X : Black Hole (les ténèbres s'étendent au sol et engloutissent tout)
-	public double blackHoleRadius = 8.0;
-	/** Durée d'expansion des ténèbres au sol (ticks). */
-	public int blackHoleGrowTicks = 20;
-	/** Durée totale (expansion comprise, ticks). */
-	public int blackHoleTicks = 120;
-	/** Dégâts toutes les demi-secondes aux créatures englouties. */
-	public double blackHoleTickDamage = 2.0;
-	/** Force d'attraction vers le centre (blocs par tick, au bord). */
-	public double blackHolePull = 0.12;
-	/** Les projectiles qui entrent dans les ténèbres sont avalés (et rendus par Liberation). */
-	public boolean blackHoleSwallowProjectiles = true;
-
 	// ---- C : Liberation (relâche tout ce que les ténèbres ont englouti)
 	/** Débris relâchés même sans rien avoir englouti. */
 	public int liberationBaseDebris = 10;
-	/** Débris en plus par unité engloutie (créature avalée, projectile, coup reçu dans les ténèbres...). */
+	/** Débris en plus par unité engloutie (créature saisie, attaque de fruit engloutie, implosion du Black World...). */
 	public double liberationDebrisPerStock = 1.0;
 	public int liberationMaxDebris = 40;
 	/** Durée de la rafale (ticks). */
@@ -188,10 +175,6 @@ public final class YamiConfig {
 		kurouzuCatchRange = clamp(kurouzuCatchRange, 0, 40);
 		kurouzuCatchAngle = clamp(kurouzuCatchAngle, 5, 90);
 		kurouzuEngulfTicks = (int) clamp(kurouzuEngulfTicks, 5, 400);
-		blackHoleRadius = clamp(blackHoleRadius, 2, 24);
-		blackHoleGrowTicks = (int) clamp(blackHoleGrowTicks, 1, 100);
-		blackHoleTicks = (int) clamp(blackHoleTicks, blackHoleGrowTicks + 10, 600);
-		blackHolePull = clamp(blackHolePull, 0, 1);
 		liberationBaseDebris = (int) clamp(liberationBaseDebris, 0, 100);
 		liberationDebrisPerStock = clamp(liberationDebrisPerStock, 0, 10);
 		liberationMaxDebris = (int) clamp(liberationMaxDebris, 1, 120);
