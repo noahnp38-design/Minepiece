@@ -31,5 +31,14 @@ public final class RaceRenderData {
 	/** Moku Moku no Mi : parties du corps changées en fumée (cachées), voir MokuAnim.hideMask. */
 	public static final RenderStateDataKey<Integer> MOKU_HIDE = RenderStateDataKey.create(() -> "minepiece moku hide");
 
+	/** Yami Yami no Mi : pose animée en cours (voir ability/yami/YamiPose), 0 = aucune. */
+	public static final RenderStateDataKey<Integer> YAMI_POSE = RenderStateDataKey.create(() -> "minepiece yami pose");
+
+	/** Yami Yami no Mi : ticks écoulés depuis le début de la pose (avec la fraction de tick). */
+	public static final RenderStateDataKey<Float> YAMI_TIME = RenderStateDataKey.create(() -> "minepiece yami time");
+
+	/** Yami Yami no Mi : skin avec le bras droit en ténèbres (Kurouzu), null = skin normal. */
+	public static final RenderStateDataKey<net.minecraft.resources.Identifier> YAMI_SKIN = RenderStateDataKey.create(() -> "minepiece yami skin");
+
 	private RaceRenderData() {}
 }

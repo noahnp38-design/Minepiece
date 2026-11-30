@@ -44,6 +44,10 @@ public abstract class FirstPersonMokuMixin {
 		if (mc.player == null) return;
 		boolean primary = hand == InteractionHand.MAIN_HAND;
 		MokuAnim.Arm a = MokuAnim.firstPerson(mc.player, partialTicks, primary);
+		if (a == null) {
+			// Yami Yami no Mi : main gauche du Kurouzu, coup de poing du bras droit (même dessin du vrai bras)
+			a = minepiece.noah.client.yami.YamiAnim.firstPerson(mc.player, partialTicks, primary);
+		}
 		if (a == null) return;
 		HumanoidArm arm = primary ? mc.player.getMainArm() : mc.player.getMainArm().getOpposite();
 		boolean right = arm == HumanoidArm.RIGHT;

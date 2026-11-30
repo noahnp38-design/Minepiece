@@ -41,6 +41,12 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		}
 		Integer mokuHide = state.getData(RaceRenderData.MOKU_HIDE);
 		minepiece.noah.client.moku.MokuAnim.applyHide(this, mokuHide == null ? 0 : mokuHide);
+		// Yami Yami no Mi : main gauche tendue du Kurouzu (tourbillon), coup de poing du bras droit
+		Integer yamiPose = state.getData(RaceRenderData.YAMI_POSE);
+		Float yamiTime = state.getData(RaceRenderData.YAMI_TIME);
+		if (yamiPose != null && yamiPose != 0 && yamiTime != null) {
+			minepiece.noah.client.yami.YamiAnim.pose(this, yamiPose, yamiTime);
+		}
 		minepiece$ishiPose(state);
 		// Gura Gura no Mi : recul, coup de poing, frappe au sol, bras écartés, saisie de l'air
 		minepiece.noah.client.gura.GuraAnim.View gura = state.getData(minepiece.noah.client.gura.GuraAnim.KEY);

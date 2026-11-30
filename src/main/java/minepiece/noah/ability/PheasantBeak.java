@@ -34,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * - impact (créature, mur ou portée max) : explosion de glace, dégâts, puis vague de gel au sol (terrain gelé,
  *   créatures gelées, voir IceAge.freezeArea) dont la taille dépend de la charge.
  * La recharge démarre à l'envol.
+ * En vol, l'oiseau peut être ENGLOUTI (Kurouzu du Yami Yami no Mi, voir Engulfable) : il s'arrête, rétrécit petit à petit
+ * dans les ténèbres puis disparaît sans exploser.
  */
 final class PheasantBeak {
 	// ---- charge
@@ -66,7 +68,7 @@ final class PheasantBeak {
 
 	private PheasantBeak() {}
 
-	private static final class Cast {
+	private static final class Cast implements Engulfable {
 		final ServerLevel level;
 		final UUID owner;
 		final FxDisplay bird;
@@ -82,6 +84,10 @@ final class PheasantBeak {
 		double charge = 0.0;      // 0 à 1, figée à l'envol
 		double scale = 0.02;
 		boolean wingsUp = true;
+		/** Englouti : suspendu dans les ténèbres ; swallowed : il a disparu. */
+		boolean engulfed;
+		boolean swallowed;
+		double engulfScale = 1.0;
 
 		Cast(ServerLevel level, ServerPlayer player) {
 			this.level = level;
@@ -97,6 +103,68 @@ final class PheasantBeak {
 
 		double hitRadius() {
 			return 0.9 * scale;
+		}
+
+		// ---- Engulfable
+
+		@Override
+		public ServerLevel level() {
+			return level;
+		}
+
+		@Override
+		public UUID ownerId() {
+			return owner;
+		}
+
+		@Override
+		public Vec3 position() {
+			return pos;
+		}
+
+		@Override
+		public double radius() {
+			return 1.4 * scale * engulfScale;   // envergure : 3 blocs à l'échelle 1
+		}
+
+		@Override
+		public boolean canBeEngulfed() {
+			return !charging() && impactAge < 0 && !engulfed && !swallowed;
+		}
+
+		@Override
+		public void engulfBegin() {
+			engulfed = true;
+		}
+
+		@Override
+		public void engulfHold(Vec3 p, Vec3 d, double k) {
+			if (swallowed) {
+				return;
+			}
+			pos = p;
+			if (d.lengthSqr() > 1.0E-4) {
+				dir = d.normalize();
+			}
+			engulfScale = Math.max(0.0, Math.min(1.0, k));
+			double s = Math.max(0.02, scale * engulfScale);
+			bird.move(pos, yaw(dir), pitch(dir));
+			bird.scaleTo(s, s, s, 0.0, 1);
+		}
+
+		@Override
+		public void engulfEnd() {
+			swallowed = true;
+		}
+
+		@Override
+		public net.minecraft.core.particles.ParticleOptions engulfParticle() {
+			return ParticleTypes.SNOWFLAKE;
+		}
+
+		@Override
+		public net.minecraft.sounds.SoundEvent engulfSound() {
+			return SoundEvents.GLASS_BREAK;
 		}
 	}
 
@@ -159,6 +227,9 @@ final class PheasantBeak {
 	}
 
 	private static boolean tick(MinecraftServer server, Cast c) {
+		if (c.engulfed || c.swallowed) {
+			return !c.swallowed;   // retenu par les ténèbres : celui qui l'engloutit le place lui-même
+		}
 		ServerPlayer player = server.getPlayerList().getPlayer(c.owner);
 		c.age++;
 
@@ -260,6 +331,7 @@ final class PheasantBeak {
 		player.sendSystemMessage(Component.literal("Pheasant Beak ! (" + (int) Math.round(c.charge * 100) + " %)"), true);
 
 		FruitAbilities.startCooldown(player, 1, DevilFruit.HIE_HIE_NO_MI.cooldownTicks(1));
+		Engulfable.register(c);
 	}
 
 	/** Vol : avance, suit la cible, bat des ailes, traînée ; @return false quand tout est terminé. */

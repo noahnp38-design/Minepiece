@@ -37,6 +37,7 @@ public final class FruitHud {
 	private static final Identifier[] GURA_ICONS = icons("gura", 4);
 	private static final Identifier[] PHOENIX_ICONS = icons("phoenix");
 	private static final Identifier[] MOKU_ICONS = icons("moku", 4);
+	private static final Identifier[] YAMI_ICONS = icons("yami", 4);
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -65,6 +66,7 @@ public final class FruitHud {
 			case GURA_GURA_NO_MI -> GURA_ICONS;
 			case TORI_TORI_NO_MI_PHOENIX -> PHOENIX_ICONS;
 			case MOKU_MOKU_NO_MI -> MOKU_ICONS;
+			case YAMI_YAMI_NO_MI -> YAMI_ICONS;
 		};
 	}
 
@@ -84,6 +86,7 @@ public final class FruitHud {
 			case GURA_GURA_NO_MI -> 0xFFE8F4FF;
 			case TORI_TORI_NO_MI_PHOENIX -> 0xFF5EF2FF;
 			case MOKU_MOKU_NO_MI -> 0xFFDADFE4;
+			case YAMI_YAMI_NO_MI -> 0xFF9B5CFF;
 		};
 	}
 	private static final int SIZE = 18;

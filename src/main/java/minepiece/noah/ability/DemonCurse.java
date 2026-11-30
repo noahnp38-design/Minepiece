@@ -79,7 +79,8 @@ public final class DemonCurse {
 
 	public static boolean isSuppressed(UUID id) {
 		State state = STATES.get(id);
-		return state != null && state.cursed;
+		// le sceau des ténèbres du Yami Yami no Mi produit exactement le même effet (voir YamiSeal)
+		return (state != null && state.cursed) || minepiece.noah.ability.yami.YamiSeal.isSealed(id);
 	}
 
 	// ------------------------------------------------------------------ tick

@@ -97,6 +97,13 @@ public enum DevilFruit {
 			new String[] {"White Blow", "White Launcher", "White Snake", "White Out"},
 			new int[] {120, 160, 280, 900}, // W 6 s, X 8 s, C 14 s, V 45 s (affichage) ; valeurs réelles : config/minepiece-moku.json
 			true
+	),
+	YAMI_YAMI_NO_MI(
+			"Yami Yami no Mi",
+			"Fruit des Ténèbres (Logia, Barbe Noire) : les ténèbres engloutissent tout, même les pouvoirs des autres fruits. Pas d'intangibilité : ton corps attire la douleur, mais tes coups touchent les Logia et scellent le fruit de l'adversaire. Techniques : W Kurouzu, C Liberation, V Black World (X : à venir).",
+			new String[] {"Kurouzu", "(à venir)", "Liberation", "Black World"},
+			new int[] {140, 0, 240, 1200}, // W 7 s, X vide (à venir), C 12 s, V 60 s (affichage) ; valeurs réelles : config/minepiece-yami.json
+			false // Logia singulier : AUCUNE intangibilité (voir isLogiaType)
 	);
 
 	/** Techniques par page (touches W / X / V). */
@@ -127,8 +134,13 @@ public enum DevilFruit {
 	/** Nombre de techniques (3, ou 6 sur deux pages). */
 	public int abilityCount() { return abilityNames.length; }
 	/** Techniques affichées par page : 4 (W, X, C, V) pour les Gura Gura, Mera Mera et Moku Moku no Mi, 3 (W, X, C) pour les autres fruits. */
-	public int perPage() { return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI || this == MOKU_MOKU_NO_MI ? 4 : ABILITY_COUNT; }
+	public int perPage() {
+		return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI || this == MOKU_MOKU_NO_MI || this == YAMI_YAMI_NO_MI ? 4 : ABILITY_COUNT;
+	}
 	/** Nombre de pages de techniques. */
 	public int pages() { return (abilityNames.length + perPage() - 1) / perPage(); }
+	/** Vrai si le corps du fruit est intangible (Logia : les attaques physiques le traversent). */
 	public boolean isLogia() { return logia; }
+	/** Type affiché : Logia, y compris le Yami Yami no Mi, Logia singulier qui n'a pas d'intangibilité. */
+	public boolean isLogiaType() { return logia || this == YAMI_YAMI_NO_MI; }
 }

@@ -114,12 +114,20 @@ public final class MeraFx {
 			}
 			case MeraFxPayload.PILLAR -> add(new Pillar(now, pos, p.a(), p.b(), p.ticks()));
 			case MeraFxPayload.HIKEN_FIST -> track(new Fist(p.id(), now, pos, v, p.a(), p.ticks()));
+			case MeraFxPayload.HIKEN_HOLD -> {
+				// poing retenu (englouti par les ténèbres) : il se place là, rétrécit
+				if (TRACKED.get(p.id()) instanceof Fist fist) {
+					fist.hold(now, pos, v, p.a());
+				}
+			}
 			case MeraFxPayload.HIKEN_END -> {
 				Fx f = TRACKED.remove(p.id());
 				if (f != null) {
 					f.dead = true;
 				}
-				if (p.b() > 0.5F) {
+				if (p.b() < -0.5F) {
+					// englouti : rien ne reste
+				} else if (p.b() > 0.5F) {
 					add(new Explosion(now, pos, p.a(), false, 0.6F));
 				} else {
 					add(new Burst(now, pos, Vec3.ZERO, 2.2F));
@@ -512,8 +520,16 @@ public final class MeraFx {
 	 */
 	static final class Fist extends Fx {
 		final Vec3 start;
-		final Vec3 vel;
+		Vec3 vel;
 		final float radius;
+		/** Retenu (englouti) : interpolation de la position et de la taille entre deux messages du serveur. */
+		boolean held;
+		Vec3 holdFrom;
+		Vec3 holdTo;
+		double holdAt;
+		float scaleFrom = 1.0F;
+		float scaleTo = 1.0F;
+		float heldAge;
 
 		Fist(int id, double now, Vec3 pos, Vec3 vel, float radius, int ticks) {
 			super(id, now, pos, ticks + 4);
@@ -524,11 +540,46 @@ public final class MeraFx {
 
 		@Override
 		Vec3 at(double now) {
+			if (held) {
+				double k = Math.max(0.0, Math.min(1.0, now - holdAt));
+				return holdFrom.add(holdTo.subtract(holdFrom).scale(k));
+			}
 			return start.add(vel.scale(Math.max(0.0, now - born)));
+		}
+
+		/** Taille actuelle (1 en vol, rétrécit quand il est englouti). */
+		float scale(double now) {
+			if (!held) {
+				return 1.0F;
+			}
+			float k = (float) Math.max(0.0, Math.min(1.0, now - holdAt));
+			return scaleFrom + (scaleTo - scaleFrom) * k;
+		}
+
+		/** Message du serveur : retenu en pos, orienté selon dir, à la fraction s de sa taille. */
+		void hold(double now, Vec3 pos, Vec3 dir, float s) {
+			Vec3 cur = at(now);
+			float curScale = scale(now);
+			if (!held) {
+				heldAge = (float) (now - born);
+			}
+			held = true;
+			holdFrom = cur;
+			holdTo = pos;
+			holdAt = now;
+			scaleFrom = curScale;
+			scaleTo = s;
+			if (dir.lengthSqr() > 1.0E-4) {
+				vel = dir.normalize().scale(Math.max(0.05, vel.length()));
+			}
+			life = (float) (now - born) + 20.0F;   // il reste affiché tant que le serveur le retient
 		}
 
 		@Override
 		void tick(ClientLevel level, float age, boolean far, RandomSource r) {
+			if (held) {
+				return;   // les ténèbres l'avalent : plus de traînée (le serveur envoie les effets)
+			}
 			Vec3 p = at(born + age);
 			if (p.distanceToSqr(Minecraft.getInstance().gameRenderer.mainCamera().position()) < 7 * 7) {
 				return;   // pas de fumée collée à la caméra du lanceur au moment du coup
@@ -576,9 +627,14 @@ public final class MeraFx {
 			if (near < 0.03F) {
 				return;
 			}
-			float R = radius * Math.min(1.0F, 0.55F + age / 3.0F) * near;
+			float shrink = scale(now);
+			if (shrink < 0.02F) {
+				return;
+			}
+			float R = radius * Math.min(1.0F, 0.55F + age / 3.0F) * near * shrink;
 			float t = age;
-			float travelled = (float) (vel.length() * age);
+			// retenu : la traînée se résorbe vite (elle est aspirée avec le poing)
+			float travelled = (float) (vel.length() * (held ? Math.max(0.0F, heldAge - (age - heldAge) * 2.0F) : age)) * shrink;
 			float lenA = Math.min(radius * 8.0F, travelled * 0.85F + R * 0.4F), lenB = Math.min(radius * 5.0F, travelled * 0.6F + R * 0.3F);
 			Vector3f back = new Vector3f(dir).negate();
 			Quaternionf q = new Quaternionf().rotationTo(0, 0, 1, dir.x, dir.y, dir.z);

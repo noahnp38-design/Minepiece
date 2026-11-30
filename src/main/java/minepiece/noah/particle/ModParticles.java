@@ -97,6 +97,18 @@ public final class ModParticles {
 	/** Fumée aspirée : part de position + vitesse et rejoint la position (charge des techniques). */
 	public static final SimpleParticleType MOKU_CHARGE = register("moku_charge");
 
+	// ---- Yami Yami no Mi (ténèbres noires aux reflets violets)
+	/** Masse de ténèbres : gonfle lentement, dérive, puis se résorbe. */
+	public static final SimpleParticleType YAMI_DARK = register("yami_dark");
+	/** Ténèbres aspirées : part de position + vitesse et rejoint la position (charge des techniques). */
+	public static final SimpleParticleType YAMI_CHARGE = register("yami_charge");
+	/** Grains gris qui s'éparpillent (trame des ténèbres de l'animé). */
+	public static final SimpleParticleType YAMI_SPARK = register("yami_spark");
+	/** Flamme noire déchiquetée qui monte, ondule et se disloque en grain (ténèbres qui s'échappent du corps). */
+	public static final SimpleParticleType YAMI_FLAME = register("yami_flame");
+	/** Grosse fumée noire en lobes qui gonfle et monte lentement (aura de ténèbres autour du corps et au-dessus). */
+	public static final SimpleParticleType YAMI_SMOKE = register("yami_smoke");
+
 	// ---- Tori Tori no Mi, modèle Phénix
 	/** Plume lumineuse bleue qui flotte (régénération, envol). */
 	public static final SimpleParticleType PHOENIX_FEATHER = register("phoenix_feather");
