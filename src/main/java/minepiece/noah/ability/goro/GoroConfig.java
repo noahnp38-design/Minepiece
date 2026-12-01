@@ -39,7 +39,10 @@ public final class GoroConfig {
 	public int elThorPrepareTicks = 45;
 	public double elThorDamage = 42.0;
 	public double elThorRadius = 9.0;
-	public double elThorCrater = 6.5;
+	public double elThorCrater = 8.5;
+	/** Le rayon perce le sol : profondeur (blocs) et rayon du puits foré sous l'impact. 0 = pas de puits. */
+	public int elThorShaftDepth = 30;
+	public double elThorShaftRadius = 3.5;
 	/** Rayon de la colonne de foudre (blocs) : sert aussi de zone de dégâts continus. */
 	public double elThorBeamRadius = 4.5;
 	/** Durée pendant laquelle la colonne reste visible et frappe le sol (ticks). */
@@ -60,12 +63,32 @@ public final class GoroConfig {
 	public double raigoMinSphere = 1.5;
 	public double raigoMaxSphere = 9.0;
 
+	// ---- Mamaragan (orage : pluie d'éclairs autour du point d'appel)
+	/** Largeur du nuage d'orage (blocs). */
+	public double mamaraganCloudWidth = 84.0;
+	/** Rayon de la zone frappée (blocs) : tout le disque sous le nuage. */
+	public double mamaraganRadius = 36.0;
+	/** Nombre d'impacts (répartis sur toute la zone ; de fins éclairs sans dégâts tombent en plus entre eux). */
+	public int mamaraganStrikes = 45;
+	/** Fins éclairs sans dégâts qui tombent à chaque tick, partout dans la zone (l'effet de pluie). */
+	public int mamaraganRainPerTick = 2;
+	/** Accumulation dans le nuage avant le premier éclair (ticks). */
+	public int mamaraganPrepareTicks = 25;
+	/** Durée de la pluie d'éclairs (ticks). */
+	public int mamaraganDurationTicks = 90;
+	/** Dégâts de chaque éclair (au centre de son impact). */
+	public double mamaraganDamage = 12.0;
+	public double mamaraganBoltRadius = 3.0;
+	public double mamaraganCrater = 1.0;
+	/** Probabilité qu'un éclair vise un ennemi présent dans la zone (sinon un point au hasard). */
+	public double mamaraganTargetChance = 0.35;
+
 	// ---- Défibrillateur
 	public boolean defibrillatorEnabled = true;
 	/** Fraction des PV max rendue à la réanimation. */
 	public double defibrillatorHealth = 0.20;
 
-	public int configVersion = 2;
+	public int configVersion = 4;
 
 	private static GoroConfig instance = new GoroConfig();
 
@@ -118,6 +141,33 @@ public final class GoroConfig {
 		defibrillatorHealth = Math.max(0.05, Math.min(1.0, defibrillatorHealth));
 		sangoDogCrater = Math.min(sangoDogCrater, 6.0);
 		sangoDragonCrater = Math.min(sangoDragonCrater, 16.0);
+		if (configVersion < 4 && elThorCrater == 6.5) {
+			// v4 : El Thor perce le sol (puits) et creuse un cratère plus grand
+			elThorCrater = 8.5;
+		}
 		elThorCrater = Math.min(elThorCrater, 20.0);
+		elThorShaftDepth = Math.max(0, Math.min(80, elThorShaftDepth));
+		elThorShaftRadius = Math.max(1.0, Math.min(10.0, elThorShaftRadius));
+		if (configVersion < 3) {
+			// v3 : Mamaragan plus grand (nuage x2, pluie d'éclairs sur toute la zone)
+			GoroConfig d = new GoroConfig();
+			mamaraganCloudWidth = d.mamaraganCloudWidth;
+			mamaraganRadius = d.mamaraganRadius;
+			mamaraganStrikes = d.mamaraganStrikes;
+			mamaraganDurationTicks = d.mamaraganDurationTicks;
+			mamaraganCrater = d.mamaraganCrater;
+			mamaraganTargetChance = d.mamaraganTargetChance;
+		}
+		configVersion = Math.max(configVersion, 4);
+		mamaraganCloudWidth = Math.max(10.0, Math.min(160.0, mamaraganCloudWidth));
+		mamaraganRadius = Math.max(4.0, Math.min(64.0, mamaraganRadius));
+		mamaraganStrikes = Math.max(1, Math.min(150, mamaraganStrikes));
+		mamaraganRainPerTick = Math.max(0, Math.min(8, mamaraganRainPerTick));
+		mamaraganPrepareTicks = Math.max(5, Math.min(200, mamaraganPrepareTicks));
+		mamaraganDurationTicks = Math.max(10, Math.min(600, mamaraganDurationTicks));
+		mamaraganDamage = Math.max(0.0, mamaraganDamage);
+		mamaraganBoltRadius = Math.max(1.0, Math.min(10.0, mamaraganBoltRadius));
+		mamaraganCrater = Math.max(0.0, Math.min(6.0, mamaraganCrater));
+		mamaraganTargetChance = Math.max(0.0, Math.min(1.0, mamaraganTargetChance));
 	}
 }

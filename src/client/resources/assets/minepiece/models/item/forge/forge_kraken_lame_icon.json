@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_kraken_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.2639, -2.8913, 0], "scale": [0.7091, 0.7091, 0.7091]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.1319, -1.4456, 0], "scale": [0.3546, 0.3546, 0.3546]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.0375, -2.6021, 0], "scale": [0.6382, 0.6382, 0.6382]}
+  }
+}

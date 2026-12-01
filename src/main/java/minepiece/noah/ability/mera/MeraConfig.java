@@ -15,7 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * Réglages du Mera Mera no Mi (refonte : Higan, Hibashira, Hiken, Dai Enkai : Entei) : config/minepiece-mera.json.
  * Créé au premier lancement, complété à chaque mise à jour, valeurs absurdes corrigées. Durées en ticks (20 = 1 s).
  * Les temps de recharge se règlent ici (ils remplacent ceux de DevilFruit pour ce fruit).
- * destroyBlocks / maxBlockHardness / destroyBlockEntities sont aussi utilisés par le Bomu Bomu no Mi.
+ * (Le Bomu Bomu no Mi a ses propres réglages de blocs : config/minepiece-bomu.json.)
  */
 public final class MeraConfig {
 	// ------------------------------------------------------------------ général
@@ -29,12 +29,15 @@ public final class MeraConfig {
 	public int maxBlocksPerExplosion = 6000;
 	/** Blocs détruits par tick : la destruction s'étale sur plusieurs ticks. */
 	public int blocksPerTick = 400;
-	/** true = des flammes restent au sol (pilier, explosions, sillage du Hiken). */
-	public boolean setFires = true;
+	/** true = de vrais blocs de feu restent au sol (pilier, explosions). Faux par défaut depuis la refonte toon : le brasier est
+	 * dessiné par le client (sans la fumée noire des blocs de feu) ; les créatures touchées brûlent toujours. */
+	public boolean setFires = false;
 	/** Durée pendant laquelle les créatures touchées brûlent (secondes). */
 	public int burnSeconds = 8;
 	/** Multiplicateur global de tous les dégâts du fruit. */
 	public double damageMultiplier = 1.0;
+	/** Haki de l'Armement actif chez le lanceur : dégâts x hakiMultiplier (le feu garde sa couleur). */
+	public double hakiMultiplier = 1.25;
 	/** Distance d'envoi des effets 3D aux joueurs (blocs) ; l'Entei est envoyé deux fois plus loin. */
 	public double fxRange = 160.0;
 	/** Énergie : fatigue (comme courir / sauter, consomme la faim) ajoutée à chaque technique. 0 = gratuit. */
@@ -64,28 +67,30 @@ public final class MeraConfig {
 	/** Distance max du point visé (le pilier jaillit au sol, là où le joueur regarde). */
 	public double hibashiraRange = 18.0;
 	public double hibashiraRadius = 3.6;
-	public double hibashiraHeight = 24.0;
+	public double hibashiraHeight = 30.0;
 	/** Durée du pilier une fois sorti (ticks), dissipation comprise. */
 	public int hibashiraDuration = 70;
 	/** Dégâts infligés toutes les 5 ticks aux créatures dans le pilier. */
 	public double hibashiraDamage = 6.0;
 	/** Projection vers le haut au premier contact. */
 	public double hibashiraLaunch = 1.15;
+	/** Aspiration de la tornade : force qui tire les créatures proches vers la colonne et les fait tourner (0 = aucune). */
+	public double hibashiraPull = 0.14;
 
 	// ------------------------------------------------------------------ C : Hiken (poing de feu)
 	public int hikenCooldownTicks = 200;
 	public double hikenSpeed = 1.9;
 	public double hikenRange = 60.0;
 	/** Rayon du poing (collision : il traverse les ennemis). */
-	public double hikenRadius = 3.0;
+	public double hikenRadius = 5.0;
 	/** Dégâts à chaque ennemi traversé. */
 	public double hikenDamage = 30.0;
 	public double hikenKnockback = 3.2;
 	/** Explosion au contact d'un obstacle (ou en fin de course). */
-	public double hikenBlastRadius = 8.5;
+	public double hikenBlastRadius = 11.0;
 	public double hikenBlastDamage = 24.0;
 	/** Rayon du cratère (blocs détruits). */
-	public double hikenCraterRadius = 4.5;
+	public double hikenCraterRadius = 6.0;
 
 	// ------------------------------------------------------------------ V : Dai Enkai : Entei (version d origine)
 	public int enteiCooldownTicks = 900;
@@ -110,7 +115,7 @@ public final class MeraConfig {
 	/** Nombre max d effets actifs en même temps (projectiles, ondes, destructions...). */
 	public int maxActiveEffects = 400;
 
-	public int configVersion = 4;
+	public int configVersion = 8;
 
 	private static MeraConfig instance = new MeraConfig();
 
@@ -168,6 +173,29 @@ public final class MeraConfig {
 						}
 						loaded.configVersion = 4;
 					}
+					// v5 : refonte toon, les blocs de feu vanilla (et leur fumée noire) sont remplacés par le brasier dessiné
+					if (loaded != null && loaded.configVersion < 5) {
+						loaded.setFires = false;
+						loaded.configVersion = 5;
+					}
+					// v6 : Hibashira en tornade de feu, plus haute (seulement si l'ancienne hauteur par défaut n'a pas été changée)
+					if (loaded != null && loaded.configVersion < 6) {
+						if (loaded.hibashiraHeight == 24.0) loaded.hibashiraHeight = 30.0;
+						if (loaded.hibashiraPull == 0.0) loaded.hibashiraPull = 0.08;
+						loaded.configVersion = 6;
+					}
+					// v7 : aspiration de la tornade renforcée (si l'ancienne valeur par défaut n'a pas été changée)
+					if (loaded != null && loaded.configVersion < 7) {
+						if (loaded.hibashiraPull == 0.08) loaded.hibashiraPull = 0.14;
+						loaded.configVersion = 7;
+					}
+					// v8 : Hiken plus gros (poing, explosion et cratère ; seulement si les anciennes valeurs par défaut n'ont pas été changées)
+					if (loaded != null && loaded.configVersion < 8) {
+						if (loaded.hikenRadius == 3.0) loaded.hikenRadius = 5.0;
+						if (loaded.hikenBlastRadius == 8.5) loaded.hikenBlastRadius = 11.0;
+						if (loaded.hikenCraterRadius == 4.5) loaded.hikenCraterRadius = 6.0;
+						loaded.configVersion = 8;
+					}
 					if (loaded != null) {
 						instance = loaded;
 					}
@@ -191,6 +219,7 @@ public final class MeraConfig {
 		blocksPerTick = clampI(blocksPerTick, 10, 5000);
 		burnSeconds = clampI(burnSeconds, 0, 120);
 		damageMultiplier = clamp(damageMultiplier, 0.0, 20.0);
+		hakiMultiplier = clamp(hakiMultiplier == 0.0 ? 1.25 : hakiMultiplier, 1.0, 5.0);
 		fxRange = clamp(fxRange, 32.0, 512.0);
 		higanCooldownTicks = clampI(higanCooldownTicks, 0, 6000);
 		higanShots = clampI(higanShots, 1, 60);
@@ -207,10 +236,11 @@ public final class MeraConfig {
 		hibashiraDuration = clampI(hibashiraDuration, 20, 400);
 		hibashiraDamage = clamp(hibashiraDamage, 0.0, 200.0);
 		hibashiraLaunch = clamp(hibashiraLaunch, 0.0, 4.0);
+		hibashiraPull = clamp(hibashiraPull, 0.0, 0.5);
 		hikenCooldownTicks = clampI(hikenCooldownTicks, 0, 6000);
 		hikenSpeed = clamp(hikenSpeed, 0.3, 5.0);
 		hikenRange = clamp(hikenRange, 4.0, 200.0);
-		hikenRadius = clamp(hikenRadius, 0.5, 6.0);
+		hikenRadius = clamp(hikenRadius, 0.5, 10.0);
 		hikenDamage = clamp(hikenDamage, 0.0, 500.0);
 		hikenKnockback = clamp(hikenKnockback, 0.0, 8.0);
 		hikenBlastRadius = clamp(hikenBlastRadius, 0.0, 20.0);

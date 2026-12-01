@@ -1,6 +1,5 @@
 package minepiece.noah.mixin;
 
-import minepiece.noah.ability.supa.SupaAbilities;
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.data.PlayerProfile;
 import minepiece.noah.data.Race;
@@ -15,7 +14,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Réduit de 30 % les dégâts reçus par les Lunariens ; passif Corps d'acier du Supa Supa no Mi. */
+/** Réduit de 30 % les dégâts reçus par les Lunariens . */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
 	@ModifyVariable(
@@ -38,13 +37,13 @@ public abstract class LivingEntityMixin {
 		return amount;
 	}
 
-	/** Corps d'acier (Supa Supa no Mi) : -30 % de dégâts physiques reçus, +2 aux coups de mêlée du porteur. Une seule fois par coup. */
+	/** Spider (Supa Supa no Mi) : pendant la garde, -85 % de dégâts physiques et l'attaquant se coupe. Une seule fois par coup. */
 	@ModifyVariable(
 			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
 			at = @At("HEAD"),
 			argsOnly = true)
-	private float minepiece$steelBody(float amount, ServerLevel level, DamageSource source) {
-		return SupaAbilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
+	private float minepiece$supaSpider(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.ability.supa.SupaAbilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
 	}
 
 	/** Ushi Ushi no Mi : -20 % de dégâts reçus en forme hybride, -25 % en forme girafe. */

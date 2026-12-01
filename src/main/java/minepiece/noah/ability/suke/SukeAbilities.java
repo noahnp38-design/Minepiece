@@ -1,75 +1,88 @@
 package minepiece.noah.ability.suke;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import minepiece.noah.ability.FruitAbilities;
+import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.Faction;
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.data.PlayerProfile;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Pouvoirs du Suke Suke no Mi (fruit de l'Invisibilité, Paramécia). Tout est décidé par le serveur.
- *  1. Disparition totale : invisible 10 s (corps ET équipement : la partie rendu est dans client/mixin).
- *  2. Frappe fantôme    : ruée invisible vers l'avant, 6 dégâts au premier ennemi touché.
- *  3. Voile invisible   : le joueur et ses alliés dans 6 blocs sont invisibles 8 s.
- * Les recharges (25 s / 12 s / 45 s) sont gérées par FruitAbilities (DevilFruit.cooldownTicks) et synchronisées au client.
- *
- * L'invisibilité utilise l'effet de potion vanilla (sans particules) : elle expire donc toute seule, et on retient ici
- * qui l'a reçue de ce pouvoir pour pouvoir la retirer proprement (annulation, mort, déconnexion, Malédiction du Démon).
+ * Pouvoirs du Suke Suke no Mi (fruit de la Transparence, Paramécia). Tout est décidé par le serveur, AUCUNE particule.
+ *  W  Disparition       : invisible (corps ET équipement) jusqu'à 60 s ; réappuyer = réapparaître. La recharge part à
+ *                         la réapparition.
+ *  X  Coup fantôme      : téléportation dans le dos de l'ennemi visé (20 blocs) et coup de poing violent.
+ *  C  Lame transparente : grand coup tranchant invisible devant soi (tous les ennemis dans un arc de 5 blocs), ralentit.
+ *  V  Massacre invisible: le joueur disparaît et frappe tour à tour les ennemis autour de lui (8 coups, téléporté dans
+ *                         le dos de chacun), le dernier coup est le plus fort.
+ * Attaque surprise : les coups portés pendant la Disparition font +40 % de dégâts (et ne font pas réapparaître).
+ * Pour les autres joueurs l'utilisateur est totalement invisible ; pour lui-même il est un peu transparent (rendu client,
+ * voir client/suke) ; le Haki de l'Observation le révèle seulement en silhouette.
  */
 public final class SukeAbilities {
-	// ---- Disparition totale
-	private static final int VANISH_TICKS = 200;          // 10 s
-	// ---- Frappe fantôme
-	private static final float STRIKE_DAMAGE = 6.0F;
-	private static final double STRIKE_SPEED = 1.5;       // blocs par tick
-	private static final int STRIKE_MAX_TICKS = 6;        // ~9 blocs
-	private static final double STRIKE_REACH = 0.9;       // marge de la hitbox balayée
-	private static final double STRIKE_KNOCKBACK = 0.7;
-	// ---- Voile invisible
-	private static final int VEIL_TICKS = 160;            // 8 s
-	private static final double VEIL_RADIUS = 6.0;
-	private static final int VEIL_REFRESH = 10;           // les alliés sont ré-invisibilisés tous les 10 ticks...
-	private static final int VEIL_ALLY_TICKS = 30;        // ...pour 1,5 s : sortir de la zone fait réapparaître
+	public static final int VANISH = 0, PHANTOM = 1, BLADE = 2, MASSACRE = 3;
 
-	private static final DustParticleOptions TURQUOISE = new DustParticleOptions(0x40E0D0, 0.9F);
-	private static final DustParticleOptions WHITE = new DustParticleOptions(0xF2FFFF, 0.8F);
+	// ---- W Disparition
+	private static final int VANISH_MAX_TICKS = 1200;          // 60 s
+	// ---- X Coup fantôme
+	private static final double PHANTOM_RANGE = 20.0;
+	private static final double PHANTOM_CONE = 0.94;           // ~20° autour du regard
+	private static final float PHANTOM_DAMAGE = 10.0F;
+	private static final double PHANTOM_KNOCKBACK = 1.3;
+	// ---- C Lame transparente
+	private static final double BLADE_RANGE = 5.0;
+	private static final double BLADE_CONE = Math.cos(Math.toRadians(60));   // arc de 120°
+	private static final float BLADE_DAMAGE = 8.0F;
+	private static final double BLADE_KNOCKBACK = 0.8;
+	// ---- V Massacre invisible
+	private static final double MASSACRE_RADIUS = 14.0;
+	private static final int MASSACRE_HITS = 8;
+	private static final int MASSACRE_INTERVAL = 5;            // un coup tous les 5 ticks (0,25 s)
+	private static final float MASSACRE_DAMAGE = 6.0F;
+	private static final float MASSACRE_FINAL_DAMAGE = 12.0F;
+	// ---- Attaque surprise
+	private static final float SURPRISE_BONUS = 1.4F;
 
-	/** Joueurs à qui CE pouvoir a donné l'invisibilité, et jusqu'à quand (game time). */
-	private static final Map<UUID, Long> INVISIBLE_UNTIL = new HashMap<>();
-	/** Lanceurs de Voile invisible actifs, et jusqu'à quand. */
-	private static final Map<UUID, Long> VEIL_UNTIL = new HashMap<>();
-	private static final Map<UUID, Dash> DASHES = new HashMap<>();
+	/** Disparition active (W) : jusqu'à quand (game time). */
+	private static final Map<UUID, Long> VANISHED = new HashMap<>();
+	/** Massacres en cours. */
+	private static final Map<UUID, Massacre> MASSACRES = new HashMap<>();
 
-	private static final class Dash {
-		final Vec3 dir;
-		Vec3 last;
-		int ticks;
+	private static final class Massacre {
+		final Vec3 center;
 		final boolean grantedInvisibility;
+		int hits;
+		int wait;
+		int next;
 
-		Dash(Vec3 dir, Vec3 last, boolean grantedInvisibility) {
-			this.dir = dir;
-			this.last = last;
+		Massacre(Vec3 center, boolean grantedInvisibility) {
+			this.center = center;
 			this.grantedInvisibility = grantedInvisibility;
 		}
 	}
@@ -82,166 +95,262 @@ public final class SukeAbilities {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> cancel(handler.getPlayer()));
 	}
 
+	/** La recharge de la Disparition part à la réapparition (pas au lancement). */
+	public static boolean delayedCooldown(int slot) {
+		return slot == VANISH;
+	}
+
+	/** Vrai si le joueur est en Disparition (W). */
+	public static boolean isVanished(ServerPlayer player) {
+		return VANISHED.containsKey(player.getUUID());
+	}
+
 	// ------------------------------------------------------------------ lancement
 
 	/** @return true si l'attaque démarre (la recharge est alors lancée par FruitAbilities). */
 	public static boolean cast(ServerPlayer player, ServerLevel level, int slot) {
 		return switch (slot) {
-			case 0 -> vanish(player, level);
-			case 1 -> phantomStrike(player, level);
-			case 2 -> veil(player, level);
+			case VANISH -> vanish(player, level);
+			case PHANTOM -> phantomStrike(player, level);
+			case BLADE -> blade(player, level);
+			case MASSACRE -> massacre(player, level);
 			default -> false;
 		};
 	}
 
-	/** Coupe proprement tout (Malédiction du Démon, déconnexion...). Le fruit et les recharges ne sont pas touchés. */
+	/** Coupe proprement tout (Malédiction du Démon, déconnexion...). Le fruit n'est pas touché. */
 	public static void cancel(ServerPlayer player) {
 		UUID id = player.getUUID();
-		Dash dash = DASHES.remove(id);
-		if (dash != null) {
-			player.setDeltaMovement(0.0, Math.min(0.0, player.getDeltaMovement().y), 0.0);
-			player.needsSync = true;
-		}
-		boolean had = INVISIBLE_UNTIL.remove(id) != null;
-		boolean veil = VEIL_UNTIL.remove(id) != null;
-		if ((had || veil || (dash != null && dash.grantedInvisibility)) && player.hasEffect(MobEffects.INVISIBILITY)) {
+		Massacre m = MASSACRES.remove(id);
+		boolean vanished = VANISHED.remove(id) != null;
+		if ((vanished || (m != null && m.grantedInvisibility)) && player.hasEffect(MobEffects.INVISIBILITY)) {
 			player.removeEffect(MobEffects.INVISIBILITY);
 		}
+		if (vanished) {
+			FruitAbilities.startCooldown(player, VANISH, DevilFruit.SUKE_SUKE_NO_MI.cooldownTicks(VANISH));
+		}
 	}
 
-	/** Vrai si l'invisibilité venant de ce pouvoir est encore active pour ce joueur. */
-	private static boolean invisibleNow(UUID id, long now) {
-		Long until = INVISIBLE_UNTIL.get(id);
-		return until != null && until > now;
-	}
-
-	private static void grantInvisibility(ServerPlayer player, int ticks, long now) {
-		// Sans particules (visible=false) mais avec l'icône dans la liste des effets.
+	private static void invisibility(ServerPlayer player, int ticks) {
+		// Sans particules (ambient=false, visible=false) ; l'icône reste dans la liste des effets du joueur.
 		player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, ticks, 0, false, false, true));
-		INVISIBLE_UNTIL.merge(player.getUUID(), now + ticks, Math::max);
 	}
 
-	// ------------------------------------------------------------------ 1. Disparition totale
+	// ------------------------------------------------------------------ W Disparition
 
 	private static boolean vanish(ServerPlayer player, ServerLevel level) {
-		grantInvisibility(player, VANISH_TICKS, level.getGameTime());
-		discreetBurst(level, player.position().add(0, 1.0, 0), 1.0);
+		if (VANISHED.containsKey(player.getUUID())) {
+			reappear(player);
+			player.sendSystemMessage(Component.literal("Tu réapparais."), true);
+			return false;
+		}
+		invisibility(player, VANISH_MAX_TICKS);
+		VANISHED.put(player.getUUID(), level.getGameTime() + VANISH_MAX_TICKS);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE,
-				SoundSource.PLAYERS, 0.7F, 1.5F);
+				SoundSource.PLAYERS, 0.5F, 1.6F);
 		return true;
 	}
 
-	// ------------------------------------------------------------------ 2. Frappe fantôme
+	/** Fin de la Disparition : visible de nouveau (sauf pendant un Massacre), et la recharge démarre. */
+	private static void reappear(ServerPlayer player) {
+		VANISHED.remove(player.getUUID());
+		if (!MASSACRES.containsKey(player.getUUID()) && player.hasEffect(MobEffects.INVISIBILITY)) {
+			player.removeEffect(MobEffects.INVISIBILITY);
+		}
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE,
+				SoundSource.PLAYERS, 0.4F, 0.9F);
+		FruitAbilities.startCooldown(player, VANISH, DevilFruit.SUKE_SUKE_NO_MI.cooldownTicks(VANISH));
+	}
+
+	// ------------------------------------------------------------------ X Coup fantôme
 
 	private static boolean phantomStrike(ServerPlayer player, ServerLevel level) {
-		if (DASHES.containsKey(player.getUUID())) {
+		LivingEntity target = aimedEnemy(player, level);
+		if (target == null) {
+			player.sendSystemMessage(Component.literal("Coup fantôme : aucun ennemi visé."), true);
 			return false;
 		}
-		Vec3 look = player.getLookAngle();
-		Vec3 flat = new Vec3(look.x, 0.0, look.z);
-		Vec3 dir = flat.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : flat.normalize();
-
-		long now = level.getGameTime();
-		// Invisible pendant la ruée ; si une autre invisibilité est déjà active, on n'y touche pas.
-		boolean already = invisibleNow(player.getUUID(), now) || player.hasEffect(MobEffects.INVISIBILITY);
-		if (!already) {
-			player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false, true));
-		}
-		DASHES.put(player.getUUID(), new Dash(dir, player.position(), !already));
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ILLUSIONER_CAST_SPELL,
-				SoundSource.PLAYERS, 0.6F, 1.8F);
+		blinkBehind(player, level, target, 0);
+		Vec3 push = horizontal(target.position().subtract(player.position()));
+		hit(player, level, target, PHANTOM_DAMAGE, push, PHANTOM_KNOCKBACK, 0.35);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_STRONG,
+				SoundSource.PLAYERS, 1.0F, 0.8F);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK,
+				SoundSource.PLAYERS, 0.9F, 1.0F);
 		return true;
 	}
 
-	/** Un tick de ruée. @return false quand elle est terminée. */
-	private static boolean tickDash(ServerPlayer player, ServerLevel level, Dash dash) {
-		Vec3 pos = player.position();
-		Vec3 moved = pos.subtract(dash.last);
-
-		// Hitbox balayée sur le trajet depuis le tick précédent : aucun ennemi traversé sans être touché.
-		AABB sweep = player.getBoundingBox().expandTowards(dash.last.subtract(pos)).inflate(STRIKE_REACH, 0.4, STRIKE_REACH);
-		LivingEntity target = null;
-		double best = Double.MAX_VALUE;
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, sweep,
-				x -> x != player && x.isAlive() && !x.isSpectator() && !isAlly(player, x))) {
-			double d = e.distanceToSqr(player);
-			if (d < best) {
-				best = d;
-				target = e;
+	/** Ennemi visé : le plus proche dans un cône étroit autour du regard, à portée et en vue. */
+	private static LivingEntity aimedEnemy(ServerPlayer player, ServerLevel level) {
+		Vec3 eye = player.getEyePosition();
+		Vec3 look = player.getLookAngle();
+		LivingEntity best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(PHANTOM_RANGE),
+				x -> isEnemy(player, x))) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+			double dist = to.length();
+			if (dist > PHANTOM_RANGE || dist < 1.0E-3) {
+				continue;
+			}
+			double cos = to.scale(1.0 / dist).dot(look);
+			if (cos < PHANTOM_CONE || !player.hasLineOfSight(e)) {
+				continue;
+			}
+			double score = dist * (2.0 - cos);
+			if (score < bestScore) {
+				bestScore = score;
+				best = e;
 			}
 		}
-		if (target != null) {
-			strike(player, level, target, dash.dir);
-			return false;
-		}
+		return best;
+	}
 
-		boolean blocked = dash.ticks >= 2 && moved.horizontalDistance() < 0.15;
-		if (dash.ticks >= STRIKE_MAX_TICKS || blocked) {
-			return false;
+	// ------------------------------------------------------------------ C Lame transparente
+
+	private static boolean blade(ServerPlayer player, ServerLevel level) {
+		Vec3 look = horizontal(player.getLookAngle());
+		Vec3 origin = player.position();
+		player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+		int count = 0;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(BLADE_RANGE, 1.5, BLADE_RANGE),
+				x -> isEnemy(player, x))) {
+			Vec3 to = horizontal(e.position().subtract(origin));
+			double dist = e.position().subtract(origin).horizontalDistance();
+			if (dist > BLADE_RANGE + e.getBbWidth() * 0.5 || (dist > 0.8 && to.dot(look) < BLADE_CONE)) {
+				continue;
+			}
+			hit(player, level, e, BLADE_DAMAGE, dist > 0.05 ? to : look, BLADE_KNOCKBACK, 0.25);
+			e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1, false, false, true));
+			count++;
 		}
-		// Ruée : on impose la vitesse (le client la reçoit ; un mur l'arrête).
-		double vy = player.onGround() ? 0.0 : Math.min(0.0, player.getDeltaMovement().y);
-		player.setDeltaMovement(dash.dir.x * STRIKE_SPEED, vy, dash.dir.z * STRIKE_SPEED);
-		player.needsSync = true;
-		level.sendParticles(WHITE, pos.x, pos.y + 1.0, pos.z, 2, 0.15, 0.4, 0.15, 0.0);
-		dash.last = pos;
-		dash.ticks++;
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP,
+				SoundSource.PLAYERS, 1.0F, 1.3F);
+		if (count > 0) {
+			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
+					SoundSource.PLAYERS, 0.8F, 1.1F);
+		}
 		return true;
 	}
 
-	private static void strike(ServerPlayer player, ServerLevel level, LivingEntity target, Vec3 dir) {
-		DamageSource source = level.damageSources().playerAttack(player);
-		target.hurtServer(level, source, STRIKE_DAMAGE);
+	// ------------------------------------------------------------------ V Massacre invisible
 
-		// Léger recul dans le sens de la ruée.
-		target.setDeltaMovement(target.getDeltaMovement().add(dir.x * STRIKE_KNOCKBACK, 0.25, dir.z * STRIKE_KNOCKBACK));
-		target.needsSync = true;
-
-		Vec3 c = target.position().add(0, target.getBbHeight() * 0.5, 0);
-		level.sendParticles(TURQUOISE, c.x, c.y, c.z, 22, 0.35, 0.4, 0.35, 0.05);
-		level.sendParticles(WHITE, c.x, c.y, c.z, 14, 0.3, 0.35, 0.3, 0.04);
-		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 8, 0.25, 0.3, 0.25, 0.08);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.3F);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8F, 1.6F);
+	private static boolean massacre(ServerPlayer player, ServerLevel level) {
+		if (MASSACRES.containsKey(player.getUUID())) {
+			return false;
+		}
+		if (enemiesAround(player, level, player.position()).isEmpty()) {
+			player.sendSystemMessage(Component.literal("Massacre invisible : aucun ennemi autour de toi."), true);
+			return false;
+		}
+		boolean already = player.hasEffect(MobEffects.INVISIBILITY);
+		int duration = MASSACRE_HITS * MASSACRE_INTERVAL + 10;
+		if (!already) {
+			invisibility(player, duration);
+		}
+		MASSACRES.put(player.getUUID(), new Massacre(player.position(), !already));
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ILLUSIONER_MIRROR_MOVE,
+				SoundSource.PLAYERS, 0.6F, 1.3F);
+		return true;
 	}
 
-	/** Fin de la ruée : on arrête le joueur et on retire l'invisibilité donnée par la ruée (pas les autres). */
-	private static void endDash(ServerPlayer player, Dash dash) {
-		player.setDeltaMovement(0.0, player.onGround() ? 0.0 : Math.min(0.0, player.getDeltaMovement().y), 0.0);
-		player.needsSync = true;
-		if (dash.grantedInvisibility && !invisibleNow(player.getUUID(), player.level().getGameTime())) {
+	private static List<LivingEntity> enemiesAround(ServerPlayer player, ServerLevel level, Vec3 center) {
+		List<LivingEntity> out = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class,
+				new AABB(center, center).inflate(MASSACRE_RADIUS, 6.0, MASSACRE_RADIUS),
+				x -> isEnemy(player, x) && x.position().distanceToSqr(center) <= MASSACRE_RADIUS * MASSACRE_RADIUS));
+		out.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
+		return out;
+	}
+
+	/** Un tick de Massacre. @return false quand il est terminé. */
+	private static boolean tickMassacre(ServerPlayer player, ServerLevel level, Massacre m) {
+		if (m.wait > 0) {
+			m.wait--;
+			return true;
+		}
+		List<LivingEntity> enemies = enemiesAround(player, level, m.center);
+		if (enemies.isEmpty() || m.hits >= MASSACRE_HITS) {
+			return false;
+		}
+		LivingEntity target = enemies.get(m.next % enemies.size());
+		m.next++;
+		m.hits++;
+		boolean last = m.hits == MASSACRE_HITS;
+		blinkBehind(player, level, target, m.hits);
+		Vec3 push = horizontal(target.position().subtract(player.position()));
+		hit(player, level, target, last ? MASSACRE_FINAL_DAMAGE : MASSACRE_DAMAGE, push, last ? 1.4 : 0.35, last ? 0.45 : 0.12);
+		player.swing(m.hits % 2 == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, true);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(),
+				last ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9F,
+				last ? 0.7F : 1.0F + 0.08F * m.hits);
+		m.wait = MASSACRE_INTERVAL - 1;
+		return !last;
+	}
+
+	private static void endMassacre(ServerPlayer player, Massacre m) {
+		if (m.grantedInvisibility && !VANISHED.containsKey(player.getUUID()) && player.hasEffect(MobEffects.INVISIBILITY)) {
 			player.removeEffect(MobEffects.INVISIBILITY);
 		}
 	}
 
-	// ------------------------------------------------------------------ 3. Voile invisible
+	// ------------------------------------------------------------------ coups
 
-	private static boolean veil(ServerPlayer player, ServerLevel level) {
-		long now = level.getGameTime();
-		grantInvisibility(player, VEIL_TICKS, now);
-		VEIL_UNTIL.put(player.getUUID(), now + VEIL_TICKS);
-		applyVeil(player, level);
-
-		// Anneau translucide autour de la zone, bref.
-		Vec3 c = player.position();
-		for (int i = 0; i < 36; i++) {
-			double a = i * (Math.PI * 2 / 36);
-			level.sendParticles(i % 2 == 0 ? TURQUOISE : WHITE, c.x + Math.cos(a) * VEIL_RADIUS, c.y + 0.3,
-					c.z + Math.sin(a) * VEIL_RADIUS, 1, 0.05, 0.25, 0.05, 0.0);
+	/** Dégâts d'une attaque du Suke (attaque de joueur : Haki de l'Armement et protections Logia s'appliquent). */
+	private static void hit(ServerPlayer player, ServerLevel level, LivingEntity target, float damage, Vec3 dir, double knock, double up) {
+		if (VANISHED.containsKey(player.getUUID())) {
+			damage *= SURPRISE_BONUS;    // attaque surprise : l'ennemi ne voit pas le coup venir
 		}
-		discreetBurst(level, c.add(0, 1.0, 0), 1.4);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ILLUSIONER_PREPARE_MIRROR, SoundSource.PLAYERS, 0.8F, 1.2F);
-		return true;
+		target.setInvulnerableTime(0);
+		target.damageCooldownTime = 0;
+		DamageSource source = level.damageSources().playerAttack(player);
+		target.hurtServer(level, source, damage);
+		Vec3 d = dir.lengthSqr() < 1.0E-4 ? horizontal(player.getLookAngle()) : dir.normalize();
+		target.setDeltaMovement(target.getDeltaMovement().add(d.x * knock, up, d.z * knock));
+		target.needsSync = true;
 	}
 
-	private static void applyVeil(ServerPlayer caster, ServerLevel level) {
-		AABB zone = caster.getBoundingBox().inflate(VEIL_RADIUS);
-		List<ServerPlayer> nearby = level.getEntitiesOfClass(ServerPlayer.class, zone,
-				p -> p != caster && p.isAlive() && !p.isSpectator()
-						&& p.distanceToSqr(caster) <= VEIL_RADIUS * VEIL_RADIUS && isAlly(caster, p));
-		for (ServerPlayer ally : nearby) {
-			ally.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, VEIL_ALLY_TICKS, 0, false, false, true));
+	/**
+	 * Téléporte le joueur juste derrière la cible (côté opposé à son regard), tourné vers elle. Variante n : derrière,
+	 * puis à gauche, à droite, devant... (le Massacre tourne autour de la cible). Si aucune place n'est libre, le joueur
+	 * reste où il est.
+	 */
+	private static void blinkBehind(ServerPlayer player, ServerLevel level, LivingEntity target, int variant) {
+		Vec3 facing = horizontal(target.getLookAngle());
+		if (facing.lengthSqr() < 1.0E-4) {
+			facing = horizontal(player.position().subtract(target.position())).scale(-1);
 		}
+		if (facing.lengthSqr() < 1.0E-4) {
+			facing = new Vec3(0, 0, 1);
+		}
+		facing = facing.normalize();
+		double gap = target.getBbWidth() * 0.5 + 0.75;
+		double[] angles = {180, 120, 240, 60, 300, 0};
+		for (int i = 0; i < angles.length; i++) {
+			double a = Math.toRadians(angles[(i + variant) % angles.length]);
+			Vec3 off = new Vec3(facing.x * Math.cos(a) - facing.z * Math.sin(a), 0, facing.x * Math.sin(a) + facing.z * Math.cos(a));
+			Vec3 spot = target.position().add(off.scale(gap));
+			if (!level.noCollision(player, player.getBoundingBox().move(spot.subtract(player.position())))) {
+				continue;
+			}
+			Vec3 to = target.position().add(0, target.getBbHeight() * 0.6, 0).subtract(spot.add(0, player.getEyeHeight(), 0));
+			float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+			float pitch = (float) -Math.toDegrees(Math.atan2(to.y, to.horizontalDistance()));
+			player.teleportTo(level, spot.x, spot.y, spot.z, Set.of(), yaw, pitch, false);
+			player.setDeltaMovement(Vec3.ZERO);
+			player.resetFallDistance();
+			level.playSound(null, spot.x, spot.y, spot.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.35F, 1.8F);
+			return;
+		}
+	}
+
+	private static Vec3 horizontal(Vec3 v) {
+		Vec3 h = new Vec3(v.x, 0.0, v.z);
+		return h.lengthSqr() < 1.0E-6 ? Vec3.ZERO : h.normalize();
+	}
+
+	private static boolean isEnemy(ServerPlayer player, LivingEntity e) {
+		return e != player && e.isAlive() && !e.isSpectator() && !(e instanceof ArmorStand) && !isAlly(player, e)
+				&& !(e instanceof ServerPlayer p && p.isCreative());
 	}
 
 	/** Alliés : même équipe (scoreboard) ou même faction (sauf les civils, qui n'ont pas de camp). */
@@ -261,22 +370,19 @@ public final class SukeAbilities {
 
 	/**
 	 * Vraie invisibilité : l'effet vanilla ne fait que RÉDUIRE la portée de détection des monstres (ils voient encore un
-	 * joueur tout proche et gardent la cible qu'ils avaient déjà). Tant qu'un joueur est invisible grâce au fruit
-	 * (Disparition, Frappe fantôme, Voile), aucun monstre ne peut le prendre pour cible : chaque tick, les monstres qui
-	 * le ciblent dans 48 blocs l'oublient (cible classique ET mémoire d'attaque des monstres à cerveau, ex. piglins).
+	 * joueur tout proche et gardent la cible qu'ils avaient déjà). Tant qu'un joueur est invisible grâce au fruit,
+	 * aucun monstre ne peut le prendre pour cible : chaque tick, les monstres qui le ciblent dans 48 blocs l'oublient.
 	 */
 	private static void blindMobs(MinecraftServer server) {
-		boolean veil = !VEIL_UNTIL.isEmpty();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			if (!p.hasEffect(MobEffects.INVISIBILITY)
-					|| !(INVISIBLE_UNTIL.containsKey(p.getUUID()) || DASHES.containsKey(p.getUUID()) || veil)) {
+			if (!p.hasEffect(MobEffects.INVISIBILITY) || !(VANISHED.containsKey(p.getUUID()) || MASSACRES.containsKey(p.getUUID()))) {
 				continue;
 			}
-			for (net.minecraft.world.entity.Mob mob : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
-					p.getBoundingBox().inflate(48.0), m -> m.getTarget() == p || brainTargets(m, p))) {
+			for (Mob mob : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(48.0),
+					m -> m.getTarget() == p || brainTargets(m, p))) {
 				mob.setTarget(null);
 				if (brainTargets(mob, p)) {
-					mob.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+					mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
 				}
 				mob.getNavigation().stop();
 			}
@@ -284,62 +390,48 @@ public final class SukeAbilities {
 	}
 
 	/** Vrai si le cerveau du monstre gère la mémoire d'attaque ET vise ce joueur (les monstres simples ne l'ont pas). */
-	private static boolean brainTargets(net.minecraft.world.entity.Mob mob, ServerPlayer player) {
-		var type = net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET;
+	private static boolean brainTargets(Mob mob, ServerPlayer player) {
+		var type = MemoryModuleType.ATTACK_TARGET;
 		return mob.getBrain().hasMemoryValue(type) && mob.getBrain().getMemory(type).orElse(null) == player;
 	}
 
 	private static void tick(MinecraftServer server) {
-		if (INVISIBLE_UNTIL.isEmpty() && VEIL_UNTIL.isEmpty() && DASHES.isEmpty()) {
+		if (VANISHED.isEmpty() && MASSACRES.isEmpty()) {
 			return;
 		}
 		blindMobs(server);
-		// Ruées
-		Iterator<Map.Entry<UUID, Dash>> dashes = DASHES.entrySet().iterator();
-		while (dashes.hasNext()) {
-			Map.Entry<UUID, Dash> entry = dashes.next();
+
+		Iterator<Map.Entry<UUID, Massacre>> massacres = MASSACRES.entrySet().iterator();
+		while (massacres.hasNext()) {
+			Map.Entry<UUID, Massacre> entry = massacres.next();
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 			if (player == null || !player.isAlive() || !(player.level() instanceof ServerLevel level)) {
-				dashes.remove();
+				massacres.remove();
 				continue;
 			}
-			if (!tickDash(player, level, entry.getValue())) {
-				endDash(player, entry.getValue());
-				dashes.remove();
+			if (!tickMassacre(player, level, entry.getValue())) {
+				massacres.remove();
+				endMassacre(player, entry.getValue());
 			}
 		}
 
-		// Voiles actifs : les alliés proches restent invisibles ; fin automatique après 8 s.
-		Iterator<Map.Entry<UUID, Long>> veils = VEIL_UNTIL.entrySet().iterator();
-		while (veils.hasNext()) {
-			Map.Entry<UUID, Long> entry = veils.next();
-			ServerPlayer caster = server.getPlayerList().getPlayer(entry.getKey());
-			if (caster == null || !caster.isAlive() || !(caster.level() instanceof ServerLevel level)
-					|| level.getGameTime() >= entry.getValue()) {
-				veils.remove();
-				continue;
-			}
-			if (level.getGameTime() % VEIL_REFRESH == 0) {
-				applyVeil(caster, level);
-			}
-		}
-
-		// Invisibilités personnelles : on oublie celles qui sont finies (l'effet vanilla expire de lui-même).
-		Iterator<Map.Entry<UUID, Long>> inv = INVISIBLE_UNTIL.entrySet().iterator();
-		while (inv.hasNext()) {
-			Map.Entry<UUID, Long> entry = inv.next();
+		// Disparition : fin au bout de 60 s, à la mort, ou si l'effet a été retiré (lait...) ; la recharge démarre alors.
+		List<UUID> ended = new ArrayList<>();
+		for (Map.Entry<UUID, Long> entry : VANISHED.entrySet()) {
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-			if (player == null || !player.isAlive() || player.level().getGameTime() >= entry.getValue()) {
-				inv.remove();
+			if (player == null || !player.isAlive() || player.level().getGameTime() >= entry.getValue()
+					|| !player.hasEffect(MobEffects.INVISIBILITY)
+					|| player.getAttached(ModAttachments.FRUIT) != DevilFruit.SUKE_SUKE_NO_MI) {
+				ended.add(entry.getKey());
 			}
 		}
-	}
-
-	// ------------------------------------------------------------------ effets
-
-	/** Quelques particules bleues très discrètes. */
-	private static void discreetBurst(ServerLevel level, Vec3 c, double spread) {
-		level.sendParticles(TURQUOISE, c.x, c.y, c.z, 10, 0.3 * spread, 0.5 * spread, 0.3 * spread, 0.01);
-		level.sendParticles(WHITE, c.x, c.y, c.z, 4, 0.25 * spread, 0.45 * spread, 0.25 * spread, 0.01);
+		for (UUID id : ended) {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player != null) {
+				reappear(player);
+			} else {
+				VANISHED.remove(id);
+			}
+		}
 	}
 }

@@ -16,8 +16,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class ModNetworking {
-	/** Touches W / X / V quand la page 2 des techniques est affichée : slots 20, 21, 22. */
+	/** Touches W / X / C / V quand la page 2 des techniques est affichée : slots 20, 21, 22, 23. */
 	public static final int PAGE2_BASE = 20;
+	/** Touche R quand le fruit n'a qu'une page : changer de kit (Soru Soru no Mi). */
+	public static final int SLOT_PAGE = 42;
 
 	private ModNetworking() {}
 
@@ -56,39 +58,44 @@ public final class ModNetworking {
 		// Le serveur vérifie tout (objet en main, fruit, recharge...).
 		ServerPlayNetworking.registerGlobalReceiver(UseAbilityPayload.TYPE, (payload, context) -> {
 			int slot = payload.slot();
-			if (slot == GiraffeAbilities.SLOT_CYCLE && context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.ISHI_ISHI_NO_MI) {
-				// Ishi Ishi no Mi : V transforme en Titan de pierre / libère du titan (comme la 3e touche d'attaque)
-				if (payload.pressed()) {
-					FruitAbilities.use(context.player(), 2);
-				}
-			} else if (slot == GiraffeAbilities.SLOT_CYCLE && context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.MERA_MERA_NO_MI) {
-				// Mera Mera no Mi : V = Dai Enkai : Entei, touche MAINTENUE (appui = charge, relâche = lancer)
+			DevilFruit heldFruit = context.player().getAttached(ModAttachments.FRUIT);
+			// Même schéma pour TOUS les fruits : W / X / C / V = techniques 1 à 4, B = transformation des Zoan,
+			// R = page 2 (fruits à plus de 4 techniques, page gérée côté client) ou changement de kit (Soru).
+			if (heldFruit == DevilFruit.SORU_SORU_NO_MI) {
+				// Soru Soru no Mi : W / X / C / V = techniques du kit actif (Prometheus ou Zeus), R = changer de kit, B = rien ;
+				// le relâchement de V arrête le laser de Soleil Ardent (touche maintenue)
+				minepiece.noah.ability.soru.SoruAbilities.key(context.player(), slot == SLOT_PAGE ? GiraffeAbilities.SLOT_FORM_HUMAN : slot,
+						payload.pressed());
+			} else if (slot == SLOT_PAGE) {
+				// R : la page est changée côté client, rien à faire ici pour les autres fruits.
+			} else if (slot == GiraffeAbilities.SLOT_CYCLE && (heldFruit == DevilFruit.MERA_MERA_NO_MI || heldFruit == DevilFruit.GORO_GORO_NO_MI
+					|| heldFruit == DevilFruit.YAMI_YAMI_NO_MI)) {
+				// Mera Mera no Mi : V = Dai Enkai : Entei ; Goro Goro no Mi : V = Raigo ; Yami Yami no Mi : V = Soleil Noir.
+				// Touche MAINTENUE (appui = charge, relâche = lancer)
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 3);
 				} else {
 					FruitAbilities.release(context.player(), 3);
 				}
-			} else if (slot == GiraffeAbilities.SLOT_CYCLE && (context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.GURA_GURA_NO_MI
-					|| context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.MOKU_MOKU_NO_MI
-					|| context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.YAMI_YAMI_NO_MI)) {
-				// Gura Gura, Moku Moku et Yami Yami no Mi : V = 4e technique (Kaishin : Tsunami, White Out, Black World)
+			} else if (slot == GiraffeAbilities.SLOT_CYCLE) {
+				// V = 4e technique, pour tous les fruits qui en ont une.
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 3);
 				}
-			} else if ((slot == GiraffeAbilities.SLOT_CYCLE || slot == GiraffeAbilities.SLOT_HUMAN)
-					&& context.player().getAttached(ModAttachments.FRUIT) == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
-				// Tori Tori no Mi, modèle Phénix : V = forme suivante (humain, hybride, phénix), B = forme humaine
+			} else if (slot == GiraffeAbilities.SLOT_HUMAN) {
+				// B = forme suivante des Zoan (humain -> hybride -> bête -> humain). Sans Zoan : un ancien état de girafe est nettoyé.
 				if (payload.pressed()) {
-					minepiece.noah.ability.phoenix.PhoenixAbilities.requestForm(context.player(), slot == GiraffeAbilities.SLOT_HUMAN);
+					if (heldFruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
+						minepiece.noah.ability.phoenix.PhoenixAbilities.requestForm(context.player(), false);
+					} else {
+						GiraffeAbilities.requestForm(context.player(), heldFruit != DevilFruit.USHI_USHI_NO_MI);
+					}
 				}
-			} else if (slot == GiraffeAbilities.SLOT_CYCLE || slot == GiraffeAbilities.SLOT_HUMAN) {
-				// Touches V / B : changement de forme du Ushi Ushi no Mi (le serveur revérifie tout).
-				if (payload.pressed()) {
-					GiraffeAbilities.requestForm(context.player(), slot == GiraffeAbilities.SLOT_HUMAN);
-				}
-			} else if (slot >= PAGE2_BASE && slot < PAGE2_BASE + DevilFruit.ABILITY_COUNT) {
-				// Page 2 des techniques (Bara Bara no Mi) : techniques 4 à 6.
-				int real = DevilFruit.ABILITY_COUNT + slot - PAGE2_BASE;
+			} else if (slot == GiraffeAbilities.SLOT_FORM_HUMAN) {
+				// Ancienne touche N : plus utilisée.
+			} else if (slot >= PAGE2_BASE && slot < PAGE2_BASE + 4) {
+				// Page 2 des techniques (touche R) : W / X / C / V = techniques 5 à 8.
+				int real = (heldFruit == null ? 4 : heldFruit.perPage()) + slot - PAGE2_BASE;
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), real);
 				} else {

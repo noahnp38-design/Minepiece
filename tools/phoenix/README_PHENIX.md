@@ -11,7 +11,7 @@ directement les fichiers **Blockbench** (`.bbmodel`) et joue leurs animations.
 | Générateur (textures, modèles, animations, icônes, aperçus) | `tools/phoenix/*.java` → `java tools/phoenix/MakePhoenix.java` |
 | Modèles Blockbench (livrables, textures intégrées) | `tools/phoenix/models/tori_tori_phoenix_{fruit,hybrid,full,blue_bird,feathers,talons,fx}.bbmodel` |
 | Modèles lus par le jeu | `src/client/resources/assets/minepiece/phoenix/*.bbmodel` (hybride, complet, Blue Bird, plumes) |
-| Texture commune des modèles | `assets/minepiece/textures/entity/phoenix/phoenix_atlas.png` (256×256) |
+| Textures des modèles | `textures/entity/phoenix/phoenix_hybrid_atlas.png` (hybride), `phoenix_full_atlas.png` (phénix complet), images 512×512 pour un espace UV 256×256 ; `phoenix_atlas.png` (256×256 : Blue Bird, plumes de la Tempête) |
 | Fruit : modèle d'objet 3D + icône | `models/item/tori_tori_no_mi_phoenix_3d.json`, `textures/item/tori_phoenix_fruit_3d.png`, `textures/item/tori_tori_no_mi_phoenix.png` (64×64) |
 | Icônes HUD | `textures/gui/fruit/phoenix_0.png` (Blue Bird), `phoenix_1.png` (Hoo-in), `phoenix_2.png` (Tempête) |
 | Flammes bleues / dorées | `textures/fx/phoenix/*.png`, particules `textures/particle/phoenix_{feather,spark}.png` |
@@ -28,6 +28,71 @@ directement les fichiers **Blockbench** (`.bbmodel`) et joue leurs animations.
 - Affichage : `items/tori_tori_no_mi_phoenix.json` choisit l'icône 2D en inventaire / barre rapide et le modèle 3D
   partout ailleurs (main droite / gauche, 1re et 3e personne, au sol, cadre, tête).
 - Commande de test : `/fruit` du mod, ou `/give @s minepiece:tori_tori_no_mi_phoenix`.
+
+## Refonte « Marco » (29/11/2026) — état actuel
+
+Demande : modèles et animations de la forme hybride, du phénix complet et des transformations plus fidèles à Marco,
+plus beaux / plus détaillés, animations plus fluides. Références : images de l'anime (Wano pour l'hybride, Marineford
+pour le phénix) et la description du One Piece Wiki (« oiseau vaguement en forme de paon, entièrement de flammes bleues
+(en partie jaunes), huppe de flammes jaunes, ailes à ocelles, serres, trois longues plumes de queue jaunes faites de
+cercles liés »). Les sections plus bas décrivent les versions précédentes (historique).
+
+- **Style « anime »** : nouvelles textures peintes 2 fois plus fines (image 512×512 pour un espace UV 256×256) par
+  `tools/phoenix/Cel.java` (formes en distance signée : aplats nets, 3 à 4 tons, trait fin, aucun bruit de pixel) et
+  `tools/phoenix/Toon.java` (flammes, taches de flamme jaune-orangé, plumes, écailles, serres).
+- **Forme hybride** (`Hybrid.java`, texture propre `phoenix_hybrid_atlas.png` + surcouche `phoenix_hybrid_fire_0..7.png`,
+  générées par `HybridAtlas.java`) : comme Marco à Wano, de vraies **ailes de plumes cyan pâle** cernées d'un trait cyan :
+  sur chaque section, deux couches de couvertures en écailles (devant et derrière, `mem_*`) qui recouvrent la racine
+  des longues rémiges (secondaires `fs_`, primaires `fp_` en éventail), taches de flamme jaune-orangé peintes sur les
+  plumes ; petites langues de feu vives à la pointe des plumes et sur le bord d'attaque (`fe_` invisibles,
+  `PhoenixFlames.Style.HYBRID` raccourci : l'aile reste lisible), éclats de flamme dorés qui montent des ailes
+  (`loc_gold_*`). Tête et torse humains (plus de huppe ni de plumes de dos, comme Marco). **Trois chaînes d'anneaux
+  dorés** pendent du bas du dos (`tail_h` / `chain_k_j`) et se balancent, filent derrière en courant ou en vol.
+  Serres **cyan à griffes blanches**, manchette de plumes pâles.
+- **Phénix complet** (`Full.java`, `FullAtlas.java`) : feu cyan vif à reflets blanc bleuté traversé de taches de flamme
+  jaune-orangé ; huppe de **grandes flammes orangées** en plaques croisées (visibles de face comme de profil) et flammes
+  orangées aux joues ; œil mi-clos de Marco ; marque bleu sombre en croix sur le poitrail ; plumes des ailes en
+  langues de feu qui se divisent ; **queue : trois longues chaînes d'anneaux dorés** (`chain_k_0..8`, 9 maillons
+  articulés) au milieu de quatre traînées de feu cyan ; serres cyan à griffes blanches.
+- **Taille** (retour de l'utilisateur : « on dirait juste un paon ») : le phénix complet est affiché à l'échelle
+  `PhoenixAnim.FULL_SCALE = 1,5` (au lieu de 0,85) : ~13 blocs d'envergure, ~4 blocs de haut posé ; corps, poitrail,
+  cou et cuisses épaissis, éventail de la queue resserré. Les effets réglés pour l'ancien oiseau suivent le rapport
+  `FULL_GROWTH` (cocon et explosion de la transformation, halo, étincelles, régénération, départ du Blue Bird, traînée
+  de vol, pivot du tangage). Caméra : `fullCameraDistance` passe à 7 (config v2 : un ancien fichier resté à 3,5 est
+  mis à jour, une valeur choisie à la main est gardée). La hitbox reste celle du joueur. Pour changer la taille :
+  modifier `FULL_SCALE` (une seule constante).
+- **Techniques (4) et touches** : W Blue Bird, X Hoo-in, C Tempête du Phénix, **V Ongle** (nouvelle) ; pour le Phénix,
+  **B = forme suivante** (humain -> hybride -> phénix -> humain ; comme les autres fruits à 4 techniques, V est la 4e
+  technique ; le bandeau de forme de la HUD affiche B). Plus de touche dédiée au retour humain (retirée à la demande de
+  l'utilisateur) : depuis le phénix, B ramène à la forme humaine.
+  - **Ongle** (鶴爪, « griffe de grue », technique canon de Marco à Wano) : ruée en vol vers la cible, serre droite tendue
+    (créature suivie, sinon droit devant), puis lacération en cône devant la serre (gros recul) : trois griffures de
+    flamme qui se tracent l'une après l'autre (texture `fx/phoenix/claw.png` : cœur blanc, corps cyan, liseré doré),
+    onde de choc nette (`fx/phoenix/shock_cel.png`), sillage de trois griffes pendant la ruée, serre qui brûle.
+    Serveur `PhoenixAttacks.ongle` (même pilotage client que le piqué du Hoo-in : `ONGLE_DASH`, fin par `HOOIN_REBOUND`),
+    animation `ongle` (hybride et phénix), réglages `ongle*` dans la config (dégâts 9 / 13, portée 12 / 16, vitesse,
+    portée de la lacération, recul, recharge 160 ticks).
+  - **Blue Bird** : la masse de feu canon se forme toujours au bout de l'aile ; en vol elle prend la forme d'un **oiseau
+    de feu** qui bat des ailes (comme dans l'anime) : le modèle du phénix complet réduit, avec ses flammes et ses chaînes
+    dorées, la boule bleue et jaune devient son cœur.
+  - **Hoo-in** : ondes de choc nettes au style anime ; à l'impact du météore, une **empreinte de serre** (trois griffes
+    et l'ergot) se grave en feu sur le sol dans le sens du lanceur, puis s'éteint.
+  - **Tempête du Phénix** : les plumes sont celles des ailes de Marco (cyan pâle cernées, flamme dorée : texture de la
+    forme hybride, lumineuses des deux côtés), langues de feu claires, onde nette au sol.
+  - **Icônes HUD** `gui/fruit/phoenix_0..3.png` refaites au nouveau style (`Icons.java`).
+  - Test en jeu : `PhoenixAttaquesTest` (préfixe `attaque_`, ralenti `/tick rate 7`, caméra fixe de côté).
+- **Chaînes d'anneaux** : localisateurs sans face `fr_*` (segment + diamètre = épaisseur en X) ; le jeu dessine des
+  anneaux qui se touchent (`textures/fx/phoenix/tail_ring.png`), chacun tourné vers la caméra mais incliné dans le
+  sens de la chaîne (`PhoenixFlames.rings`) ; `PhoenixView` les fait onduler (onde de la racine à la pointe), pendre en
+  courbe derrière l'oiseau posé et s'étirer avec la vitesse.
+- **Animations plus fluides** : interpolation catmull-rom **bouclée** (`BbModel.Track.cyclic`, `Bb.Anim.sample`) :
+  vitesse continue au raccord de chaque cycle (battements, repos) au lieu d'un à-coup ; fondu entre modes de vol
+  allongé à ~0,45 s ; repos de l'hybride qui respire (4 s, main en retard sur le bras) ; transformation en hybride
+  chorégraphiée (les ailes se ramassent, puis se déploient section par section — bras, avant-bras, main — l'éventail
+  des primaires dépasse et se pose, grand battement vers l'avant) ; retour humain qui replie la main d'abord ; vers le
+  phénix, les ailes battent une fois puis s'enroulent dans le cocon.
+- Test en jeu : `src/gametest/.../PhoenixRefonteTest.java` (préfixe `refonte_` : transformations image par image,
+  monde figé par `/tick freeze` ; séquences `refonte_gif_*` pour des GIF).
 
 ## Forme hybride (version retravaillée)
 

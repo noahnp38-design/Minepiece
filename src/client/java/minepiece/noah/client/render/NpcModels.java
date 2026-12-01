@@ -24,10 +24,16 @@ public final class NpcModels {
 
 	/**
 	 * Apparence d'un PNJ : nom (textures et couches), échelle du rendu, rayon de l'ombre, style de combat,
-	 * amplitude des pas, bras droit porté en avant (tient l'arme), bouclier au bras gauche.
+	 * amplitude des pas, bras droit porté en avant (tient l'arme), bouclier au bras gauche, bras fins (skin « slim »,
+	 * 3 pixels), écart supplémentaire des bras (corpulence).
 	 */
 	public record Look(String name, float scale, float shadow, Style style, float legAmp, float hold, boolean shield,
-			Supplier<LayerDefinition> extras) {
+			Supplier<LayerDefinition> extras, boolean slim, float spread) {
+		public Look(String name, float scale, float shadow, Style style, float legAmp, float hold, boolean shield,
+				Supplier<LayerDefinition> extras) {
+			this(name, scale, shadow, style, legAmp, hold, shield, extras, false, 0.0F);
+		}
+
 		public ModelLayerLocation main() {
 			return new ModelLayerLocation(MinePiece.id(this.name), "main");
 		}
@@ -37,11 +43,11 @@ public final class NpcModels {
 		}
 	}
 
-	public static final Look ALVIDA = new Look("alvida", 1.15F, 0.7F, Style.CHOP, 0.7F, 0.35F, false, NpcModels::alvida);
+	public static final Look ALVIDA = new Look("alvida", 1.2F, 0.85F, Style.CHOP, 0.55F, 0.35F, false, NpcModels::alvida, false, 1.6F);
 	public static final Look ARLONG = new Look("arlong", 1.3F, 0.7F, Style.PUNCH, 0.9F, 0.0F, false, NpcModels::arlong);
 	public static final Look KRIEG = new Look("krieg", 1.3F, 0.9F, Style.PUNCH, 0.7F, 0.0F, false, NpcModels::krieg);
 	public static final Look SMOKER = new Look("smoker", 1.12F, 0.6F, Style.PUNCH, 0.9F, 0.0F, false, NpcModels::smoker);
-	public static final Look TASHIGI = new Look("tashigi", 0.95F, 0.5F, Style.SLASH, 0.9F, 0.35F, false, NpcModels::tashigi);
+	public static final Look TASHIGI = new Look("tashigi", 0.95F, 0.5F, Style.SLASH, 0.9F, 0.35F, false, NpcModels::tashigi, true, 0.0F);
 	public static final Look MAKINO = new Look("makino", 0.95F, 0.5F, Style.NONE, 0.35F, 0.0F, false, NpcModels::makino);
 	public static final Look[] ALL = {ALVIDA, ARLONG, KRIEG, SMOKER, TASHIGI, MAKINO};
 
@@ -49,7 +55,7 @@ public final class NpcModels {
 
 	public static void register() {
 		for (Look l : ALL) {
-			ModelLayerRegistry.registerModelLayer(l.main(), () -> LayerDefinition.create(SkinMesh.create(), 64, 64));
+			ModelLayerRegistry.registerModelLayer(l.main(), () -> LayerDefinition.create(l.slim() ? SkinMesh.createSlim() : SkinMesh.create(), 64, 64));
 			ModelLayerRegistry.registerModelLayer(l.extrasLayer(), l.extras()::get);
 		}
 	}
@@ -60,42 +66,84 @@ public final class NpcModels {
 
 	// ------------------------------------------------------------------ Alvida
 	/**
-	 * Manteau bleu doublé de rouge en cape, chapeau de cowboy blanc (bord relevé sur les côtés, ruban, rose rouge,
-	 * plume), boucles noires, gros ventre en chemise rayée, foulard rouge, massue de fer à pointes.
+	 * Alvida « à la massue de fer », avant le fruit Sube Sube : très forte corpulence (buste élargi, poitrine, gros
+	 * ventre en deux bourrelets qui débordent sur la ceinture, hanches larges, cuisses et bras épais, épaules écartées
+	 * par Look.spread), double menton, joues rebondies, grosses lèvres rouges, boucles noires en volume.
+	 * Chapeau blanc à bord relevé (ruban rouge, rose, plume), manteau bleu doublé de rouge à galons dorés porté en cape,
+	 * chemise rayée rouge et blanc, foulard rouge, ceinture noire à boucle dorée, pantalon rose bouffant, souliers
+	 * rouges, grosse massue de fer cloutée.
+	 * UV (128 x 128) : cape v &lt; 60 (SkinMesh.coat), le reste repris à l'identique par tools/MakeNpcSkins.java.
 	 */
 	static LayerDefinition alvida() {
 		MeshDefinition mesh = SkinMesh.skeleton();
-		SkinMesh.coat(mesh, new SkinMesh.Coat(18, 12, 10, 9, 12, 5, 0.3F));
+		SkinMesh.coat(mesh, new SkinMesh.Coat(20, 13, 10, 9, 12, 5, 0.3F));
 		PartDefinition root = mesh.getRoot();
 		PartDefinition head = root.getChild("head");
+		// chapeau : bord, côtés relevés, calotte, ruban, rose et plume
 		PartDefinition hat = head.addOrReplaceChild("hat", CubeListBuilder.create()
-				.texOffs(0, 60).addBox(-7.0F, -9.6F, -6.0F, 14.0F, 1.0F, 12.0F)
-				.texOffs(56, 60).addBox(-8.0F, -11.6F, -5.0F, 1.0F, 2.0F, 10.0F)
-				.texOffs(56, 60).addBox(7.0F, -11.6F, -5.0F, 1.0F, 2.0F, 10.0F)
-				.texOffs(80, 60).addBox(-4.0F, -13.6F, -4.0F, 8.0F, 4.0F, 8.0F)
-				.texOffs(0, 74).addBox(-4.0F, -10.6F, -4.0F, 8.0F, 1.0F, 8.0F, new CubeDeformation(0.15F))
-				.texOffs(34, 74).addBox(2.2F, -12.6F, -5.2F, 3.0F, 3.0F, 2.0F), PartPose.ZERO);
+				.texOffs(0, 100).addBox(-7.0F, -9.6F, -6.0F, 14.0F, 1.0F, 12.0F)
+				.texOffs(52, 100).addBox(-8.0F, -11.6F, -5.0F, 1.0F, 2.0F, 10.0F)
+				.texOffs(52, 100).addBox(7.0F, -11.6F, -5.0F, 1.0F, 2.0F, 10.0F)
+				.texOffs(74, 100).addBox(-4.0F, -13.6F, -4.0F, 8.0F, 4.0F, 8.0F)
+				.texOffs(74, 88).addBox(-4.0F, -10.6F, -4.0F, 8.0F, 1.0F, 8.0F, new CubeDeformation(0.15F))
+				.texOffs(106, 88).addBox(2.2F, -12.6F, -5.2F, 3.0F, 3.0F, 2.0F), PartPose.ZERO);
 		hat.addOrReplaceChild("feather", CubeListBuilder.create()
-				.texOffs(46, 74).addBox(-0.5F, -5.0F, -1.5F, 1.0F, 5.0F, 3.0F),
+				.texOffs(116, 88).addBox(-0.5F, -5.0F, -1.5F, 1.0F, 5.0F, 3.0F),
 				PartPose.offsetAndRotation(4.2F, -12.5F, -1.5F, -0.5F, 0.0F, 0.3F));
+		// boucles noires : masse derrière la tête, touffes sur les côtés, deux anglaises qui tombent sur les joues
 		head.addOrReplaceChild("curls", CubeListBuilder.create()
-				.texOffs(56, 74).addBox(-5.4F, -6.0F, -1.0F, 2.0F, 6.0F, 2.0F)
-				.texOffs(56, 74).addBox(3.4F, -6.0F, -1.0F, 2.0F, 6.0F, 2.0F)
-				.texOffs(66, 74).addBox(-4.0F, -7.0F, 4.2F, 8.0F, 6.0F, 2.0F), PartPose.ZERO);
+				.texOffs(30, 88).addBox(-4.5F, -8.0F, 3.6F, 9.0F, 8.0F, 2.0F)
+				.texOffs(52, 88).addBox(-5.8F, -7.5F, -2.5F, 2.0F, 7.0F, 5.0F)
+				.mirror().texOffs(52, 88).addBox(3.8F, -7.5F, -2.5F, 2.0F, 7.0F, 5.0F).mirror(false)
+				.texOffs(66, 88).addBox(-6.0F, -1.5F, -1.5F, 2.0F, 4.0F, 2.0F)
+				.mirror().texOffs(66, 88).addBox(4.0F, -1.5F, -1.5F, 2.0F, 4.0F, 2.0F), PartPose.ZERO);
+		// visage : double menton sous la mâchoire, grosses lèvres rouges en relief
+		head.addOrReplaceChild("chin", CubeListBuilder.create()
+				.texOffs(0, 88).addBox(-3.0F, -0.3F, -4.3F, 6.0F, 2.0F, 1.0F)
+				.texOffs(20, 88).addBox(-2.0F, -2.0F, -4.45F, 4.0F, 1.0F, 1.0F), PartPose.ZERO);
 		PartDefinition body = root.getChild("body");
-		body.addOrReplaceChild("belly", CubeListBuilder.create()
-				.texOffs(0, 86).addBox(-4.5F, -8.5F, -4.6F, 9.0F, 7.0F, 3.0F), PartPose.ZERO);
+		// buste élargi (chemise rayée), poitrine, ventre en deux bourrelets, ceinture et sa boucle, hanches
+		body.addOrReplaceChild("girth", CubeListBuilder.create()
+				.texOffs(0, 60).addBox(-5.5F, -11.0F, -4.0F, 11.0F, 10.0F, 6.0F)
+				.texOffs(34, 60).addBox(-5.0F, -11.5F, -4.6F, 10.0F, 3.0F, 1.0F)
+				.texOffs(34, 64).addBox(-4.5F, -8.0F, -5.0F, 9.0F, 6.0F, 1.0F)
+				.texOffs(56, 60).addBox(-3.5F, -6.5F, -5.7F, 7.0F, 4.0F, 1.0F)
+				.texOffs(72, 60).addBox(-5.5F, -2.5F, -4.0F, 11.0F, 2.0F, 6.0F, new CubeDeformation(0.25F))
+				.texOffs(106, 60).addBox(-1.0F, -1.9F, -4.7F, 2.0F, 2.0F, 1.0F)
+				.texOffs(0, 76).addBox(-5.5F, -1.0F, -3.6F, 11.0F, 3.0F, 6.0F), PartPose.ZERO);
 		body.addOrReplaceChild("scarf", CubeListBuilder.create()
-				.texOffs(26, 86).addBox(-2.0F, -12.0F, -2.9F, 4.0F, 2.0F, 1.0F)
-				.texOffs(38, 86).addBox(-1.9F, -10.2F, -3.0F, 2.0F, 3.0F, 1.0F)
-				.texOffs(38, 86).addBox(0.1F, -10.4F, -2.95F, 2.0F, 3.0F, 1.0F), PartPose.ZERO);
-		// massue : manche, boule de fer et ses pointes
+				.texOffs(34, 72).addBox(-2.0F, -12.2F, -4.9F, 4.0F, 2.0F, 1.0F)
+				.texOffs(44, 72).addBox(-1.9F, -10.4F, -5.0F, 2.0F, 3.0F, 1.0F)
+				.texOffs(44, 72).addBox(0.1F, -10.6F, -4.95F, 2.0F, 3.0F, 1.0F), PartPose.ZERO);
+		// bras épais : manche bouffante bleue, revers doré, avant-bras dodu
+		CubeDeformation puff = new CubeDeformation(0.9F);
+		root.getChild("right_arm").addOrReplaceChild("fat", CubeListBuilder.create()
+				.texOffs(68, 76).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 7.0F, 4.0F, puff)
+				.texOffs(84, 76).addBox(-3.0F, 4.7F, -2.0F, 4.0F, 1.0F, 4.0F, new CubeDeformation(1.0F))
+				.texOffs(100, 76).addBox(-3.0F, 5.5F, -2.0F, 4.0F, 4.0F, 4.0F, new CubeDeformation(0.45F)), PartPose.ZERO);
+		root.getChild("left_arm").addOrReplaceChild("fat", CubeListBuilder.create().mirror()
+				.texOffs(68, 76).addBox(-1.0F, -2.0F, -2.0F, 4.0F, 7.0F, 4.0F, puff)
+				.texOffs(84, 76).addBox(-1.0F, 4.7F, -2.0F, 4.0F, 1.0F, 4.0F, new CubeDeformation(1.0F))
+				.texOffs(100, 76).addBox(-1.0F, 5.5F, -2.0F, 4.0F, 4.0F, 4.0F, new CubeDeformation(0.45F)), PartPose.ZERO);
+		// cuisses en pantalon bouffant, souliers rouges
+		for (String leg : new String[] {"right_leg", "left_leg"}) {
+			CubeListBuilder b = CubeListBuilder.create();
+			if (leg.startsWith("left")) b.mirror();
+			root.getChild(leg).addOrReplaceChild("fat", b
+					.texOffs(34, 76).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 7.0F, 4.0F, new CubeDeformation(0.9F))
+					.texOffs(50, 76).addBox(-2.0F, 10.0F, -2.8F, 4.0F, 2.0F, 5.0F, new CubeDeformation(0.3F)), PartPose.ZERO);
+		}
+		// massue : poignée gainée de cuir, long manche, grosse boule de fer cloutée
 		CubeListBuilder mace = CubeListBuilder.create()
-				.texOffs(0, 100).addBox(-2.0F, 8.5F, -11.0F, 2.0F, 2.0F, 10.0F, new CubeDeformation(-0.3F))
-				.texOffs(26, 100).addBox(-3.0F, 7.5F, -15.0F, 4.0F, 4.0F, 4.0F);
-		float[][] spikes = {{-1.5F, 6.5F, -13.5F}, {-1.5F, 11.5F, -13.5F}, {-4.0F, 9.0F, -13.5F}, {1.0F, 9.0F, -13.5F},
-				{-1.5F, 9.0F, -16.0F}, {-3.5F, 7.0F, -15.5F}, {0.5F, 7.0F, -15.5F}, {-3.5F, 11.0F, -15.5F}, {0.5F, 11.0F, -15.5F}};
-		for (float[] p : spikes) mace.texOffs(44, 100).addBox(p[0], p[1], p[2], 1.0F, 1.0F, 1.0F, new CubeDeformation(-0.1F));
+				.texOffs(0, 114).addBox(-2.0F, 8.5F, -13.0F, 2.0F, 2.0F, 12.0F, new CubeDeformation(-0.2F))
+				.texOffs(56, 114).addBox(-2.0F, 8.5F, -4.0F, 2.0F, 2.0F, 3.0F, new CubeDeformation(0.05F))
+				.texOffs(28, 114).addBox(-3.5F, 7.0F, -19.0F, 5.0F, 5.0F, 6.0F);
+		for (float z : new float[] {-17.5F, -14.5F}) {
+			for (float[] p : new float[][] {{-1.5F, 6.0F}, {-1.5F, 12.0F}, {-4.5F, 9.0F}, {1.5F, 9.0F}}) {
+				mace.texOffs(50, 114).addBox(p[0], p[1], z, 1.0F, 1.0F, 1.0F, new CubeDeformation(-0.05F));
+			}
+		}
+		mace.texOffs(50, 114).addBox(-1.5F, 9.0F, -20.0F, 1.0F, 1.0F, 1.0F, new CubeDeformation(-0.05F));
 		root.getChild("right_arm").addOrReplaceChild("weapon", mace, PartPose.ZERO);
 		return done(mesh);
 	}
@@ -248,19 +296,65 @@ public final class NpcModels {
 	}
 
 	// ------------------------------------------------------------------ Tashigi
-	/** Lunettes, katana Shigure (manche, tsuba, lame) et son fourreau à la hanche gauche. */
+	/**
+	 * Tashigi à Loguetown (bras fins, skin « slim ») : carré bleu nuit en volume (frange droite, mèches qui tombent
+	 * jusqu'à la mâchoire, arrière bombé), lunettes à fine monture (demi-échelle, branches sur les tempes), veste bleu
+	 * marine ouverte (revers, col, manches retroussées), ceinture à boucle dorée, baskets ; katana Shigure (poignée
+	 * tressée, tsuba dorée, lame courbe à hamon en deux segments) et son fourreau vert à la hanche gauche.
+	 * UV (128 x 128) repris à l'identique par tools/MakeNpcSkins.java.
+	 */
 	static LayerDefinition tashigi() {
 		MeshDefinition mesh = SkinMesh.skeleton();
 		PartDefinition root = mesh.getRoot();
-		root.getChild("head").addOrReplaceChild("glasses", CubeListBuilder.create()
-				.texOffs(0, 60).addBox(-4.5F, -4.05F, -4.75F, 9.0F, 2.0F, 9.0F, new CubeDeformation(0.12F, 0.0F, 0.0F)), PartPose.ZERO);
-		root.getChild("right_arm").addOrReplaceChild("weapon", CubeListBuilder.create()
-				.texOffs(0, 72).addBox(-2.0F, 8.5F, -3.0F, 2.0F, 2.0F, 6.0F, new CubeDeformation(-0.4F))
-				.texOffs(16, 72).addBox(-2.5F, 8.0F, -4.0F, 3.0F, 3.0F, 1.0F)
-				.texOffs(0, 84).addBox(-1.5F, 8.5F, -22.0F, 1.0F, 2.0F, 18.0F, new CubeDeformation(-0.2F, -0.3F, 0.0F)), PartPose.ZERO);
-		root.getChild("body").addOrReplaceChild("sheath", CubeListBuilder.create()
-				.texOffs(40, 72).addBox(-1.0F, -1.0F, -6.0F, 2.0F, 2.0F, 16.0F, new CubeDeformation(-0.3F)),
-				PartPose.offsetAndRotation(4.7F, -3.0F, 0.0F, -0.35F, 0.0F, 0.0F));
+		PartDefinition head = root.getChild("head");
+		head.addOrReplaceChild("glasses", CubeListBuilder.create()
+				.texOffs(0, 60).addBox(-9.0F, 0.0F, 0.0F, 18.0F, 4.0F, 1.0F),
+				PartPose.offset(0.0F, -5.8F, -4.7F).withScale(0.5F));
+		head.addOrReplaceChild("temples", CubeListBuilder.create()
+				.texOffs(40, 60).addBox(-4.5F, -5.4F, -4.3F, 9.0F, 1.0F, 8.0F, new CubeDeformation(0.15F, -0.38F, 0.0F)), PartPose.ZERO);
+		head.addOrReplaceChild("bob", CubeListBuilder.create()
+				.texOffs(0, 66).addBox(-4.5F, -8.6F, -4.8F, 9.0F, 3.0F, 1.0F)
+				.texOffs(0, 72).addBox(-5.3F, -7.8F, -4.4F, 1.0F, 7.0F, 7.0F)
+				.mirror().texOffs(0, 72).addBox(4.3F, -7.8F, -4.4F, 1.0F, 7.0F, 7.0F).mirror(false)
+				.texOffs(16, 72).addBox(-5.0F, -8.4F, 3.7F, 10.0F, 8.0F, 2.0F), PartPose.ZERO);
+		PartDefinition body = root.getChild("body");
+		CubeDeformation thin = new CubeDeformation(0.0F, 0.0F, -0.25F);
+		body.addOrReplaceChild("lapel_right", CubeListBuilder.create()
+				.texOffs(40, 72).addBox(-1.0F, 0.0F, -0.5F, 2.0F, 6.0F, 1.0F, thin),
+				PartPose.offsetAndRotation(-2.0F, -12.0F, -2.45F, 0.0F, 0.0F, 0.3F));
+		body.addOrReplaceChild("lapel_left", CubeListBuilder.create().mirror()
+				.texOffs(40, 72).addBox(-1.0F, 0.0F, -0.5F, 2.0F, 6.0F, 1.0F, thin),
+				PartPose.offsetAndRotation(2.0F, -12.0F, -2.45F, 0.0F, 0.0F, -0.3F));
+		body.addOrReplaceChild("collar", CubeListBuilder.create()
+				.texOffs(48, 72).addBox(-4.5F, -2.0F, -0.5F, 9.0F, 2.0F, 1.0F),
+				PartPose.offsetAndRotation(0.0F, -11.6F, 2.2F, -0.3F, 0.0F, 0.0F));
+		body.addOrReplaceChild("belt", CubeListBuilder.create()
+				.texOffs(48, 76).addBox(-4.0F, -3.0F, -2.0F, 8.0F, 1.0F, 4.0F, new CubeDeformation(0.3F))
+				.texOffs(72, 76).addBox(-1.0F, -3.0F, -2.6F, 2.0F, 1.0F, 1.0F, new CubeDeformation(0.1F)), PartPose.ZERO);
+		root.getChild("right_arm").addOrReplaceChild("cuff", CubeListBuilder.create()
+				.texOffs(80, 72).addBox(-2.0F, 6.5F, -2.0F, 3.0F, 1.0F, 4.0F, new CubeDeformation(0.35F)), PartPose.ZERO);
+		root.getChild("left_arm").addOrReplaceChild("cuff", CubeListBuilder.create().mirror()
+				.texOffs(80, 72).addBox(-1.0F, 6.5F, -2.0F, 3.0F, 1.0F, 4.0F, new CubeDeformation(0.35F)), PartPose.ZERO);
+		for (String leg : new String[] {"right_leg", "left_leg"}) {
+			CubeListBuilder b = CubeListBuilder.create();
+			if (leg.startsWith("left")) b.mirror();
+			root.getChild(leg).addOrReplaceChild("shoe", b
+					.texOffs(80, 78).addBox(-2.0F, 10.0F, -3.0F, 4.0F, 2.0F, 5.0F, new CubeDeformation(0.2F)), PartPose.ZERO);
+		}
+		// Shigure : poignée (fusée tressée, kashira), tsuba, lame droite puis pointe relevée (courbure)
+		PartDefinition right = root.getChild("right_arm");
+		CubeDeformation blade = new CubeDeformation(-0.1F, -0.2F, 0.0F);
+		right.addOrReplaceChild("weapon", CubeListBuilder.create()
+				.texOffs(0, 88).addBox(-1.5F, 8.5F, -4.0F, 2.0F, 2.0F, 7.0F, new CubeDeformation(-0.3F))
+				.texOffs(20, 88).addBox(-2.5F, 7.5F, -5.0F, 4.0F, 4.0F, 1.0F)
+				.texOffs(0, 100).addBox(-1.0F, 8.5F, -21.0F, 1.0F, 2.0F, 16.0F, blade), PartPose.ZERO);
+		right.addOrReplaceChild("blade_tip", CubeListBuilder.create()
+				.texOffs(36, 100).addBox(-0.5F, -1.0F, -5.0F, 1.0F, 2.0F, 5.0F, blade),
+				PartPose.offsetAndRotation(-0.5F, 9.5F, -20.8F, -0.16F, 0.0F, 0.0F));
+		body.addOrReplaceChild("sheath", CubeListBuilder.create()
+				.texOffs(50, 88).addBox(-1.0F, -1.0F, -8.0F, 2.0F, 2.0F, 17.0F, new CubeDeformation(-0.25F))
+				.texOffs(90, 88).addBox(-1.0F, -1.0F, -8.6F, 2.0F, 2.0F, 1.0F, new CubeDeformation(-0.1F)),
+				PartPose.offsetAndRotation(4.8F, -3.0F, 0.2F, -0.4F, 0.0F, 0.0F));
 		return done(mesh);
 	}
 

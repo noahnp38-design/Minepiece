@@ -48,6 +48,14 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 			minepiece.noah.client.yami.YamiAnim.pose(this, yamiPose, yamiTime);
 		}
 		minepiece$ishiPose(state);
+		// Mochi Mochi no Mi : élan et coup de poing, bras vers le sol, bras levé puis tendu vers la masse, fusillade
+		minepiece.noah.client.mochi.MochiAnim.pose(this, state.getData(minepiece.noah.client.mochi.MochiAnim.KEY));
+		// Hie Hie no Mi : bras levé puis lancers (Partisan), fente main tendue (Ice Time), main au sol (Ice Age)
+		minepiece.noah.client.hie.HieAnim.pose(this, state.getData(minepiece.noah.client.hie.HieAnim.KEY));
+		// Bomu Bomu no Mi : main au nez puis pichenette, inspiration puis souffle, course et coup de pied, bras ouverts du Kibaku
+		minepiece.noah.client.bomu.BomuAnim.pose(this, state.getData(minepiece.noah.client.bomu.BomuAnim.KEY));
+		// Supa Supa no Mi : taillade, bras croisés puis ouverts en croix, lames levées puis abattues, vrille
+		minepiece.noah.client.supa.SupaAnim.pose(this, state.getData(minepiece.noah.client.supa.SupaAnim.KEY));
 		// Gura Gura no Mi : recul, coup de poing, frappe au sol, bras écartés, saisie de l'air
 		minepiece.noah.client.gura.GuraAnim.View gura = state.getData(minepiece.noah.client.gura.GuraAnim.KEY);
 		if (gura != null) {
@@ -71,6 +79,10 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		if (ko != null && ko != 0 && koTime != null) {
 			minepiece.noah.client.haki.HakiPoseAnim.koLimbs(this, ko, koTime);
 		}
+		// Soru Soru no Mi : accroupi sur Zeus, les mains agrippées au nuage (Nuage de Zeus)
+		minepiece.noah.client.soru.SoruRidePose.apply(this, state);
+		// Doku Doku no Mi : lancers (Chloro Ball), souffle, bras ouverts de l'Hydra, rugissement du Venom Demon
+		minepiece.noah.client.doku.DokuPose.apply(this, state);
 		// Clash entre fruits du démon : bras tendus vers l attaque, tremblement lié au QTE (en dernier : prioritaire)
 		minepiece.noah.client.clash.ClashPose.apply(this, state.getData(minepiece.noah.client.clash.ClashPose.KEY));
 	}
@@ -273,6 +285,18 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 			this.body.yRot += (0.35F * wind * (1 - strike) - 0.3F * strike) * (1.0F - back);
 			this.rightLeg.xRot += -0.35F * strike * (1.0F - back);
 			this.leftLeg.xRot += 0.35F * strike * (1.0F - back);
+		} else if (v.action() == minepiece.noah.ability.ishi.IshiAnim.HANDS) {
+			// Mains de pierre : bras tendus écartés vers la cible, qui se rapprochent quand les mains se referment, puis
+			// tremblent à chaque écrasement (le serveur retire l'action après le claquement final)
+			float reach = sm(t / 6.0F);
+			float close = sm((t - 14.0F) / 5.0F);
+			float squeeze = t > 19 && ((int) t - 19) % 12 < 3 ? (float) Math.sin(t * 3.1F) * 0.06F : 0.0F;
+			float x = this.head.xRot - 1.45F + squeeze;
+			mix(this.rightArm, x, -0.55F * (1 - close) - 0.12F * close, 0.0F, reach);
+			mix(this.leftArm, x, 0.55F * (1 - close) + 0.12F * close, 0.0F, reach);
+			this.body.xRot += 0.12F * reach;
+			this.rightLeg.xRot += 0.25F * reach;
+			this.leftLeg.xRot -= 0.25F * reach;
 		}
 		float tt = v.titanTime();
 		if (v.titanPhase() == minepiece.noah.ability.ishi.IshiAnim.PHASE_FORM && tt < minepiece.noah.ability.ishi.IshiAnim.SINK_END) {
@@ -324,42 +348,98 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 	}
 
 	/**
-	 * Ushi Ushi no Mi : la tête du joueur est remplacée par celle de la girafe (cachée ici, dessinée par GiraffeLayer) ;
-	 * poses des attaques : coup de pied du Rankyaku, bras écartés du Kirin Roundabout.
+	 * Ushi Ushi no Mi : la tête du joueur rapetisse puis disparaît, remplacée par la tête de girafe au bout du cou (dessinés
+	 * par GiraffeFx) ; à quatre pattes (Kirin Hōdai), bras et jambes pointent vers le sol ; poses des techniques : jambe levée
+	 * puis frappée du Rankyaku « Sen », bras écartés de l'Henchikirin, équilibre sur la main droite et grand écart d'Amane Dachi.
 	 */
 	@Unique
 	private void minepiece$giraffePose(AvatarRenderState state) {
 		GiraffeRenderData.View view = state.getData(GiraffeRenderData.VIEW);
 		// La visibilité de la tête n'est jamais remise à zéro par le jeu : on la rétablit toujours explicitement.
 		this.head.visible = true;
-		if (view == null || !view.active() || view.realInvisible()) {
+		if (view == null || view.realInvisible()) {
 			return;
 		}
-		if (view.wHybrid() > 0.4F) {
+		minepiece.noah.client.giraffe.GiraffeVis v = view.vis();   // (aussi en forme humaine : pose du Rankyaku « Sen »)
+		float hs = v.playerHead();
+		if (hs < 0.03F) {
 			this.head.visible = false;
 			this.hat.visible = false;
+		} else if (hs < 0.999F) {
+			this.head.xScale = this.head.yScale = this.head.zScale = hs;
 		}
-		float t = view.animTime();
+		float k4 = v.k4();
+		if (k4 > 0.0F) {
+			// le corps entier pivote de 90° vers l'avant (AvatarRendererMixin) : -90° ici = membres verticaux, posés au sol
+			float down = -1.5708F;
+			for (ModelPart limb : new ModelPart[] {this.rightArm, this.leftArm, this.rightLeg, this.leftLeg}) {
+				limb.xRot = limb.xRot * (1.0F - k4) + (down + limb.xRot * 0.3F) * k4;   // la marche continue, atténuée
+				limb.zRot *= 1.0F - k4;
+				limb.yRot *= 1.0F - k4;
+			}
+			this.rightArm.zRot += 0.08F * k4;
+			this.leftArm.zRot -= 0.08F * k4;
+		}
+		float t = v.animTime();
 		if (t < 0.0F) {
 			return;
 		}
-		if (view.anim() == GiraffeAnim.ANIM_RANKYAKU) {
-			// Jambe droite levée violemment vers l'avant, bras opposé en arrière.
-			float k = (float) Math.sin(Math.min(1.0F, t / GiraffeAnim.RANKYAKU_TICKS) * Math.PI);
-			this.rightLeg.xRot = -2.1F * k;
-			this.leftArm.xRot = 0.9F * k;
-			this.rightArm.xRot = -0.6F * k;
-		} else if (view.anim() == GiraffeAnim.ANIM_KIRIN) {
-			float k = Math.min(1.0F, t / GiraffeAnim.KIRIN_PREP);
-			this.rightArm.zRot = 1.45F * k;
-			this.leftArm.zRot = -1.45F * k;
-			this.rightArm.xRot = 0.0F;
-			this.leftArm.xRot = 0.0F;
-			this.rightLeg.zRot = 0.35F * k;
-			this.leftLeg.zRot = -0.35F * k;
-		} else if (view.anim() == GiraffeAnim.ANIM_BIGAN) {
-			this.rightArm.xRot = 0.5F;
-			this.leftArm.xRot = 0.5F;
+		switch (v.anim()) {
+			case GiraffeAnim.ANIM_SEN -> {
+				// la jambe droite monte très haut (élan) puis frappe vers l'avant et le bas : la lame part
+				float up = sm(0, GiraffeAnim.SEN_FIRE - 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t));
+				float stomp = sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE + 3, GiraffeAnim.SEN_TICKS, t));
+				this.rightLeg.xRot = -2.3F * up - 1.0F * stomp;
+				this.leftLeg.xRot = 0.25F * stomp;
+				this.rightArm.xRot = -0.8F * up + 0.9F * stomp;
+				this.leftArm.xRot = 0.9F * up - 0.9F * stomp;
+				this.rightArm.zRot = 0.35F * up;
+				this.leftArm.zRot = -0.35F * up;
+			}
+			case GiraffeAnim.ANIM_BIGAN -> {
+				if (k4 > 0.0F && t < GiraffeAnim.BIGAN_HODAI) {
+					// ressort comprimé : les membres tremblent
+					float shake = (float) Math.sin(t * 2.9F) * 0.06F * sm(4, 10, t);
+					this.rightArm.xRot += shake;
+					this.leftArm.xRot -= shake;
+					this.rightLeg.xRot -= shake;
+					this.leftLeg.xRot += shake;
+				}
+			}
+			case GiraffeAnim.ANIM_HENCHI -> {
+				float brace = sm(0, 5, t) * (1.0F - sm(GiraffeAnim.HENCHI_TICKS - 6, GiraffeAnim.HENCHI_TICKS, t));
+				float sway = (float) Math.sin(t * 1.55F) * 0.25F * brace;
+				this.rightArm.zRot = 1.05F * brace + sway;
+				this.leftArm.zRot = -1.05F * brace + sway;
+				this.rightArm.xRot = -0.25F * brace;
+				this.leftArm.xRot = -0.25F * brace;
+				this.rightLeg.zRot = 0.2F * brace;
+				this.leftLeg.zRot = -0.2F * brace;
+			}
+			case GiraffeAnim.ANIM_AMANE -> {
+				float kh = v.kh();
+				// main droite au sol (bras tendu « vers le haut » avant la bascule), bras gauche écarté pour l'équilibre
+				this.rightArm.xRot = this.rightArm.xRot * (1.0F - kh) - 3.1416F * kh;
+				this.rightArm.yRot *= 1.0F - kh;
+				this.rightArm.zRot *= 1.0F - kh;
+				this.leftArm.xRot *= 1.0F - kh;
+				this.leftArm.zRot = -1.35F * kh;
+				// grand écart, les deux jambes frappent au lâcher du cercle de Rankyaku
+				float kick = sm(GiraffeAnim.AMANE_RELEASE - 3, GiraffeAnim.AMANE_RELEASE, t)
+						* (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 3, GiraffeAnim.AMANE_RELEASE + 10, t));
+				float split = (0.85F + 0.45F * kick) * kh;
+				this.rightLeg.xRot = this.rightLeg.xRot * (1.0F - kh) + 0.35F * kick;
+				this.leftLeg.xRot = this.leftLeg.xRot * (1.0F - kh) - 0.35F * kick;
+				this.rightLeg.zRot = split;
+				this.leftLeg.zRot = -split;
+			}
+			default -> {}
 		}
+	}
+
+	@Unique
+	private static float sm(float a, float b, float x) {
+		float k = Math.max(0.0F, Math.min(1.0F, (x - a) / (b - a)));
+		return k * k * (3.0F - 2.0F * k);
 	}
 }

@@ -56,6 +56,7 @@ public final class StoneTitan {
 	private static final Identifier FREEZE_JUMP = MinePiece.id("ishi_titan_freeze_jump");
 	private static final Identifier SPEED = MinePiece.id("ishi_titan_speed");
 	private static final Identifier STEP = MinePiece.id("ishi_titan_step");
+	private static final Identifier HEAVY_JUMP = MinePiece.id("ishi_titan_heavy_jump");
 	private static final Identifier REACH = MinePiece.id("ishi_titan_reach");
 	private static final Identifier BLOCK_REACH = MinePiece.id("ishi_titan_block_reach");
 	private static final Identifier MELEE = MinePiece.id("ishi_titan_melee");
@@ -79,6 +80,8 @@ public final class StoneTitan {
 		double integrity;
 		boolean forced;
 		int stepTick;
+		double walked;
+		Vec3 lastPos;
 
 		Titan(ServerPlayer player, ServerLevel level, int mat, BlockState rock, double scale) {
 			this.player = player;
@@ -297,7 +300,7 @@ public final class StoneTitan {
 			IshiFx.shockwave(level, feet, 18, 16);
 			ZushiFx.shake(level, feet, 90, 4, 16);
 			IshiFx.sound(level, feet, SoundEvents.RAVAGER_ROAR, 5.0F, 0.35F);
-			p.sendSystemMessage(Component.literal("§7Titan de pierre §8: §fW / X amplifiés, V pour te libérer."), true);
+			p.sendSystemMessage(Component.literal("§7Titan de pierre §8: §fW / X / N amplifiés, C pour te libérer."), true);
 		} else {
 			active(t, cfg);
 		}
@@ -308,23 +311,32 @@ public final class StoneTitan {
 	private static void active(Titan t, IshiConfig cfg) {
 		ServerPlayer p = t.player;
 		ServerLevel level = t.level;
-		Vec3 v = p.getDeltaMovement();
-		double speed = Math.sqrt(v.x * v.x + v.z * v.z);
-		if (speed > 0.03 && p.onGround()) {
-			t.stepTick++;
-			if (t.stepTick % 12 == 0) {
-				boolean right = (t.stepTick / 12) % 2 == 0;
+		// Pas lourds, calés sur l'animation : la foulée du modèle avance avec la distance parcourue (comme l'animation de
+		// marche vanilla : 4 unités par bloc, plafonnées à 1 par tick) ; un pied se pose à chaque demi-tour de foulée.
+		Vec3 pos = p.position();
+		if (t.lastPos == null) {
+			t.lastPos = pos;
+		}
+		double moved = Math.sqrt((pos.x - t.lastPos.x) * (pos.x - t.lastPos.x) + (pos.z - t.lastPos.z) * (pos.z - t.lastPos.z));
+		t.lastPos = pos;
+		t.walked += Math.min(1.0, moved * 4.0);
+		int step = (int) Math.floor(t.walked * IshiAnim.TITAN_STRIDE / Math.PI);
+		if (step != t.stepTick && p.onGround()) {
+			t.stepTick = step;
+			{   // pied posé : impact lourd (poussière, éclats du sol, secousse, grondement)
+				boolean right = step % 2 == 0;
 				Vec3 fwd = Vec3.directionFromRotation(0, p.getYRot());
 				Vec3 side = new Vec3(-fwd.z, 0, fwd.x).scale(right ? -0.18 * p.getBbWidth() * 1.5 : 0.18 * p.getBbWidth() * 1.5);
 				Vec3 foot = p.position().add(side).add(fwd.scale(p.getBbWidth() * 0.3));
 				BlockPos fb = BlockPos.containing(foot.x, foot.y - 0.5, foot.z);
 				BlockState gs = level.getBlockState(fb);
-				IshiFx.dust(level, foot.add(0, 0.3, 0), 2.0, 10, true);
+				IshiFx.dust(level, foot.add(0, 0.3, 0), 3.5, 18, true);
 				if (!gs.isAir()) {
 					ZushiFx.far(level, new BlockParticleOption(ParticleTypes.BLOCK, gs), foot.x, foot.y + 0.2, foot.z, 16, 1.5, 0.2, 1.5, 0.2);
 				}
-				ZushiFx.shake(level, foot, 40, 1, 5);
-				IshiFx.sound(level, foot, SoundEvents.RAVAGER_STEP, 3.0F, 0.35F);
+				ZushiFx.shake(level, foot, 48, 2, 7);
+				IshiFx.sound(level, foot, SoundEvents.RAVAGER_STEP, 4.0F, 0.3F);
+				IshiFx.sound(level, foot, SoundEvents.WARDEN_STEP, 4.0F, 0.4F);
 				IshiFx.sound(level, foot, SoundEvents.BASALT_BREAK, 2.0F, 0.4F);
 			}
 		}
@@ -460,6 +472,8 @@ public final class StoneTitan {
 	private static void bonuses(ServerPlayer p, boolean on, double scale) {
 		IshiConfig cfg = IshiConfig.get();
 		set(p.getAttribute(Attributes.MOVEMENT_SPEED), SPEED, on ? cfg.titanSpeedBonus : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+		// trop lourd pour sauter (le relief se franchit par la hauteur de pas)
+		set(p.getAttribute(Attributes.JUMP_STRENGTH), HEAVY_JUMP, on ? -1.0 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		set(p.getAttribute(Attributes.STEP_HEIGHT), STEP, on ? Math.min(9.0, scale * 0.55) : 0.0, AttributeModifier.Operation.ADD_VALUE);
 		set(p.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), REACH, on ? scale * 1.2 : 0.0, AttributeModifier.Operation.ADD_VALUE);
 		set(p.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), BLOCK_REACH, on ? scale * 1.2 : 0.0, AttributeModifier.Operation.ADD_VALUE);

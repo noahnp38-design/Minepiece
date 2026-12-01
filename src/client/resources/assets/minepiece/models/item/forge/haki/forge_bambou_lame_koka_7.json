@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_bambou_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_bambou_koka_7",
+  "particle": "minepiece:item/haki/forge_bambou_koka_7"
+ }
+}

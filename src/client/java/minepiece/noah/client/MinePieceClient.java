@@ -49,6 +49,13 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.bara.BaraClientFx.init();
 		minepiece.noah.client.gura.GuraClient.init();
 		minepiece.noah.client.mera.MeraClient.init();
+		minepiece.noah.client.mochi.MochiClient.init();
+		minepiece.noah.client.soru.SoruClient.init();
+		minepiece.noah.client.doku.DokuClient.init();
+		minepiece.noah.client.giraffe.GiraffeClient.init();
+		minepiece.noah.client.hie.HieClient.init();
+		minepiece.noah.client.bomu.BomuClient.init();
+		minepiece.noah.client.supa.SupaClient.init();
 		minepiece.noah.client.phoenix.PhoenixClient.init();
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MORGAN,
 				minepiece.noah.client.render.MorganRenderer::new);
@@ -87,6 +94,8 @@ public class MinePieceClient implements ClientModInitializer {
 		particles.register(minepiece.noah.particle.ModParticles.YAMI_SMOKE, minepiece.noah.client.yami.DarkParticle.Smoke::new);
 		minepiece.noah.client.yami.YamiArmSkin.init();
 		minepiece.noah.client.yami.YamiAuraClient.init();
+		minepiece.noah.client.yami.YamiDarkClient.init();
+		minepiece.noah.client.yami.YamiReserveHud.init();
 		// Haki
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_BOLT, minepiece.noah.client.haki.HakiParticle.Bolt::new);
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_ARC, minepiece.noah.client.haki.HakiParticle.Arc::new);
@@ -96,6 +105,8 @@ public class MinePieceClient implements ClientModInitializer {
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_PRESSURE, minepiece.noah.client.haki.HakiParticle.Pressure::new);
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_DARK, minepiece.noah.client.haki.HakiParticle.Dark::new);
 		particles.register(minepiece.noah.particle.ModParticles.HAKI_GHOST, minepiece.noah.client.haki.HakiParticle.Ghost::new);
+		particles.register(minepiece.noah.particle.ModParticles.HAKI_FLAME, minepiece.noah.client.haki.HakiParticle.Flame::new);
+		particles.register(minepiece.noah.particle.ModParticles.HAKI_STREAK, minepiece.noah.client.haki.HakiStreakParticle.Provider::new);
 		particles.register(minepiece.noah.particle.ModParticles.STORM_SMOKE, net.minecraft.client.particle.PlayerCloudParticle.Provider::new);
 		particles.register(minepiece.noah.particle.ModParticles.STORM_DUST, net.minecraft.client.particle.PlayerCloudParticle.Provider::new);
 		// Ishi Ishi no Mi : poussière grise, fragments et éclats de pierre, pierre aspirée vers le bras

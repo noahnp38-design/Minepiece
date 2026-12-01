@@ -24,6 +24,9 @@ import net.minecraft.util.Util;
  * la seconde couche devient une surface noire granuleuse, trouée (relief irrégulier, comme des flammes figées).
  * Images : COVER niveaux de recouvrement (du poing vers l'épaule, front irrégulier) + FLICKER images du bras entier dont
  * le grain bouge (le bras « brûle » de ténèbres). Créées à la demande, libérées après 60 s sans usage.
+ *
+ * Mode « corps entier » (Tornade des Ténèbres, effet Logia) : tout le corps se change en ténèbres par taches qui s'étendent
+ * puis bougent (le skin n'apparaît plus que par endroits, la tête un peu moins couverte) ; mêmes images à la demande.
  */
 public final class YamiArmSkin {
 	/** Niveaux de recouvrement (le dernier = bras entier). */
@@ -34,7 +37,7 @@ public final class YamiArmSkin {
 	private static final long RETRY_MS = 3_000L;
 	private static final int BLACK = 0x0A0A0D, SHADE = 0x17171B, GRAIN = 0x2E2E34, GRAIN_LIGHT = 0x4C4C55;
 
-	private record Key(Identifier skin, boolean slim) {}
+	private record Key(Identifier skin, boolean slim, boolean body) {}
 
 	private static final Map<Key, Entry> CACHE = new HashMap<>();
 	private static int serial;
@@ -55,11 +58,20 @@ public final class YamiArmSkin {
 	 * Renvoie le skin d'origine si cover ≈ 0 ou si le skin n'a pas pu être lu.
 	 */
 	public static Identifier texture(Identifier skin, boolean slim, float cover, int flick) {
+		return texture(skin, slim, false, cover, flick);
+	}
+
+	/** Corps entier changé en ténèbres (effet Logia de la Tornade des Ténèbres) à "cover" (0..1). */
+	public static Identifier bodyTexture(Identifier skin, boolean slim, float cover, int flick) {
+		return texture(skin, slim, true, cover, flick);
+	}
+
+	private static Identifier texture(Identifier skin, boolean slim, boolean body, float cover, int flick) {
 		int level = Math.min(COVER, Math.round(cover * COVER));
 		if (level <= 0 || skin == null) {
 			return skin;
 		}
-		Key key = new Key(skin, slim);
+		Key key = new Key(skin, slim, body);
 		Entry e = CACHE.computeIfAbsent(key, k -> new Entry(k, ++serial));
 		long now = Util.getMillis();
 		e.lastUse = now;
@@ -154,9 +166,13 @@ public final class YamiArmSkin {
 			int flick = level < COVER ? 0 : f - (COVER - 1);
 			NativeImage img = new NativeImage(src.getWidth(), src.getHeight(), false);
 			img.copyFrom(src);
-			paintArm(img, 40, 16, false, cover, flick);   // couche de base du bras droit
-			paintArm(img, 40, 32, true, cover, flick);    // seconde couche (manche)
-			id = MinePiece.id("yami/arm/s" + this.id + "/f" + f);
+			if (key.body()) {
+				paintBody(img, cover, flick);
+			} else {
+				paintArm(img, 40, 16, false, cover, flick);   // couche de base du bras droit
+				paintArm(img, 40, 32, true, cover, flick);    // seconde couche (manche)
+			}
+			id = MinePiece.id((key.body() ? "yami/body/s" : "yami/arm/s") + this.id + "/f" + f);
 			final Identifier name = id;
 			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "MinePiece Yami " + name, img));
 			frames[f] = id;
@@ -186,6 +202,43 @@ public final class YamiArmSkin {
 					}
 					float nearFront = full ? 1.0F : Math.min(1.0F, (front - h) / 0.12F);
 					paint(img, x, y, overlay, nearFront, flick);
+				}
+			}
+		}
+
+		/** Parties du skin 64 x 64 (x0, y0, x1, y1) : couche de base puis seconde couche, la tête en premier. */
+		private static final int[][] BASE = {{0, 0, 32, 16}, {16, 16, 40, 32}, {40, 16, 56, 32}, {0, 16, 16, 32}, {16, 48, 32, 64}, {32, 48, 48, 64}};
+		private static final int[][] OVER = {{32, 0, 64, 16}, {16, 32, 40, 48}, {40, 32, 56, 48}, {0, 32, 16, 48}, {0, 48, 16, 64}, {48, 48, 64, 64}};
+
+		/** Taches douces (bruit de valeur sur une grille de 3 pixels) qui glissent d'une image à l'autre. */
+		private static float patch(int x, int y, int flick) {
+			float fx = x / 3.0F + flick * 0.7F, fy = y / 3.0F - flick * 0.45F;
+			int ix = (int) Math.floor(fx), iy = (int) Math.floor(fy);
+			float ax = fx - ix, ay = fy - iy;
+			ax = ax * ax * (3 - 2 * ax);
+			ay = ay * ay * (3 - 2 * ay);
+			float a = hash(ix, iy, 77), b = hash(ix + 1, iy, 77), c = hash(ix, iy + 1, 77), d = hash(ix + 1, iy + 1, 77);
+			return (a + (b - a) * ax) * (1 - ay) + (c + (d - c) * ax) * ay;
+		}
+
+		/**
+		 * Effet Logia : le corps se change en ténèbres par taches (cover 0..1) ; au maximum il reste quelques éclats de peau
+		 * qui bougent (la tête un peu moins couverte, on reconnaît encore le joueur).
+		 */
+		private void paintBody(NativeImage img, float cover, int flick) {
+			for (int layer = 0; layer < 2; layer++) {
+				int[][] parts = layer == 0 ? BASE : OVER;
+				for (int i = 0; i < parts.length; i++) {
+					float thr = cover * (i == 0 ? 0.62F : 0.86F);
+					int[] r = parts[i];
+					for (int y = r[1]; y < r[3]; y++) {
+						for (int x = r[0]; x < r[2]; x++) {
+							float m = patch(x, y, flick);
+							if (m < thr) {
+								paint(img, x, y, layer == 1, Math.min(1.0F, (thr - m) / 0.12F), flick);
+							}
+						}
+					}
 				}
 			}
 		}

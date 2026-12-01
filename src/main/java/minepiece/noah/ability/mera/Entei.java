@@ -15,7 +15,6 @@ import minepiece.noah.clash.ClashProfiles;
 import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -175,7 +174,6 @@ final class Entei {
 			ClashManager.register(b);
 		}
 		level.playSound(null, ball.x, ball.y, ball.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 3.0F, 0.4F);
-		level.sendParticles(ParticleTypes.FLAME, ball.x, ball.y, ball.z, 80, radius * 0.5, radius * 0.5, radius * 0.5, 0.2);
 		FruitAbilities.startCooldown(player, 3, cfg.enteiCooldownTicks);
 		return false;
 	}
@@ -297,7 +295,6 @@ final class Entei {
 			// traînée (rendu d'origine)
 			if (visual != null) {
 				visual.update(pos, radius, 1.0);
-				FireFx.trail(level, pos, velocity, radius);
 			}
 			if (life % 4 == 0) {
 				level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS,

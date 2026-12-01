@@ -39,27 +39,27 @@ public final class ModItems {
 			props -> new DevilFruitItem(props, DevilFruit.MERA_MERA_NO_MI),
 			tiered("mera_mera_no_mi", Rarity.EPIC, 0xFFAA00));
 
-	/** Suke Suke no Mi : fruit commun (Paramécia). Touches Z / X / C. */
+	/** Suke Suke no Mi : fruit commun (Paramécia). Touches W / X / C / V (AZERTY). */
 	public static final Item SUKE_SUKE_NO_MI = register("suke_suke_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.SUKE_SUKE_NO_MI),
 			tiered("suke_suke_no_mi", Rarity.RARE, 0x5B8CFF));
 
-	/** Bomu Bomu no Mi : fruit Paramécia de l'Explosion. Touches R / G / V. */
+	/** Bomu Bomu no Mi : fruit Paramécia de l'Explosion. Touches W / X / C / V. */
 	public static final Item BOMU_BOMU_NO_MI = register("bomu_bomu_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.BOMU_BOMU_NO_MI),
 			tiered("bomu_bomu_no_mi", Rarity.RARE, 0x5B8CFF));
 
-	/** Supa Supa no Mi : fruit Paramécia Tailladant (Mr. 1). Touches Z / X / C. */
+	/** Supa Supa no Mi : fruit Paramécia Tailladant (Mr. 1). Touches W / X / C / V (AZERTY). */
 	public static final Item SUPA_SUPA_NO_MI = register("supa_supa_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.SUPA_SUPA_NO_MI),
 			fruitProperties());
 
-	/** Ushi Ushi no Mi, modèle Girafe : fruit Zoan de Kaku. Touches Z / X / C pour les attaques, V / B pour les formes. */
+	/** Ushi Ushi no Mi, modèle Girafe : fruit Zoan de Kaku. Touches W / X / C / V (AZERTY) pour les 4 techniques, B / N pour les formes. */
 	public static final Item USHI_USHI_NO_MI = register("ushi_ushi_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.USHI_USHI_NO_MI),
 			tiered("ushi_ushi_no_mi", Rarity.RARE, 0x5B8CFF));
 
-	/** Zushi Zushi no Mi : fruit Paramécia de la Gravité (Fujitora), légendaire. Touches Z / X / C. */
+	/** Zushi Zushi no Mi : fruit Paramécia de la Gravité (Fujitora), légendaire. Touches W / X / C / V (AZERTY). */
 	public static final Item ZUSHI_ZUSHI_NO_MI = register("zushi_zushi_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.ZUSHI_ZUSHI_NO_MI),
 			tiered("zushi_zushi_no_mi", Rarity.EPIC, 0xFFAA00));
@@ -74,7 +74,7 @@ public final class ModItems {
 			props -> new DevilFruitItem(props, DevilFruit.ISHI_ISHI_NO_MI),
 			tiered("ishi_ishi_no_mi", Rarity.EPIC, 0xFFAA00));
 
-	/** Bara Bara no Mi : fruit Paramécia du Démembrement (Baggy), rare. Deux pages de techniques. Texture plate 64x64 (textures/item/bara_bara_no_mi.png). */
+	/** Bara Bara no Mi : fruit Paramécia du Démembrement (Baggy), rare. Quatre techniques (W X C V). Texture plate 64x64 (textures/item/bara_bara_no_mi.png). */
 	public static final Item BARA_BARA_NO_MI = register("bara_bara_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.BARA_BARA_NO_MI),
 			tiered("bara_bara_no_mi", Rarity.RARE, 0x5B8CFF));
@@ -98,6 +98,18 @@ public final class ModItems {
 	public static final Item YAMI_YAMI_NO_MI = register("yami_yami_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.YAMI_YAMI_NO_MI),
 			tiered("yami_yami_no_mi", Rarity.EPIC, 0xFFAA00));
+	/** Mochi Mochi no Mi : fruit de Katakuri (Paramécia spécial, protection Logia), légendaire. Texture : tools/MakeMochiTextures.java. */
+	public static final Item MOCHI_MOCHI_NO_MI = register("mochi_mochi_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.MOCHI_MOCHI_NO_MI),
+			tiered("mochi_mochi_no_mi", Rarity.EPIC, 0xFFAA00));
+	/** Soru Soru no Mi : fruit de Big Mom (Paramécia), légendaire. Texture plate (item/generated), fournie par l'utilisateur. */
+	public static final Item SORU_SORU_NO_MI = register("soru_soru_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.SORU_SORU_NO_MI),
+			tiered("soru_soru_no_mi", Rarity.EPIC, 0xFFAA00));
+	/** Doku Doku no Mi : fruit du Poison de Magellan (Paramécia), légendaire. Texture plate : tools/doku/MakeDokuArt.java. */
+	public static final Item DOKU_DOKU_NO_MI = register("doku_doku_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.DOKU_DOKU_NO_MI),
+			tiered("doku_doku_no_mi", Rarity.EPIC, 0xFFAA00));
 
 	/** Coffre à Fruits (objet à tenir en main) et sa clé : voir minepiece.noah.chest. */
 	public static final Item FRUIT_CHEST = register("fruit_chest",
@@ -337,7 +349,7 @@ public final class ModItems {
 	/** Palier d'affichage : "legendary" (Mera, Hie, Zushi), "rare" (Suke, Bomu, Ushi), sinon null (rareté normale). */
 	public static String tierOf(DevilFruit fruit) {
 		return switch (fruit) {
-			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, TORI_TORI_NO_MI_PHOENIX, MOKU_MOKU_NO_MI, YAMI_YAMI_NO_MI -> "LEGENDARY";
+			case MERA_MERA_NO_MI, HIE_HIE_NO_MI, ZUSHI_ZUSHI_NO_MI, GORO_GORO_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, TORI_TORI_NO_MI_PHOENIX, MOKU_MOKU_NO_MI, MOCHI_MOCHI_NO_MI, SORU_SORU_NO_MI, YAMI_YAMI_NO_MI, DOKU_DOKU_NO_MI -> "LEGENDARY";
 			case SUKE_SUKE_NO_MI, BOMU_BOMU_NO_MI, USHI_USHI_NO_MI, BARA_BARA_NO_MI -> "RARE";
 			default -> null;
 		};
@@ -384,6 +396,9 @@ public final class ModItems {
 			case TORI_TORI_NO_MI_PHOENIX -> TORI_TORI_NO_MI_PHOENIX;
 			case MOKU_MOKU_NO_MI -> MOKU_MOKU_NO_MI;
 			case YAMI_YAMI_NO_MI -> YAMI_YAMI_NO_MI;
+			case MOCHI_MOCHI_NO_MI -> MOCHI_MOCHI_NO_MI;
+			case SORU_SORU_NO_MI -> SORU_SORU_NO_MI;
+			case DOKU_DOKU_NO_MI -> DOKU_DOKU_NO_MI;
 		};
 	}
 

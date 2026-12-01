@@ -9,6 +9,7 @@ import minepiece.noah.ability.zushi.ZushiDisplay;
 import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.ability.zushi.ZushiTerrain;
 import minepiece.noah.particle.ModParticles;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +18,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -58,6 +62,9 @@ final class ElThor {
 		ZushiDisplay beam;
 		double beamYaw;
 		int age;
+		/** Puits creusé par la colonne : nombre de couches déjà forées sous la surface. */
+		int drilled;
+		boolean shaftFloorDone;
 
 		Strike(ServerLevel level, ServerPlayer p, Vec3 target) {
 			this.level = level;
@@ -71,10 +78,10 @@ final class ElThor {
 			this.glowPos = new Vec3(target.x, targetStorm.center().y - targetStorm.width() * 0.05 - 0.5, target.z);
 		}
 
-		/** Bas de la colonne : enfoncé dans le cratère (qui se creuse pendant l'impact). */
+		/** Bas de la colonne : enfoncé dans le cratère, puis au fond du puits qu'elle fore pendant l'impact. */
 		double bottom() {
 			GoroConfig cfg = GoroConfig.get();
-			return target.y - 1.0 - (cfg.destroyTerrain ? cfg.elThorCrater * 0.6 : 0.0);
+			return target.y - 1.0 - (cfg.destroyTerrain ? Math.max(cfg.elThorCrater * 0.6, drilled) : 0.0);
 		}
 
 		void removeModels() {
@@ -225,7 +232,7 @@ final class ElThor {
 		double sx = cfg.elThorBeamRadius / BEAM_MODEL_R;
 		s.beam.move(new Vec3(s.target.x, (s.top + s.bottom()) / 2.0, s.target.z), 0.0F, 0.0F);
 		s.beam.setStretch(sx * 1.25, (s.top - s.bottom()) / BEAM_MODEL_H, sx * 1.25, 1);   // éclat à l'impact
-		GoroFx.explode(level, p, s.target, cfg.elThorRadius, cfg.elThorDamage, cfg.elThorCrater * 0.55, 1.0);
+		GoroFx.explode(level, p, s.target, cfg.elThorRadius, cfg.elThorDamage, cfg.elThorCrater * 0.8, 1.0);
 		for (int i = 0; i < 6; i++) {
 			double a = r.nextDouble() * Math.PI * 2;
 			Vec3 g = s.target.add(Math.cos(a) * cfg.elThorRadius * 1.3, 0.2, Math.sin(a) * cfg.elThorRadius * 1.3);
@@ -245,6 +252,8 @@ final class ElThor {
 		double height = s.top - s.bottom();
 		double sx = R / BEAM_MODEL_R;
 		Vec3 c = s.target;
+		// la colonne perce le sol : elle fore un puits profond, couche après couche
+		drill(s, p, cfg, t);
 		// la colonne tourne et palpite (animation interpolée côté client)
 		if (t % 2 == 0 && s.beam != null) {
 			s.beamYaw += 17.0;
@@ -328,6 +337,101 @@ final class ElThor {
 		if (t % 4 == 0) {
 			level.playSound(null, c.x, c.y + 2, c.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.WEATHER, 4.0F, 0.5F + r.nextFloat() * 0.3F);
 		}
+	}
+
+	/** Sans mise à jour des voisins (aucun bloc ne casse en chaîne) et sans objets lâchés (comme ZushiTerrain). */
+	private static final int DRILL_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+
+	/**
+	 * Le rayon perce le sol : un puits vertical d'elThorShaftRadius blocs de rayon est foré sous l'impact, une couche par
+	 * tick, jusqu'à elThorShaftDepth blocs de profondeur (atteinte aux trois quarts de la durée du rayon). Les parois sont
+	 * calcinées (roche noire, basalte, un peu de magma), le fond est incandescent. Mêmes protections que les cratères :
+	 * zone sûre, protection du spawn, bordure du monde, dureté max (la bedrock et les fluides ne bougent pas).
+	 */
+	private static void drill(Strike s, ServerPlayer p, GoroConfig cfg, int t) {
+		if (!cfg.destroyTerrain || cfg.elThorShaftDepth <= 0) {
+			return;
+		}
+		ServerLevel level = s.level;
+		RandomSource r = level.getRandom();
+		int want = (int) Math.ceil(cfg.elThorShaftDepth * Math.min(1.0, (t + 1) / (cfg.elThorBeamTicks * 0.75)));
+		int cx = (int) Math.floor(s.target.x), cz = (int) Math.floor(s.target.z);
+		int surface = (int) Math.floor(s.target.y) + 1;
+		double R = cfg.elThorShaftRadius;
+		int span = (int) Math.ceil(R) + 2;
+		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+		while (s.drilled < want) {
+			int y = surface - s.drilled;
+			s.drilled++;
+			if (y <= level.getMinY()) {
+				break;
+			}
+			for (int dx = -span; dx <= span; dx++) {
+				for (int dz = -span; dz <= span; dz++) {
+					double d = Math.sqrt(dx * dx + dz * dz);
+					double edge = R * (1.0 + (r.nextDouble() - 0.5) * 0.18);
+					m.set(cx + dx, y, cz + dz);
+					if (d > edge + 1.4 || !level.isLoaded(m)) {
+						continue;
+					}
+					BlockState st = level.getBlockState(m);
+					if (st.isAir() || !ZushiTerrain.movable(level, m, st) || !ZushiTerrain.allowed(level, m, p)) {
+						continue;
+					}
+					if (d <= edge) {
+						// cœur du puits : vaporisé ; quelques blocs jaillissent hors du trou
+						level.setBlock(m, Blocks.AIR.defaultBlockState(), DRILL_FLAGS);
+						if (st.isSolid() && r.nextFloat() < 0.05F) {
+							double a = r.nextDouble() * Math.PI * 2, sp = 0.25 + r.nextDouble() * 0.4;
+							ZushiFx.throwBlock(level, st, new Vec3(cx + 0.5 + dx, s.target.y + 0.8, cz + 0.5 + dz),
+									new Vec3(Math.cos(a) * sp, 1.1 + r.nextDouble() * 0.9, Math.sin(a) * sp), 0.55 + r.nextDouble() * 0.35);
+						} else if (r.nextFloat() < 0.03F) {
+							ZushiFx.crumble(level, m.immutable(), st, 3);
+						}
+					} else if (st.isSolid() && r.nextFloat() < 0.55F) {
+						// paroi calcinée par la foudre
+						level.setBlock(m, scorched(r), DRILL_FLAGS);
+					}
+				}
+			}
+		}
+		// fond du puits : poussière et étincelles qui remontent, puis un fond incandescent quand le forage est fini
+		double by = surface - s.drilled + 0.5;
+		if (t % 2 == 0) {
+			ZushiFx.far(level, ModParticles.STORM_DUST, s.target.x, by + 1, s.target.z, 6, R * 0.6, 0.5, R * 0.6, 0.12);
+			ZushiFx.far(level, ModParticles.ELECTRIC_SPARK, s.target.x, by + 0.5, s.target.z, 10, R * 0.6, 0.3, R * 0.6, 0.35);
+		}
+		if (t % 6 == 3 && s.drilled < cfg.elThorShaftDepth) {
+			level.playSound(null, s.target.x, by, s.target.z, SoundEvents.GENERIC_EXPLODE, SoundSource.WEATHER, 4.0F, 0.45F + r.nextFloat() * 0.15F);
+		}
+		if (!s.shaftFloorDone && s.drilled >= cfg.elThorShaftDepth) {
+			s.shaftFloorDone = true;
+			int fy = surface - s.drilled;
+			for (int dx = -span; dx <= span; dx++) {
+				for (int dz = -span; dz <= span; dz++) {
+					if (dx * dx + dz * dz > R * R || r.nextFloat() > 0.6F) {
+						continue;
+					}
+					m.set(cx + dx, fy, cz + dz);
+					BlockState st = level.getBlockState(m);
+					if (st.isSolid() && ZushiTerrain.movable(level, m, st) && ZushiTerrain.allowed(level, m, p)) {
+						level.setBlock(m, r.nextFloat() < 0.35F ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.MAGMA_BLOCK.defaultBlockState(),
+								DRILL_FLAGS);
+					}
+				}
+			}
+		}
+	}
+
+	private static BlockState scorched(RandomSource r) {
+		return switch (r.nextInt(7)) {
+			case 0, 1 -> Blocks.BLACKSTONE.defaultBlockState();
+			case 2 -> Blocks.BASALT.defaultBlockState();
+			case 3 -> Blocks.SMOOTH_BASALT.defaultBlockState();
+			case 4 -> Blocks.TUFF.defaultBlockState();
+			case 5 -> Blocks.COBBLED_DEEPSLATE.defaultBlockState();
+			default -> Blocks.MAGMA_BLOCK.defaultBlockState();
+		};
 	}
 
 	static void forget(UUID id, ServerPlayer p) {

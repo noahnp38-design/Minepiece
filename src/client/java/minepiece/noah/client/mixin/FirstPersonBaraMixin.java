@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Bara Bara no Mi, vue à la 1re personne : quand un bras se détache (Poing fusée, Rafale, Festival, Car, Tornade), il
+ * Bara Bara no Mi, vue à la 1re personne : quand un bras se détache (Poing fusée, Festival, Tornade), il
  * glisse hors de l'écran, disparaît pendant son vol (son poing est visible dans le monde), puis revient se rattacher.
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)

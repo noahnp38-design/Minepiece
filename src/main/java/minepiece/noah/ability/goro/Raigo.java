@@ -358,7 +358,7 @@ final class Raigo {
 		Vec3 d = t.subtract(o.pos);
 		o.dir = d.lengthSqr() < 1.0E-4 ? p.getLookAngle() : d.normalize();
 		GoroPose.set(p, GoroPose.THROW);
-		FruitAbilities.startCooldown(p, 2, DevilFruit.GORO_GORO_NO_MI.cooldownTicks(2));
+		FruitAbilities.startCooldown(p, 3, DevilFruit.GORO_GORO_NO_MI.cooldownTicks(3));
 		p.sendSystemMessage(Component.literal("§bRaigo ! §7(" + Math.round(o.charge * 100) + " %)"), true);
 		o.level.playSound(null, o.pos.x, o.pos.y, o.pos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 6.0F, 0.5F);
 		o.level.playSound(null, o.pos.x, o.pos.y, o.pos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 3.0F, 0.5F);

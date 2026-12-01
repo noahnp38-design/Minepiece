@@ -63,43 +63,67 @@ public class MeraLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		Vector3f along = new Vector3f(0, 1, 0);
 		Vector3f up = new Vector3f(0, -1, 0);   // vers l'épaule : le feu remonte le long du bras levé
 		int seed = rightArm ? 3 : 11;
-		col.submitCustomGeometry(ps, FlameMesh.type(FlameMesh.FLAME), (pose, vc) -> {
+		int fr = 0;   // graine fixe : les mèches 3D s'animent avec time
+		int white = MeraToon.argb(1.0F, 0xFFFFFF);
+		// flammes toon (mêmes aplats que les attaques) : deux plans croisés le long de chaque axe
+		col.submitCustomGeometry(ps, MeraToon.solid(), (pose, vc) -> {
+			// le haut du monde dans le repère du bras : les mèches se courbent vers le ciel
+			Vector3f liftL = new org.joml.Matrix3f(pose.normal()).transpose().transform(new Vector3f(0, 1, 0)).normalize();
 			if (finger > 0.01F) {
 				// flamme au bout de l'index, qui jaillit plus fort à chaque tir
-				float len = (0.22F + 0.35F * pulse) * finger * scale;
-				FlameMesh.tongue(vc, pose, new Vector3f(hand).add(0, 0.06F, -0.05F), along, len, 0.16F * scale * (1 + pulse), time * 3.0F, seed, 0.15F,
-						FlameMesh.argb(1.0F, 0xFFFFFF), 4);
+				float len = (0.3F + 0.45F * pulse) * finger * scale;
+				MeraToon.crossFlame(vc, pose, new Vector3f(hand).add(0, 0.02F, -0.05F), along, len, len * 0.62F, white, fr + seed, time, liftL);
 			}
 			if (fist > 0.01F) {
-				// poing embrasé : langues tout autour, de plus en plus grandes
-				for (int i = 0; i < 7; i++) {
-					float a = i * 0.8976F + time * 0.2F;
-					Vector3f d = new Vector3f((float) Math.cos(a) * 0.8F, 0.6F, (float) Math.sin(a) * 0.8F).normalize();
-					FlameMesh.tongue(vc, pose, hand, d, 0.45F * fist * scale, 0.28F * fist * scale, time * 3.0F, seed + i, 0.2F,
-							FlameMesh.argb(1.0F, 0xFFFFFF), 4);
+				// Hiken : TOUT le bras s'embrase, de l'épaule au poing ; les flammes montent vers le ciel (sens du monde, quelle
+				// que soit la pose du bras : la verticale est ramenée dans le repère du bras)
+				float k = Math.min(1.0F, fist);
+				org.joml.Matrix3f inv = new org.joml.Matrix3f(pose.normal()).transpose();
+				Vector3f upL = inv.transform(new Vector3f(0, 1, 0)).normalize();
+				for (int ring = 0; ring < 6; ring++) {
+					float y = -0.08F + ring * 0.135F;   // de l'épaule (haut du bras) jusqu'au poignet
+					for (int s = 0; s < 4; s++) {
+						float a = s * 1.5708F + ring * 0.7F + time * 0.12F;
+						Vector3f out = new Vector3f((float) Math.cos(a), 0.0F, (float) Math.sin(a));
+						Vector3f p = new Vector3f(x + out.x * 0.13F, y, out.z * 0.13F);
+						Vector3f axis = new Vector3f(out).mul(0.55F).add(new Vector3f(upL).mul(0.95F)).normalize();
+						float len = (0.34F + 0.1F * (float) Math.sin(time * 0.7F + ring * 1.3F + s)) * k * scale * (0.75F + 0.35F * ring / 5.0F);
+						MeraToon.crossFlame(vc, pose, p, axis, len, len * 0.62F, white, fr + seed + ring * 4 + s, time, liftL);
+					}
 				}
+				// poing : grandes flammes tout autour
+				for (int i = 0; i < 6; i++) {
+					float a = i * 1.0472F + time * 0.15F;
+					Vector3f d = new Vector3f((float) Math.cos(a) * 0.7F, -0.5F, (float) Math.sin(a) * 0.7F).normalize();
+					float len = 0.5F * fist * scale;
+					MeraToon.crossFlame(vc, pose, new Vector3f(hand).add(new Vector3f(d).mul(0.05F)), d, len, len * 0.65F, white, fr + seed + i * 3, time, liftL);
+				}
+				MeraToon.crossFlame(vc, pose, hand, along, 0.35F * fist * scale, 0.3F * fist * scale, white, fr + seed + 20, time, liftL);
 			}
 			if (arms > 0.01F) {
 				// les bras s'embrasent sur toute leur longueur
 				for (int i = 0; i < 4; i++) {
-					Vector3f p = new Vector3f(x, 0.1F + i * 0.17F, 0.0F);
-					FlameMesh.tongue(vc, pose, p, new Vector3f(0.3F * (i % 2 == 0 ? 1 : -1), -0.2F, -1.0F).normalize(), 0.42F * arms * scale,
-							0.24F * arms * scale, time * 3.0F, seed + i * 5, 0.25F, FlameMesh.argb(0.95F, 0xFFFFFF), 4);
+					Vector3f p = new Vector3f(x, 0.12F + i * 0.17F, 0.0F);
+					Vector3f d = new Vector3f(0.35F * (i % 2 == 0 ? 1 : -1), -0.25F, -1.0F).normalize();
+					float len = 0.5F * arms * scale;
+					MeraToon.crossFlame(vc, pose, p, d, len, len * 0.62F, MeraToon.argb(0.95F, 0xFFFFFF), fr + seed + i * 5, time, liftL);
 				}
 			}
 			if (hands > 0.01F) {
-				FlameMesh.tongue(vc, pose, hand, along, 0.3F * hands * scale, 0.22F * hands * scale, time * 3.0F, seed, 0.2F,
-						FlameMesh.argb(1.0F, 0xFFFFFF), 4);
-				FlameMesh.tongue(vc, pose, hand, up, 0.25F * hands * scale, 0.18F * hands * scale, time * 3.0F, seed + 7, 0.25F,
-						FlameMesh.argb(0.9F, 0xFFFFFF), 4);
+				MeraToon.crossFlame(vc, pose, hand, along, 0.4F * hands * scale, 0.26F * hands * scale, white, fr + seed, time, liftL);
+				MeraToon.crossFlame(vc, pose, hand, up, 0.32F * hands * scale, 0.22F * hands * scale, MeraToon.argb(0.95F, 0xFFFFFF), fr + seed + 7, time, liftL);
 			}
 		});
-		float glow = Math.max(Math.max(finger * (0.4F + 0.6F * pulse), fist), Math.max(arms, hands));
-		col.submitCustomGeometry(ps, FlameMesh.type(FlameMesh.GLOW), (pose, vc) ->
-				FlameMesh.glow(vc, pose, hand, (0.25F + 0.35F * glow) * scale, FlameMesh.argb(0.55F + 0.4F * pulse, 0xFFC060), cam, time * 0.1F));
-		if (fist > 0.3F) {
-			col.submitCustomGeometry(ps, FlameMesh.type(FlameMesh.CORE), (pose, vc) ->
-					FlameMesh.shell(vc, pose, hand, 0.16F * fist * scale, FlameMesh.argb(0.9F, 0xFFFFFF), 8, 6, time * 2.0F, 0.03F, 0.1F));
+		if (fist > 0.25F) {
+			// le bras DEVIENT feu : manchon cel opaque cerné qui recouvre tout le bras (épaule -> poing), plus une boule au poing
+			float k = Math.min(1.0F, fist);
+			float sx = 0.158F * (0.85F + 0.15F * k), sy = 0.43F * (0.9F + 0.1F * k);
+			float r = 0.15F * fist * Math.max(scale, 0.8F);
+			Vector3f sleeve = new Vector3f(x, 0.27F, 0.0F);
+			col.submitCustomGeometry(ps, MeraToon.solid(), (pose, vc) -> {
+				MeraToon.blob(vc, pose, sleeve, sx, sy, sx, null, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, 0.008F, time * 2.0F, 0.14F, 12, 10);
+				MeraToon.blob(vc, pose, hand, r, r, r, null, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, r * 0.05F, time * 2.0F, 0.12F, 10, 7);
+			});
 		}
 		ps.popPose();
 	}

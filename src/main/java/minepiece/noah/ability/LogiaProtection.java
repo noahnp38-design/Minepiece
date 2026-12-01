@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * Les projectiles de Minecraft (flèches, tridents, boules de neige...) et les balles des Marines ne s'arrêtent pas sur un
  * Logia : ils le TRAVERSENT et continuent leur route (voir passesThrough, ProjectileLogiaMixin, MarineGunnerEntity).
  * Quand un coup ou un projectile traverse son corps, l'élément du fruit le montre (passThrough) : fumée (Moku, voir
- * MokuLogia), flammes (Mera), électricité (Goro), éclats de glace (Hie).
+ * MokuLogia), trou dans le corps de mochi (Mochi, voir MochiAbilities.hole), flammes (Mera), électricité (Goro), corps de glace brisé puis ressoudé (Hie, voir HieAbilities.shatter).
  */
 public final class LogiaProtection {
 	private LogiaProtection() {}
@@ -70,16 +70,33 @@ public final class LogiaProtection {
 
 	/**
 	 * Un coup ou un projectile traverse le corps du Logia en "at", dans la direction "dir" : l'élément du fruit le montre.
-	 * Moku : la partie touchée devient fumée puis se reforme (MokuLogia) ; Mera : flammes ; Goro : électricité ; Hie : glace.
+	 * Moku : la partie touchée devient fumée puis se reforme (MokuLogia) ; Mera : flammes ; Goro : électricité ; Hie : la partie touchée se brise en éclats qui se ressoudent.
 	 */
 	public static void passThrough(ServerPlayer p, Vec3 at, Vec3 dir) {
 		DevilFruit fruit = p.getAttached(ModAttachments.FRUIT);
 		if (fruit == null || !(p.level() instanceof ServerLevel level)) {
 			return;
 		}
+		if (fruit == DevilFruit.MOCHI_MOCHI_NO_MI) {
+			// le corps de mochi s.ouvre : un trou dans le torse laisse passer le coup, puis se referme
+			minepiece.noah.ability.mochi.MochiAbilities.hole(p, at, dir);
+			return;
+		}
 		if (fruit == DevilFruit.MOKU_MOKU_NO_MI) {
 			minepiece.noah.ability.moku.MokuLogia.passThrough(p, at, dir);
 			return;
+		}
+		if (fruit == DevilFruit.HIE_HIE_NO_MI) {
+			// le corps de glace se brise là où le coup passe, puis les éclats se ressoudent (client/hie/HieLayer)
+			minepiece.noah.ability.hie.HieAbilities.shatter(p, at, dir);
+			return;
+		}
+		// Mera / Goro : la partie touchée devient flammes ou éclairs, puis se reforme (LogiaBody, client/logia/LogiaBodyLayer)
+		boolean fresh = false;
+		if (fruit == DevilFruit.MERA_MERA_NO_MI) {
+			fresh = LogiaBody.open(p, at, dir, LogiaBody.FIRE);
+		} else if (fruit == DevilFruit.GORO_GORO_NO_MI) {
+			fresh = LogiaBody.open(p, at, dir, LogiaBody.LIGHTNING);
 		}
 		long now = level.getGameTime();
 		Long last = LAST_FX.get(p.getUUID());
@@ -90,20 +107,16 @@ public final class LogiaProtection {
 		Vec3 out = at.add(dir.scale(0.35));
 		switch (fruit) {
 			case MERA_MERA_NO_MI -> {
-				level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 14, 0.16, 0.22, 0.16, 0.04);
-				level.sendParticles(ParticleTypes.FLAME, out.x, out.y, out.z, 0, dir.x * 0.25, dir.y * 0.25 + 0.03, dir.z * 0.25, 1.0);
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 3, 0.15, 0.2, 0.15, 0.02);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.5F, 1.6F);
+				// quelques flammèches seulement : le vrai effet est le corps qui devient feu
+				level.sendParticles(ParticleTypes.FLAME, out.x, out.y, out.z, 2, 0.05, 0.06, 0.05, 0.015);
+				level.playSound(null, at.x, at.y, at.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, fresh ? 0.5F : 0.3F, 1.6F);
 			}
 			case GORO_GORO_NO_MI -> {
-				level.sendParticles(minepiece.noah.particle.ModParticles.ELECTRIC_SPARK, at.x, at.y, at.z, 12, 0.18, 0.24, 0.18, 0.08);
-				level.sendParticles(minepiece.noah.particle.ModParticles.ELECTRIC_ARC, at.x, at.y, at.z, 3, 0.15, 0.2, 0.15, 0.0);
+				level.sendParticles(minepiece.noah.particle.ModParticles.ELECTRIC_SPARK, out.x, out.y, out.z, 3, 0.08, 0.1, 0.08, 0.06);
 				level.playSound(null, at.x, at.y, at.z, SoundEvents.BEEHIVE_WORK, SoundSource.PLAYERS, 0.6F, 2.0F);
-			}
-			case HIE_HIE_NO_MI -> {
-				level.sendParticles(minepiece.noah.particle.ModParticles.ICE_SPARKLE, at.x, at.y, at.z, 10, 0.16, 0.22, 0.16, 0.03);
-				level.sendParticles(minepiece.noah.particle.ModParticles.ICE_SHARD, out.x, out.y, out.z, 6, 0.1, 0.15, 0.1, 0.08);
-				level.playSound(null, at.x, at.y, at.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.4F, 1.7F);
+				if (fresh) {
+					level.playSound(null, at.x, at.y, at.z, SoundEvents.COPPER_BULB_TURN_ON, SoundSource.PLAYERS, 0.7F, 1.6F);
+				}
 			}
 			default -> level.sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 6, 0.15, 0.2, 0.15, 0.02);
 		}

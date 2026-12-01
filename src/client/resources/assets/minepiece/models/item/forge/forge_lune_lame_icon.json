@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_lune_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-3.7961, -1.5286, 0], "scale": [0.7111, 0.7111, 0.7111]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.898, -0.7643, 0], "scale": [0.3556, 0.3556, 0.3556]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-3.4165, -1.3758, 0], "scale": [0.64, 0.64, 0.64]}
+  }
+}

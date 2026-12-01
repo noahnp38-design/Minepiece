@@ -1,10 +1,8 @@
 package minepiece.noah.ability.bara;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import minepiece.noah.ability.DemonCurse;
@@ -22,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
@@ -31,13 +30,11 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,26 +42,35 @@ import net.minecraft.world.phys.Vec3;
  * Bara Bara no Mi (Baggy) : le corps se sépare en morceaux. Tout est décidé ici, côté serveur ; les clients reçoivent la
  * technique en cours (attachement BARA) et animent le vrai modèle du joueur (avec son skin) : voir client/bara.
  *
- * Page 1 : Poing fusée, Rafale de membres, Corps morcelé (appuyer de nouveau pour se rassembler).
- * Page 2 : Bara Bara Festival, Bara Bara Car, Tornade Bara Bara.
+ * Quatre techniques (W X C V, une seule page) :
+ *  - W Poing fusée (Bara Bara Hō) : le bras recule, se détache et file vers la cible (visée aidée), puis revient ;
+ *  - X Bara Bara Festival : les bras tournent d'abord en rafale autour du joueur, puis tout le corps se sépare et
+ *    tourbillonne (tête, bras, jambes) sur une zone plus large ;
+ *  - C Corps morcelé : le haut du corps vole librement autour des pieds restés au sol ; lancé à pleine vitesse, il percute
+ *    les créatures (appuyer de nouveau sur C pour se rassembler) ;
+ *  - V Tornade Bara Bara (ultime) : tous les morceaux tourbillonnent en tornade, aspirent et soulèvent les créatures.
  * Passif : les lames (épées, haches, sabres) ne font presque rien (90 %), sauf avec le Haki de l'Armement ; les coups
  * contondants, les explosions, la chute... restent normaux. Les limites des fruits (eau, granit marin) s'appliquent.
- * Chaque technique se débloque à un niveau (config/minepiece-bara.json).
+ * Chaque technique se débloque à un niveau (config/minepiece-bara.json). Une seule technique à la fois.
  */
 public final class BaraAbilities {
+	public static final int SLOT_ROCKET = 0, SLOT_FESTIVAL = 1, SLOT_SCATTER = 2, SLOT_TORNADO = 3;
+
 	/** Technique en cours, par joueur (serveur). */
 	private static final class Active {
 		BaraState state;
 		Level level;
-		final Set<UUID> hit = new HashSet<>();
+		/** Créatures déjà percutées par le Corps morcelé (uuid -> temps du coup). */
+		final Map<UUID, Long> rammed = new HashMap<>();
 		LivingEntity rocketTarget;
+		Vec3 last;
 		boolean hadFlight;
 		boolean wasFlying;
 	}
 
 	private static final Map<UUID, Active> ACTIVE = new HashMap<>();
-	private static final DustParticleOptions RED = new DustParticleOptions(0xD8301E, 1.2F);
-	private static final DustParticleOptions ORANGE = new DustParticleOptions(0xFF8A2A, 1.0F);
+	private static final DustParticleOptions RED = new DustParticleOptions(0xD8301E, 0.55F);
+	private static final DustParticleOptions ORANGE = new DustParticleOptions(0xFF8A2A, 0.5F);
 
 	private BaraAbilities() {}
 
@@ -83,7 +89,7 @@ public final class BaraAbilities {
 
 	/** La recharge du Corps morcelé démarre quand il se termine. */
 	public static boolean delayedCooldown(int slot) {
-		return slot == 2;
+		return slot == SLOT_SCATTER;
 	}
 
 	public static boolean isScattered(Player p) {
@@ -94,12 +100,13 @@ public final class BaraAbilities {
 	// ------------------------------------------------------------------ lancement
 
 	public static boolean cast(ServerPlayer player, ServerLevel level, int slot) {
+		if (slot < 0 || slot > 3) return false;
 		BaraConfig c = BaraConfig.get();
 		Active cur = ACTIVE.get(player.getUUID());
 		// Corps morcelé en cours : la touche le termine (les morceaux se rassemblent)
 		if (cur != null && cur.state.action() == BaraState.SCATTER) {
-			if (slot == 2) {
-				endScatter(player, cur, true);
+			if (slot == SLOT_SCATTER) {
+				endScatter(player, cur);
 			} else {
 				player.sendSystemMessage(Component.literal("Rassemble d'abord ton corps (touche du Corps morcelé)."), true);
 			}
@@ -115,18 +122,16 @@ public final class BaraAbilities {
 			return false;
 		}
 		int action = switch (slot) {
-			case 0 -> BaraState.ROCKET;
-			case 1 -> BaraState.BARRAGE;
-			case 2 -> BaraState.SCATTER;
-			case 3 -> BaraState.FESTIVAL;
-			case 4 -> BaraState.CAR;
+			case SLOT_ROCKET -> BaraState.ROCKET;
+			case SLOT_FESTIVAL -> BaraState.FESTIVAL;
+			case SLOT_SCATTER -> BaraState.SCATTER;
 			default -> BaraState.TORNADO;
 		};
 		Active a = new Active();
 		a.level = level;
+		a.last = player.position();
 		// dist : portée du poing, ou rayon de rotation des morceaux (pour l'animation côté client)
 		double radius = switch (action) {
-			case BaraState.BARRAGE -> c.barrageRadius;
 			case BaraState.FESTIVAL -> c.festivalRadius * 0.75;
 			case BaraState.TORNADO -> c.tornadoRadius * 0.7;
 			default -> c.rocketRange;
@@ -135,19 +140,27 @@ public final class BaraAbilities {
 				player.getX(), player.getY(), player.getZ());
 		ACTIVE.put(player.getUUID(), a);
 		player.setAttached(ModAttachments.BARA, a.state);
-		// séparation : spirales rouges et orangées, bruit sec
+		// séparation : « pop » sec et souffle
 		burst(level, player.position().add(0, 1.2, 0), 14);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1.0F, 0.7F);
-		if (action == BaraState.SCATTER) {
-			a.hadFlight = player.getAbilities().mayfly;
-			a.wasFlying = player.getAbilities().flying;
-			player.getAbilities().mayfly = true;
-			player.getAbilities().flying = true;
-			player.onUpdateAbilities();
-			player.sendSystemMessage(Component.literal("§cCorps morcelé §7: vole librement autour de tes pieds. Appuie de nouveau pour te rassembler."), true);
-		}
-		if (action == BaraState.TORNADO) {
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.6F, 0.6F);
+		sound(level, player.position(), SoundEvents.ITEM_PICKUP, 0.9F, 0.55F);
+		sound(level, player.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.6F);
+		switch (action) {
+			case BaraState.SCATTER -> {
+				a.hadFlight = player.getAbilities().mayfly;
+				a.wasFlying = player.getAbilities().flying;
+				player.getAbilities().mayfly = true;
+				player.getAbilities().flying = true;
+				player.onUpdateAbilities();
+				player.sendSystemMessage(Component.literal("§cCorps morcelé §7: vole autour de tes pieds, fonce sur tes ennemis pour les percuter. "
+						+ "Appuie de nouveau pour te rassembler."), true);
+				sound(level, player.position(), SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 0.8F);
+			}
+			case BaraState.TORNADO -> {
+				sound(level, player.position(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.6F, 0.6F);
+				sound(level, player.position(), SoundEvents.ELYTRA_FLYING, 0.8F, 0.7F);
+			}
+			case BaraState.ROCKET -> sound(level, player.position(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), 0.8F, 0.8F);
+			default -> {}
 		}
 		return true;
 	}
@@ -173,50 +186,19 @@ public final class BaraAbilities {
 			int length = BaraState.length(a.state.action(), c.scatterTicks);
 			switch (a.state.action()) {
 				case BaraState.ROCKET -> tickRocket(p, level, a, t, c);
-				case BaraState.BARRAGE -> {
-					if (t >= 8 && t <= 52 && t % 4 == 0) ring(p, level, a, c.barrageRadius * 0.35, c.barrageRadius + 1.0, (float) c.barrageDamage, 0.4, false);
-					if (t % 6 == 0 && t > 6 && t < 54) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6F, 1.4F);
-				}
+				case BaraState.FESTIVAL -> tickFestival(p, level, a, t, c);
 				case BaraState.SCATTER -> {
-					Vec3 anchor = new Vec3(a.state.ax(), a.state.ay(), a.state.az());
-					double d = p.position().distanceTo(anchor);
-					if (d > c.scatterRadius) {
-						// le haut du corps reste lié aux pieds : il est ramené dans la zone
-						Vec3 pull = anchor.subtract(p.position()).normalize().scale(0.25 + (d - c.scatterRadius) * 0.2);
-						p.setDeltaMovement(p.getDeltaMovement().scale(0.5).add(pull));
-						p.needsSync = true;
-						if (d > c.scatterRadius + 3) p.teleportTo(anchor.x, anchor.y + 1.0, anchor.z);
-					}
-					p.resetFallDistance();
-					if (t % 10 == 0) level.sendParticles(RED, anchor.x, anchor.y + 0.9, anchor.z, 3, 0.2, 0.1, 0.2, 0.0);
-					if (t >= length) {
-						endScatter(p, a, false);
-						continue;
-					}
+					if (tickScatter(p, level, a, t, length, c)) continue;
 				}
-				case BaraState.FESTIVAL -> {
-					if (t >= 10 && t <= 60 && t % 4 == 0) ring(p, level, a, 0.0, c.festivalRadius, (float) c.festivalDamage, 0.5, false);
-					if (t % 5 == 0 && t > 8 && t < 62) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.7F, 1.2F + (t % 10) * 0.03F);
-				}
-				case BaraState.CAR -> tickCar(p, level, a, t, c);
-				case BaraState.TORNADO -> {
-					if (t >= 15 && t <= 105 && t % 5 == 0) {
-						ring(p, level, a, 0.0, c.tornadoRadius, (float) c.tornadoDamage, 0.0, true);
-						for (int k = 0; k < 3; k++) {
-							double ang = (t * 0.45 + k * Mth.TWO_PI / 3);
-							double r = c.tornadoRadius * (0.4 + 0.3 * k);
-							level.sendParticles(ParticleTypes.CLOUD, p.getX() + Math.cos(ang) * r, p.getY() + 0.5 + k, p.getZ() + Math.sin(ang) * r, 2, 0.2, 0.2, 0.2, 0.02);
-						}
-					}
-					if (t % 10 == 0 && t < 105) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_IDLE_GROUND, SoundSource.PLAYERS, 1.2F, 0.8F);
-					if (t == 105) burst(level, p.position().add(0, 1.2, 0), 30);
-				}
+				case BaraState.TORNADO -> tickTornado(p, level, a, t, c);
 				default -> {}
 			}
+			a.last = p.position();
 			if (a.state.action() != BaraState.SCATTER && t >= length) {
 				if (a.state.action() != BaraState.SPLIT && a.state.action() != BaraState.REASSEMBLE) {
 					burst(level, p.position().add(0, 1.2, 0), 10);                         // réassemblage
-					level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1.0F, 1.3F);
+					sound(level, p.position(), SoundEvents.ITEM_PICKUP, 0.9F, 1.3F);
+					sound(level, p.position(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0F, 1.3F);
 				}
 				p.removeAttached(ModAttachments.BARA);
 				it.remove();
@@ -225,69 +207,130 @@ public final class BaraAbilities {
 	}
 
 	private static void tickRocket(ServerPlayer p, ServerLevel level, Active a, int t, BaraConfig c) {
+		Vec3 dir = Vec3.directionFromRotation(a.state.pitch(), a.state.yaw());
 		if (t == BaraState.ROCKET_LAUNCH) {
 			Vec3 from = p.getEyePosition().add(0, -0.35, 0);
-			Vec3 dir = Vec3.directionFromRotation(a.state.pitch(), a.state.yaw());
 			Vec3 to = from.add(dir.scale(c.rocketRange));
 			BlockHitResult block = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
 			if (block.getType() != HitResult.Type.MISS) to = block.getLocation();
-			EntityHitResult hit = ProjectileUtil.getEntityHitResult(p, from, to, new AABB(from, to).inflate(1.0),
-					e -> e instanceof LivingEntity && e != p && e.isAlive() && !e.isSpectator() && e.isPickable(), from.distanceToSqr(to));
-			float dist = (float) from.distanceTo(hit != null ? hit.getLocation() : to);
-			a.rocketTarget = hit != null ? (LivingEntity) hit.getEntity() : null;
+			// visée aidée : le poing est gros, une créature proche de la trajectoire est touchée
+			LivingEntity best = null;
+			double bestD = Double.MAX_VALUE;
+			Vec3 hitAt = null;
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1.2),
+					e -> e != p && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+				var clip = e.getBoundingBox().inflate(0.55).clip(from, to);
+				if (clip.isPresent() && from.distanceToSqr(clip.get()) < bestD) {
+					bestD = from.distanceToSqr(clip.get());
+					best = e;
+					hitAt = clip.get();
+				}
+			}
+			float dist = (float) from.distanceTo(hitAt != null ? hitAt : to);
+			a.rocketTarget = best;
 			a.state = a.state.withDist(Math.max(1.0F, dist));
 			p.setAttached(ModAttachments.BARA, a.state);
-			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.9F, 1.3F);
+			sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0F, 1.2F);
+			sound(level, p.position(), SoundEvents.WIND_CHARGE_THROW, 0.9F, 0.8F);
 		}
 		if (t == BaraState.ROCKET_REACH) {
-			Vec3 dir = Vec3.directionFromRotation(a.state.pitch(), a.state.yaw());
 			Vec3 fist = p.getEyePosition().add(0, -0.35, 0).add(dir.scale(a.state.dist()));
 			LivingEntity target = a.rocketTarget;
 			if (target != null && target.isAlive() && target.position().distanceTo(fist) < 3.5) {
 				if (target.hurtServer(level, p.damageSources().playerAttack(p), (float) c.rocketDamage)) {
-					target.push(dir.x * 0.8, 0.25, dir.z * 0.8);
+					target.push(dir.x * 1.1, 0.35, dir.z * 1.1);
 					target.needsSync = true;
 				}
-				level.sendParticles(ParticleTypes.CRIT, fist.x, fist.y, fist.z, 14, 0.3, 0.3, 0.3, 0.4);
-				level.playSound(null, fist.x, fist.y, fist.z, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.2F, 0.9F);
+				level.sendParticles(ParticleTypes.CRIT, fist.x, fist.y, fist.z, 18, 0.3, 0.3, 0.3, 0.5);
+				sound(level, fist, SoundEvents.PLAYER_ATTACK_STRONG, 1.2F, 0.85F);
+				sound(level, fist, SoundEvents.MACE_SMASH_AIR, 1.0F, 1.25F);
 			} else {
-				level.sendParticles(ParticleTypes.POOF, fist.x, fist.y, fist.z, 4, 0.1, 0.1, 0.1, 0.02);
+				level.sendParticles(ParticleTypes.SMOKE, fist.x, fist.y, fist.z, 3, 0.08, 0.08, 0.08, 0.01);
+				sound(level, fist, SoundEvents.PLAYER_ATTACK_WEAK, 0.9F, 0.8F);
 			}
-			level.sendParticles(ORANGE, fist.x, fist.y, fist.z, 10, 0.25, 0.25, 0.25, 0.0);
+			level.sendParticles(ORANGE, fist.x, fist.y, fist.z, 6, 0.2, 0.2, 0.2, 0.0);
+		}
+		if (t == BaraState.ROCKET_LENGTH - 2) sound(level, p.position(), SoundEvents.ITEM_PICKUP, 0.8F, 1.3F);   // le bras se rattache
+	}
+
+	private static void tickFestival(ServerPlayer p, ServerLevel level, Active a, int t, BaraConfig c) {
+		boolean all = t >= BaraState.FESTIVAL_ALL;
+		if (t >= 10 && t <= BaraState.FESTIVAL_END && t % 4 == 0) {
+			double r = all ? c.festivalRadius : c.festivalRadius * 0.6;
+			ring(p, level, 0.0, r + 0.6, (float) (all ? c.festivalDamage : c.festivalArmsDamage), all ? 0.55 : 0.35, false);
+		}
+		if (t == 8) {
+			sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_BLAST, 1.0F, 1.1F);
+			sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_TWINKLE, 0.8F, 1.0F);
+		}
+		if (t == BaraState.FESTIVAL_ALL) {
+			sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 1.0F);
+			sound(level, p.position(), SoundEvents.TRIDENT_RIPTIDE_1.value(), 0.9F, 1.2F);
+			burst(level, p.position().add(0, 1.0, 0), 18);
+		}
+		if (t > 8 && t < BaraState.FESTIVAL_END && t % 5 == 0) {
+			sound(level, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.6F, (all ? 1.0F : 1.35F) + (t % 15) * 0.02F);
 		}
 	}
 
-	private static void tickCar(ServerPlayer p, ServerLevel level, Active a, int t, BaraConfig c) {
-		if (t < 8 || t > 48) return;
-		Vec3 dir = Vec3.directionFromRotation(0, p.getYRot());
-		Vec3 v = p.getDeltaMovement();
-		p.setDeltaMovement(dir.x * c.carSpeed, Math.min(v.y, 0.1), dir.z * c.carSpeed);
-		p.needsSync = true;
+	/** Retourne vrai si le Corps morcelé vient de se terminer (l'entrée a été remplacée). */
+	private static boolean tickScatter(ServerPlayer p, ServerLevel level, Active a, int t, int length, BaraConfig c) {
+		Vec3 anchor = new Vec3(a.state.ax(), a.state.ay(), a.state.az());
+		double d = p.position().distanceTo(anchor);
+		if (d > c.scatterRadius) {
+			// le haut du corps reste lié aux pieds : il est ramené dans la zone
+			Vec3 pull = anchor.subtract(p.position()).normalize().scale(0.25 + (d - c.scatterRadius) * 0.2);
+			p.setDeltaMovement(p.getDeltaMovement().scale(0.5).add(pull));
+			p.needsSync = true;
+			if (d > c.scatterRadius + 3) p.teleportTo(anchor.x, anchor.y + 1.0, anchor.z);
+		}
 		p.resetFallDistance();
-		if (t % 2 == 0) level.sendParticles(ParticleTypes.CLOUD, p.getX() - dir.x * 0.6, p.getY() + 0.1, p.getZ() - dir.z * 0.6, 2, 0.2, 0.05, 0.2, 0.01);
-		if (t % 4 == 0) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.MINECART_RIDING, SoundSource.PLAYERS, 0.4F, 1.6F);
-		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().move(dir.scale(0.8)).inflate(0.6), e -> e != p && e.isAlive())) {
-			if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
-			if (a.hit.add(e.getUUID()) && e.hurtServer(level, p.damageSources().playerAttack(p), (float) c.carDamage)) {
-				e.push(dir.x * 1.2, 0.5, dir.z * 1.2);
-				e.needsSync = true;
-				level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY() + 1, e.getZ(), 12, 0.3, 0.3, 0.3, 0.3);
-				level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0F, 0.8F);
+		// percussion : le haut du corps lancé à pleine vitesse percute les créatures sur son passage
+		Vec3 move = a.last == null ? Vec3.ZERO : p.position().subtract(a.last);
+		double speed = move.length();
+		if (speed >= c.ramSpeed && t > 4) {
+			Vec3 n = move.scale(1.0 / speed);
+			long now = level.getGameTime();
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().expandTowards(move).inflate(0.45),
+					e -> e != p && e.isAlive() && !e.isSpectator())) {
+				if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
+				Long lastHit = a.rammed.get(e.getUUID());
+				if (lastHit != null && now - lastHit < 15) continue;
+				a.rammed.put(e.getUUID(), now);
+				float dmg = (float) (c.ramDamage * Mth.clamp(speed / c.ramSpeed, 1.0, 1.6));
+				if (e.hurtServer(level, p.damageSources().playerAttack(p), dmg)) {
+					e.push(n.x * 1.2, 0.4 + Math.max(0, n.y) * 0.5, n.z * 1.2);
+					e.needsSync = true;
+				}
+				Vec3 at = e.position().add(0, e.getBbHeight() * 0.6, 0);
+				level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.3, 0.3, 0.3, 0.45);
+				level.sendParticles(ORANGE, at.x, at.y, at.z, 8, 0.3, 0.3, 0.3, 0.0);
+				sound(level, at, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.1F, 0.8F);
+				sound(level, at, SoundEvents.MACE_SMASH_AIR, 0.8F, 1.4F);
 			}
 		}
-		if (p.horizontalCollision) {
-			// collision : la voiture se disloque, le corps se rassemble aussitôt
-			level.sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 0.5, p.getZ(), 1, 0, 0, 0, 0);
-			Active cur = ACTIVE.get(p.getUUID());
-			if (cur != null) {
-				cur.state = new BaraState(BaraState.CAR, level.getGameTime() - 49, cur.state.yaw(), cur.state.pitch(), 0, 0, 0, 0);
-				p.setAttached(ModAttachments.BARA, cur.state);
-			}
+		if (t >= length) {
+			endScatter(p, a);
+			return true;
+		}
+		return false;
+	}
+
+	private static void tickTornado(ServerPlayer p, ServerLevel level, Active a, int t, BaraConfig c) {
+		if (t >= 15 && t <= 105 && t % 5 == 0) {
+			ring(p, level, 0.0, c.tornadoRadius, (float) c.tornadoDamage, 0.0, true);   // l'entonnoir est dessiné côté client
+		}
+		if (t % 10 == 0 && t < 105) sound(level, p.position(), SoundEvents.BREEZE_IDLE_GROUND, 1.2F, 0.8F);
+		if (t == 60) sound(level, p.position(), SoundEvents.TRIDENT_RIPTIDE_3.value(), 1.0F, 0.9F);
+		if (t == 105) {
+			burst(level, p.position().add(0, 1.2, 0), 30);
+			sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.2F, 0.8F);
+			sound(level, p.position(), SoundEvents.WIND_CHARGE_BURST.value(), 1.2F, 0.8F);
 		}
 	}
 
-	/** Dégâts autour du joueur (anneau entre rMin et rMax), une fois par passage. */
-	private static void ring(ServerPlayer p, ServerLevel level, Active a, double rMin, double rMax, float damage, double knock, boolean pull) {
+	/** Dégâts autour du joueur (anneau entre rMin et rMax). */
+	private static void ring(ServerPlayer p, ServerLevel level, double rMin, double rMax, float damage, double knock, boolean pull) {
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(rMax, 2.5, rMax), e -> e != p && e.isAlive())) {
 			if (e instanceof Player pl && (pl.isCreative() || pl.isSpectator())) continue;
 			Vec3 to = e.position().subtract(p.position());
@@ -298,7 +341,7 @@ public final class BaraAbilities {
 				if (pull) {
 					e.push(-n.x * 0.35 - n.z * 0.25, 0.32, -n.z * 0.35 + n.x * 0.25);   // aspiré et soulevé par la tornade
 				} else {
-					e.push(n.x * knock, 0.12, n.z * knock);
+					e.push(n.x * knock, 0.15, n.z * knock);
 				}
 				e.needsSync = true;
 				level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY() + e.getBbHeight() * 0.6, e.getZ(), 6, 0.2, 0.2, 0.2, 0.3);
@@ -311,12 +354,15 @@ public final class BaraAbilities {
 			double ang = i * Mth.TWO_PI / n;
 			level.sendParticles(i % 2 == 0 ? RED : ORANGE, c.x + Math.cos(ang) * 0.6, c.y + (i % 5) * 0.15 - 0.3, c.z + Math.sin(ang) * 0.6, 1, 0, 0, 0, 0);
 		}
-		level.sendParticles(ParticleTypes.POOF, c.x, c.y, c.z, 4, 0.3, 0.4, 0.3, 0.02);
+	}
+
+	private static void sound(ServerLevel level, Vec3 at, SoundEvent s, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, s, SoundSource.PLAYERS, volume, pitch);
 	}
 
 	// ------------------------------------------------------------------ fin, nettoyage
 
-	private static void endScatter(ServerPlayer p, Active a, boolean byKey) {
+	private static void endScatter(ServerPlayer p, Active a) {
 		ServerLevel level = (ServerLevel) p.level();
 		Vec3 anchor = new Vec3(a.state.ax(), a.state.ay(), a.state.az());
 		restoreFlight(p, a);
@@ -326,8 +372,9 @@ public final class BaraAbilities {
 		a.state = new BaraState(BaraState.REASSEMBLE, level.getGameTime(), 0, 0, 0, anchor.x, anchor.y, anchor.z);
 		p.setAttached(ModAttachments.BARA, a.state);
 		burst(level, anchor.add(0, 1.0, 0), 20);
-		level.playSound(null, anchor.x, anchor.y, anchor.z, SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 1.0F, 1.3F);
-		FruitAbilities.startCooldown(p, 2, DevilFruit.BARA_BARA_NO_MI.cooldownTicks(2));
+		sound(level, anchor, SoundEvents.ITEM_PICKUP, 1.0F, 1.2F);
+		sound(level, anchor, SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.0F, 1.3F);
+		FruitAbilities.startCooldown(p, SLOT_SCATTER, DevilFruit.BARA_BARA_NO_MI.cooldownTicks(SLOT_SCATTER));
 	}
 
 	private static void restoreFlight(ServerPlayer p, Active a) {
@@ -342,7 +389,7 @@ public final class BaraAbilities {
 	private static void restore(ServerPlayer p, Active a) {
 		if (a.state.action() == BaraState.SCATTER) {
 			restoreFlight(p, a);
-			FruitAbilities.startCooldown(p, 2, DevilFruit.BARA_BARA_NO_MI.cooldownTicks(2));
+			FruitAbilities.startCooldown(p, SLOT_SCATTER, DevilFruit.BARA_BARA_NO_MI.cooldownTicks(SLOT_SCATTER));
 		}
 		p.removeAttached(ModAttachments.BARA);
 	}
@@ -373,8 +420,8 @@ public final class BaraAbilities {
 		}
 		if (minepiece.noah.ability.yami.YamiAbilities.touches(source)) return amount;   // ténèbres du Yami Yami no Mi : vrai corps
 		// la lame passe entre les morceaux : le corps se sépare un instant
-		level.sendParticles(RED, p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.3, 0.3, 0.3, 0.0);
-		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.8F, 1.6F);
+		sound(level, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.7F, 1.7F);
+		sound(level, p.position(), SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.8F, 1.6F);
 		if (!ACTIVE.containsKey(p.getUUID())) {
 			Active a = new Active();
 			a.level = level;

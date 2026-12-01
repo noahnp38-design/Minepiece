@@ -46,6 +46,8 @@ public final class PhoenixFlightClient {
 	private static int diveEntity = -1;
 	private static float diveSpeed;
 	private static int diveTicks;
+	/** Ongle : la « chute » est une ruée (départ rapide, presque à plat, ailes rabattues). */
+	private static boolean dashing;
 	// roulis de la caméra
 	private static float roll, rollO;
 	private static float lastYaw;
@@ -78,14 +80,16 @@ public final class PhoenixFlightClient {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
 		if (player == null) return;
-		if (p.kind() == PhoenixFxPayload.HOOIN_DIVE) {
+		if (p.kind() == PhoenixFxPayload.HOOIN_DIVE || p.kind() == PhoenixFxPayload.ONGLE_DASH) {
 			diving = true;
+			dashing = p.kind() == PhoenixFxPayload.ONGLE_DASH;
 			diveTarget = new Vec3(p.x(), p.y(), p.z());
 			diveEntity = p.owner();
 			diveSpeed = p.a();
 			diveTicks = 0;
 		} else if (p.kind() == PhoenixFxPayload.HOOIN_REBOUND) {
 			diving = false;
+			dashing = false;
 			if (p.b() > 0.5F || p.vy() != 0) {
 				player.setDeltaMovement(p.vx(), p.vy(), p.vz());
 				cmd = player.getDeltaMovement();
@@ -104,11 +108,16 @@ public final class PhoenixFlightClient {
 			Entity e = mc.level.getEntity(diveEntity);
 			if (e != null && e.isAlive()) target = e.position().add(0, e.getBbHeight() * 0.5, 0);
 		}
+		if (dashing && diveEntity >= 0) target = target.subtract(0, 0.9, 0);    // Ongle : le corps (pas les pieds) vise la créature
 		Vec3 to = target.subtract(player.position());
-		double speed = Math.min(diveSpeed, 0.7 + diveTicks * 0.18);
-		Vec3 want = to.normalize().scale(speed);
-		v = v.add(want.subtract(v).scale(0.5));
-		if (diveTicks > PhoenixAnim.HOOIN_AIR_MAX + 10) diving = false;
+		// Ongle : départ en trombe (élan d'un battement), Hoo-in : départ presque à l'arrêt puis forte accélération
+		double speed = dashing ? Math.min(diveSpeed, 1.1 + diveTicks * 0.35) : Math.min(diveSpeed, 0.7 + diveTicks * 0.18);
+		Vec3 want = to.lengthSqr() < 1.0E-4 ? v : to.normalize().scale(speed);
+		v = v.add(want.subtract(v).scale(dashing ? 0.65 : 0.5));
+		if (diveTicks > (dashing ? PhoenixAnim.ONGLE_DASH_MAX + 6 : PhoenixAnim.HOOIN_AIR_MAX + 10)) {
+			diving = false;
+			dashing = false;
+		}
 		return v;
 	}
 
@@ -248,9 +257,9 @@ public final class PhoenixFlightClient {
 		int mode;
 
 		if (diving) {
-			// ---- Hoo-in : chute en météore vers la cible
+			// ---- Hoo-in : chute en météore vers la cible ; Ongle : ruée ailes rabattues
 			v = meteor(mc, player, v);
-			mode = PhoenixAnim.FLY_DIVE;
+			mode = dashing ? PhoenixAnim.FLY_FAST : PhoenixAnim.FLY_DIVE;
 		} else if (takeoffTicks > 0) {
 			// ---- décollage : accroupi puis deux battements puissants (impulsions)
 			takeoffTicks--;

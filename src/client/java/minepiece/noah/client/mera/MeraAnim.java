@@ -67,9 +67,9 @@ public final class MeraAnim {
 			case MeraPose.HIBASHIRA -> arms = sm(t / (MeraPose.PILLAR_RELEASE - 2)) * (1.0F - sm((t - MeraPose.PILLAR_RELEASE - 4) / 8.0F));
 			case MeraPose.HIKEN -> {
 				if (t < MeraPose.HIKEN_PUNCH + 2) {
-					fist = 0.2F + 1.0F * sm(t / MeraPose.HIKEN_PUNCH);
+					fist = 0.35F + 0.85F * sm(t / 8.0F);   // le bras s'embrase vite pendant l'armement
 				} else {
-					fist = 1.2F * (1.0F - sm((t - MeraPose.HIKEN_PUNCH - 2) / 6.0F));
+					fist = 1.2F * (1.0F - sm((t - MeraPose.HIKEN_PUNCH - 7) / 9.0F));   // et reste en feu un moment après le coup
 				}
 			}
 			case MeraPose.ENTEI_CHARGE -> hands = 0.4F + 0.6F * sm(t / MeraPose.ENTEI_RAISE);

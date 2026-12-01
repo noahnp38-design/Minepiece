@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_pirate_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [23.4496, 24.1537, 0], "scale": [2.4272, 2.4272, 2.4272]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [11.7248, 12.0769, 0], "scale": [1.2136, 1.2136, 1.2136]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [21.1046, 21.7383, 0], "scale": [2.1844, 2.1844, 2.1844]}
+  }
+}

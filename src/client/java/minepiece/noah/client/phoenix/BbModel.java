@@ -31,7 +31,8 @@ import org.joml.Vector3f;
  *
  * Conventions de nommage (lues par le rendu) : cubes « fp_ / fs_ / ft_ / fg_ / fw_ / fc_ » = plumes (primaire, secondaire,
  * queue, or, petite, couverture) qui portent une flamme à leur pointe ; cubes sans face « loc_* » = points d'où jaillit
- * une flamme ; cubes « toe / claw / pad / shin / tarsus / cuff / thigh » = serres éclairées normalement (le reste brille).
+ * une flamme ; cubes sans face « fr_* » = maillons d'une chaîne d'anneaux dorés (dessinés par PhoenixLayer) ; cubes
+ * « toe / claw / pad / shin / tarsus / cuff / thigh » = serres éclairées normalement (le reste brille).
  */
 public final class BbModel {
 	public final String name;
@@ -90,6 +91,8 @@ public final class BbModel {
 		float[] times;
 		float[][] values;
 		boolean[] smooth;
+		/** Animation en boucle dont la première image clé (t = 0) et la dernière (t = longueur) se raccordent. */
+		boolean cyclic;
 
 		void sample(float t, float[] out) {
 			int n = times.length;
@@ -105,7 +108,10 @@ public final class BbModel {
 			while (i < n - 2 && t > times[i + 1]) i++;
 			float f = (t - times[i]) / Math.max(1.0E-6F, times[i + 1] - times[i]);
 			if (smooth[i] || smooth[i + 1]) {
-				float[] p0 = values[Math.max(0, i - 1)], p1 = values[i], p2 = values[i + 1], p3 = values[Math.min(n - 1, i + 2)];
+				// boucle fermée : voisins pris de l'autre côté du raccord (vitesse continue d'un cycle au suivant)
+				float[] p0 = i > 0 ? values[i - 1] : cyclic ? values[n - 2] : values[0];
+				float[] p3 = i + 2 < n ? values[i + 2] : cyclic ? values[1] : values[n - 1];
+				float[] p1 = values[i], p2 = values[i + 1];
 				for (int k = 0; k < 3; k++) {
 					out[k] = catmull(p0[k], p1[k], p2[k], p3[k], f);
 				}
@@ -229,6 +235,8 @@ public final class BbModel {
 								t.values[i] = new float[] {ks.get(i)[1], ks.get(i)[2], ks.get(i)[3]};
 								t.smooth[i] = ks.get(i)[4] > 0;
 							}
+							int nk = ks.size();
+							t.cyclic = an.loop == 1 && nk >= 3 && t.times[0] <= 1.0E-4F && Math.abs(t.times[nk - 1] - an.length) < 1.0E-3F;
 							tracks[ce.getKey()] = t;
 						}
 						an.tracks.put(bone, tracks);
@@ -318,6 +326,14 @@ public final class BbModel {
 			base = new Vector3f(from[0], from[1], from[2]);
 			tip = new Vector3f(to[0], to[1], to[2]);
 			width = 0;
+		} else if (kind == 'r' && !any) {
+			// maillons d'une chaîne d'anneaux dorés : segment de (from.y, from.z) à (to.y, to.z), diamètre = épaisseur en X
+			float cx = (from[0] + to[0]) / 2;
+			base = new Vector3f(cx, from[1], from[2]);
+			tip = new Vector3f(cx, to[1], to[2]);
+			width = Math.abs(to[0] - from[0]);
+			feathers.add(new Feather(b.id, base.x, base.y, base.z, tip.x, tip.y, tip.z, kind, width, true, 0, 0, 0));
+			return;
 		} else if (faceUsed == 0) {      // plume pendante : pointe en bas
 			float cx = (x1 + x2) / 2;
 			base = cm.transformPosition(new Vector3f(cx, y2, z1), new Vector3f());
@@ -506,6 +522,32 @@ public final class BbModel {
 							.setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0);
 					if (flatFire) v.setNormal(0.0F, 1.0F, 0.0F);
 					else v.setNormal(pose, n.x, n.y, n.z);
+				}
+				if (flatFire && q[24] > 0) {
+					// envers de la plaque : le feu (et son miroitement) se voit des deux côtés
+					for (int i = 3; i >= 0; i--) {
+						m.transformPosition(p.set(q[i * 5], q[i * 5 + 1], q[i * 5 + 2]));
+						vc.addVertex(pose, p.x, p.y, p.z).setColor(color).setUv(q[i * 5 + 3], q[i * 5 + 4])
+								.setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0.0F, 1.0F, 0.0F);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Écrit les quads d'un seul os, des deux côtés, éclairés comme vus du ciel (plumes de la Tempête : jamais d'envers sombre
+	 * avec un rendu qui élimine les faces arrière).
+	 */
+	public void emitBoneFlat(VertexConsumer vc, PoseStack.Pose pose, int bone, Matrix4f m, int color) {
+		Vector3f p = new Vector3f();
+		for (float[] q : bones.get(bone).quads) {
+			for (int k = 0; k < 2; k++) {
+				for (int j = 0; j < 4; j++) {
+					int i = k == 0 ? j : 3 - j;
+					m.transformPosition(p.set(q[i * 5], q[i * 5 + 1], q[i * 5 + 2]));
+					vc.addVertex(pose, p.x, p.y, p.z).setColor(color).setUv(q[i * 5 + 3], q[i * 5 + 4])
+							.setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0.0F, 1.0F, 0.0F);
 				}
 			}
 		}

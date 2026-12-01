@@ -132,8 +132,8 @@ public final class MokuAbilities {
 		}
 		Vec3 now = p.position();
 		Vec3 last = LAST_POS.put(p.getUUID(), now);
-		if (!MokuConfig.get().smokeTrail || p.isInvisible() || p.isSpectator()) {
-			return;
+		if (!MokuConfig.get().smokeTrail || p.isInvisible() || p.isSpectator() || MokuPose.pose(p) == MokuPose.NONE) {
+			return;   // pas de fumée quand aucune technique n'est en cours
 		}
 		boolean moving = last != null && now.distanceToSqr(last) > 0.0064;   // plus de 0,08 bloc par tick
 		if (moving && p.tickCount % 2 == 0) {

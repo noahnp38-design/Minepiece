@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_tonnerre_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [6.321, 6.3087, 0], "scale": [0.9956, 0.9956, 0.9956]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [3.1605, 3.1544, 0], "scale": [0.4978, 0.4978, 0.4978]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [5.6889, 5.6778, 0], "scale": [0.8961, 0.8961, 0.8961]}
+  }
+}

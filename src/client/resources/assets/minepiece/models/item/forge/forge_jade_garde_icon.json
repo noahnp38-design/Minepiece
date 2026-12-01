@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_jade_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -11.3949, -36.455], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.6975, -18.2275], "scale": [2.2007, 2.2007, 2.2007]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.2555, -32.8095], "scale": [3.9613, 3.9613, 3.9613]}
+  }
+}

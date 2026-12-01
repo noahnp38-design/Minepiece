@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_soleil_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.9018, 18.5817, 0], "scale": [1.6123, 1.6123, 1.6123]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.9509, 9.2909, 0], "scale": [0.8061, 0.8061, 0.8061]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.1116, 16.7236, 0], "scale": [1.4511, 1.4511, 1.4511]}
+  }
+}

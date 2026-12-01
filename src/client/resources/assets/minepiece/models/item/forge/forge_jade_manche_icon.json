@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_jade_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [16.9213, 17.597, 0], "scale": [1.4683, 1.4683, 1.4683]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.4606, 8.7985, 0], "scale": [0.7341, 0.7341, 0.7341]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.2292, 15.8373, 0], "scale": [1.3214, 1.3214, 1.3214]}
+  }
+}

@@ -13,7 +13,8 @@ import net.minecraft.server.level.ServerPlayer;
  * Ishi Ishi no Mi (fruit de la Pierre, Pica) — Paramecia : point d'entrée.
  * - attaque 1 (W) : Éruption rocheuse — pics de pierre qui surgissent du sol visé (forêt de pics en Titan) ;
  * - attaque 2 (X) : Poing colossal — le bras se change en pierre et frappe (poing du titan en Titan) ;
- * - attaque 3 (V) : Titan de pierre — fusion avec le terrain puis corps gigantesque ; V à nouveau pour se libérer.
+ * - attaque 3 (C) : Titan de pierre — fusion avec le terrain puis corps gigantesque ; C à nouveau pour se libérer ;
+ * - attaque 4 (V) : Mains de pierre — deux mains géantes sortent du sol, saisissent la cible et l'écrasent (mains colossales en Titan).
  * Tout est décidé côté serveur (dégâts, terrain, modèles 3D temporaires) ; les clients animent les modèles du joueur
  * (bras, poing, titan) à partir de deux attachements synchronisés : identique pour tous les joueurs.
  */
@@ -26,6 +27,7 @@ public final class IshiAbilities {
 			RockEruption.tick(server);
 			ColossalFist.tick(server);
 			StoneTitan.tick(server);
+			StoneHands.tick(server);
 			IshiFx.tick();
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> cleanupAll());
@@ -48,11 +50,12 @@ public final class IshiAbilities {
 		return switch (slot) {
 			case 0 -> RockEruption.cast(player, level, active);
 			case 1 -> ColossalFist.cast(player, level, active);
+			case 3 -> StoneHands.cast(player, level, active);
 			default -> false;
 		};
 	}
 
-	/** Titan : la recharge démarre à la fin de l'effondrement (V sert aussi à se libérer). */
+	/** Titan : la recharge démarre à la fin de l'effondrement (C sert aussi à se libérer). */
 	public static boolean delayedCooldown(int slot) {
 		return slot == 2;
 	}
@@ -60,6 +63,7 @@ public final class IshiAbilities {
 	public static void forget(UUID id, ServerPlayer player) {
 		RockEruption.forget(id);
 		ColossalFist.forget(id);
+		StoneHands.forget(id);
 		StoneTitan.forget(id, player);
 		if (player != null) {
 			player.removeAttached(minepiece.noah.data.ModAttachments.ISHI_ACTION);
@@ -69,6 +73,7 @@ public final class IshiAbilities {
 	public static void cleanupAll() {
 		RockEruption.cleanupAll();
 		ColossalFist.cleanupAll();
+		StoneHands.cleanupAll();
 		StoneTitan.cleanupAll();
 		IshiFx.cleanupAll();
 	}

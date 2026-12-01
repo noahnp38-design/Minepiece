@@ -21,6 +21,11 @@ public final class ClashProfiles {
 	public static final ClashProfile ENTEI = ClashProfile.builder("mera:entei", ClashType.ULTIMATE, ClashElement.FIRE, FIRE_FX)
 			.colors(0xFF4A10, 0xFFB52E, 0xFFF4D6).power(1.0).size(6.0).name("Dai Enkai : Entei").emblem("mera").ring("clash_ring", 1.4).build();
 
+	/** Yami Yami no Mi, attaque V : Soleil Noir (sphère de ténèbres géante, ULTIME). Noir et violet, noyau violet pâle. */
+	public static final ClashProfile BLACK_SUN = ClashProfile.builder("yami:soleil_noir", ClashType.ULTIMATE, ClashElement.GRAVITY,
+			new minepiece.noah.clash.fx.DarkClashFx()).colors(0x2A0B45, 0x8B3DFF, 0xE6D2FF).power(1.0).size(12.0).name("Soleil Noir")
+			.emblem("yami").ring("clash_ring", 1.4).build();
+
 	private static boolean done;
 
 	private ClashProfiles() {}
@@ -32,5 +37,6 @@ public final class ClashProfiles {
 		done = true;
 		ClashRegistry.register(RAIGO);
 		ClashRegistry.register(ENTEI);
+		ClashRegistry.register(BLACK_SUN);
 	}
 }

@@ -18,7 +18,8 @@ import net.fabricmc.loader.api.FabricLoader;
  * Maîtrise = niveau du joueur (système de progression du mod) : 0 au niveau 1, maximale au niveau masteryMaxLevel.
  */
 public final class PhoenixConfig {
-	public int configVersion = 1;
+	/** 2 : phénix complet agrandi (PhoenixAnim.FULL_SCALE) : caméra plus éloignée par défaut. */
+	public int configVersion = 2;
 
 	// ---- transformations (durées des animations transform_*)
 	public int transformHybridTicks = 40;
@@ -34,7 +35,7 @@ public final class PhoenixConfig {
 	public double fullMaxHealthBonus = 8.0;
 	public double fullArmor = 4.0;
 	public double hybridCameraDistance = 1.0;
-	public double fullCameraDistance = 3.5;
+	public double fullCameraDistance = 7.0;
 
 	// ---- vol (endurance : 1 point = 1 tick de vol normal)
 	public double staminaBase = 400.0;
@@ -104,6 +105,19 @@ public final class PhoenixConfig {
 	public int stormFeathersFull = 64;
 	public int stormCooldown = 400;
 
+	// ---- Ongle (griffe de grue) : ruée en vol vers la cible, une serre tendue, puis lacération (3 griffures de feu)
+	public float ongleDamageHybrid = 9.0F;
+	public float ongleDamageFull = 13.0F;
+	public double ongleRangeHybrid = 12.0;
+	public double ongleRangeFull = 16.0;
+	/** Vitesse maximale de la ruée (blocs / tick). */
+	public double ongleSpeed = 2.1;
+	/** Portée de la lacération autour de la serre (blocs), plus large en phénix. */
+	public double ongleReachHybrid = 2.8;
+	public double ongleReachFull = 4.2;
+	public double ongleKnockback = 1.5;
+	public int ongleCooldown = 160;
+
 	// ---- bonus de maîtrise (à maîtrise maximale)
 	public double masteryDamageBonus = 0.35;
 	public double masteryRangeBonus = 0.25;
@@ -146,6 +160,7 @@ public final class PhoenixConfig {
 			MinePiece.LOGGER.warn("Config Phénix illisible, valeurs par défaut utilisées.", e);
 			instance = new PhoenixConfig();
 		}
+		instance.migrate();
 		instance.sanitize();
 		try (Writer writer = Files.newBufferedWriter(path)) {
 			gson.toJson(instance, writer);
@@ -160,6 +175,14 @@ public final class PhoenixConfig {
 
 	private static double clamp(double v, double a, double b) {
 		return Math.max(a, Math.min(b, v));
+	}
+
+	/** Mise à jour d'un ancien fichier : une valeur restée sur l'ancien défaut prend le nouveau (une valeur modifiée à la main est gardée). */
+	private void migrate() {
+		if (configVersion < 2) {
+			if (fullCameraDistance == 3.5) fullCameraDistance = 7.0;    // le phénix complet est près de deux fois plus grand
+			configVersion = 2;
+		}
 	}
 
 	private void sanitize() {
@@ -187,5 +210,11 @@ public final class PhoenixConfig {
 		blueBirdSpeedFull = clamp(blueBirdSpeedFull, 0.4, 3.0);
 		hooinCooldown = clamp(hooinCooldown, 0, 4000);
 		stormCooldown = clamp(stormCooldown, 0, 6000);
+		ongleCooldown = clamp(ongleCooldown, 0, 4000);
+		ongleSpeed = clamp(ongleSpeed, 0.8, 3.0);
+		ongleRangeHybrid = clamp(ongleRangeHybrid, 3.0, 40.0);
+		ongleRangeFull = clamp(ongleRangeFull, 3.0, 40.0);
+		ongleReachHybrid = clamp(ongleReachHybrid, 1.0, 8.0);
+		ongleReachFull = clamp(ongleReachFull, 1.0, 10.0);
 	}
 }

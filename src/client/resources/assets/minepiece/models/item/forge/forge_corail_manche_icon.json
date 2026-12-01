@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_corail_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [18.2382, 18.9196, 0], "scale": [1.6617, 1.6617, 1.6617]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [9.1191, 9.4598, 0], "scale": [0.8309, 0.8309, 0.8309]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.4144, 17.0277, 0], "scale": [1.4955, 1.4955, 1.4955]}
+  }
+}

@@ -24,7 +24,14 @@
 		"CameraGuraMixin",
 		"HeldWeaponMixin",
 		"FirstPersonBaraMixin",
-		"FirstPersonBusoMixin"
+		"FirstPersonBusoMixin",
+		"FirstPersonMochiMixin",
+		"MochiFovMixin",
+		"SukeGhostMixin",
+		"SukeHandMixin",
+		"SukeArmAlphaMixin",
+		"HideStuckMixin",
+		"NoSprintParticlesMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

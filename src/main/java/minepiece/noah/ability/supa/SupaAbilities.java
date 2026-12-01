@@ -1,5 +1,6 @@
 package minepiece.noah.ability.supa;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -10,14 +11,21 @@ import java.util.Set;
 import java.util.UUID;
 
 import minepiece.noah.ability.DemonCurse;
+import minepiece.noah.ability.FruitAbilities;
 import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
+import minepiece.noah.haki.HakiData;
+import minepiece.noah.network.SupaFxPayload;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,117 +33,241 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Pouvoirs du Supa Supa no Mi (fruit Tailladant, Paramécia, Mr. 1). Tout est décidé par le serveur ; les lames 3D
- * (SupaVisual) ne sont que de l'affichage.
- *  Passif "Corps d'acier" : -30 % de dégâts physiques reçus, +2 de dégâts à chaque coup de mêlée (voir modifyDamage, appelée
- *                           par LivingEntityMixin : une seule fois par coup).
- *  1. Sparkling Daisy : 8 lames en croissant jaillissent du sol, en cercle de 4 blocs, l'une après l'autre (10 dégâts, une fois par cible).
- *  2. Spiral Hollow   : charge tournoyante de 1,5 s dans la direction du regard (4 dégâts toutes les 0,3 s, 5 coups max par cible).
- *  3. Atomic Spada    : 0,8 s de préparation (bras-lame levé), puis onde de coupe en croissant (9 blocs, 5 de large, 3 de haut, 18 dégâts).
- * Les recharges (voir DevilFruit) sont gérées par FruitAbilities et synchronisées au client. Aucun bloc n'est détruit.
+ * Pouvoirs du Supa Supa no Mi (fruit Tailladant, Paramécia), fidèles à Daz Bones (Mr. 1). Tout est décidé par le
+ * serveur ; les poses et les lames du corps (SupaPose -> client/supa) et les traits de coupe (SupaFxPayload) ne sont que de
+ * l'affichage.
+ *  W (0) Spider          : garde immobile, bras croisés, le corps devient d'acier (5 s) : -85 % de dégâts physiques, qui
+ *                          frappe au corps-à-corps se coupe ; réappuyer sur W pour sortir de la garde. Recharge à la fin.
+ *  X (1) Sparkling Daisy : mains et doigts en lames, poignets joints, ruée ; puis les coupes partent en éventail et
+ *                          tranchent tout jusqu'à 16 blocs, ennemis et murs derrière eux.
+ *  C (2) Atomic Spar     : bras croisés sur la poitrine, puis taille en X vers le bas : toute la zone devant (9 x 8 x 6)
+ *                          est réduite en miettes.
+ *  V (3) Spiral Hollow   : des lames circulaires tournent autour des avant-bras comme des scies ; ruée en rafale de
+ *                          coups de poing qui déchiquettent tout (creuse un passage).
+ * Haki de l'Armement : lames et coupes noires aux reflets rouges, dégâts x hakiMultiplier.
+ * Réglages : config/minepiece-supa.json (SupaConfig), dont la coupe des blocs (jamais dans une zone protégée).
  */
 public final class SupaAbilities {
-	// ---- Passif
-	private static final float STEEL_FACTOR = 0.7F;       // -30 %
-	private static final float MELEE_BONUS = 2.0F;        // +2 points (1 cœur) en mêlée
+	public static final int SPIDER = 0, DAISY = 1, SPAR = 2, SPIRAL = 3;
 
-	// ---- Sparkling Daisy
-	private static final int DAISY_BLADES = 8;
-	private static final double DAISY_RADIUS = 4.0;
-	private static final float DAISY_DAMAGE = 10.0F;
-	private static final int DAISY_START = 3;              // délai avant la 1re lame
-	private static final int DAISY_STEP = 2;               // ticks entre deux lames
-	private static final int DAISY_HOLD = 14;              // ticks où la lame reste dressée
-	private static final int DAISY_FADE = 6;
-	private static final double DAISY_HIT_RADIUS = 2.2;
-	private static final double DAISY_SCALE = 2.0;
-	private static final double DAISY_TY = 0.3125;         // (8 - 3) / 16 : bas du modèle au sol, par unité d'échelle
+	private static final double POWER_PER_LEVEL = 0.02, MAX_POWER_BONUS = 1.0;
+	private static final double LUNGE_SPEED = 1.4;
+	private static final double SPIRAL_SPEED = 0.75;
+	private static final int SPIRAL_INTERVAL = 3, SPIRAL_MAX_HITS = 10;
+	private static final double FX_RANGE = 160.0;
+	/** Blocs tranchés au plus par tick (tous les joueurs) ; les autres attendent le tick suivant (Atomic Spar). */
+	private static final int MAX_CUTS_PER_TICK = 200;
+	/** Blocs tranchés avec éclats et son (les suivants disparaissent sans effet, pour ne pas saturer). */
+	private static final int FX_CUTS_PER_TICK = 16;
 
-	// ---- Spiral Hollow
-	private static final int SPIRAL_TICKS = 30;            // 1,5 s
-	private static final double SPIRAL_SPEED = 0.75;       // blocs / tick (le sprint fait ~0,28)
-	private static final double SPIRAL_RADIUS = 1.5;
-	private static final float SPIRAL_DAMAGE = 4.0F;       // 2 cœurs
-	private static final int SPIRAL_INTERVAL = 6;          // 0,3 s
-	private static final int SPIRAL_MAX_HITS = 5;
+	private static final DustParticleOptions WHITE = new DustParticleOptions(0xF4F8FF, 1.4F);
+	private static final DustParticleOptions BLUE = new DustParticleOptions(0x9FD2FF, 1.3F);
+	private static final DustParticleOptions HAKI_BLACK = new DustParticleOptions(0x140E18, 1.6F);
+	private static final DustParticleOptions HAKI_RED = new DustParticleOptions(0xB0142C, 1.3F);
 
-	// ---- Atomic Spada
-	private static final int SPADA_PREP = 16;              // 0,8 s
-	private static final int SPADA_SWING = 5;
-	private static final double SPADA_RANGE = 9.0;
-	private static final double SPADA_WIDTH = 5.0;
-	private static final double SPADA_HEIGHT = 3.0;
-	private static final double SPADA_SPEED = 1.5;         // blocs / tick
-	private static final float SPADA_DAMAGE = 18.0F;       // 9 cœurs
-	private static final double SPADA_KNOCKBACK = 2.2;
-	private static final double ARM_SCALE = 2.3;
-	private static final double WAVE_SCALE = 2.9;
+	private static final List<Delay> DELAYS = new ArrayList<>();
+	private static final Map<UUID, Guard> GUARDS = new HashMap<>();
+	private static final Map<UUID, Lunge> LUNGES = new HashMap<>();
+	private static final Map<UUID, Saw> SAWS = new HashMap<>();
+	private static final List<Thorn> THORNS = new ArrayList<>();
+	/** Blocs à réduire en miettes (Atomic Spar), traités au fil des ticks. */
+	private static final ArrayDeque<Cut> CUT_QUEUE = new ArrayDeque<>();
+	private static final Map<UUID, Long> FALL_SAFE = new HashMap<>();
 
-	private static final DustParticleOptions WHITE = new DustParticleOptions(0xF4F8FF, 1.6F);
-	private static final DustParticleOptions BLUE = new DustParticleOptions(0xBFE3FF, 1.4F);
-	private static final DustParticleOptions SILVER = new DustParticleOptions(0xA9B2C0, 1.5F);
-	private static final DustParticleOptions DUST = new DustParticleOptions(0xB8B09C, 1.8F);
-
-	private static final List<Daisy> DAISIES = new ArrayList<>();
-	private static final Map<UUID, Spin> SPINS = new HashMap<>();
-	private static final Map<UUID, Spada> SPADAS = new HashMap<>();
-
-	/** Vrai pendant que les attaques du fruit infligent leurs dégâts : ces coups ne reçoivent pas le bonus de mêlée de +2. */
-	private static boolean dealingAbilityDamage = false;
+	private static int cutsThisTick = 0;
 
 	private SupaAbilities() {}
 
 	public static void init() {
+		SupaConfig.get();
+		PayloadTypeRegistry.clientboundPlay().register(SupaFxPayload.TYPE, SupaFxPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(SupaAbilities::tick);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			SupaVisual.cleanupAll();
-			DAISIES.clear();
-			SPINS.clear();
-			SPADAS.clear();
+			DELAYS.clear();
+			GUARDS.clear();
+			LUNGES.clear();
+			SAWS.clear();
+			THORNS.clear();
+			CUT_QUEUE.clear();
+			FALL_SAFE.clear();
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> cancel(handler.getPlayer()));
+		// pendant et juste après une ruée, pas de dégâts de chute
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer p
+				&& source.is(DamageTypeTags.IS_FALL) && (LUNGES.containsKey(p.getUUID()) || SAWS.containsKey(p.getUUID())
+						|| FALL_SAFE.getOrDefault(p.getUUID(), 0L) > p.level().getGameTime())));
 	}
 
 	public static boolean isSupa(ServerPlayer player) {
 		return player.getAttached(ModAttachments.FRUIT) == DevilFruit.SUPA_SUPA_NO_MI && !DemonCurse.isSuppressed(player);
 	}
 
-	// ------------------------------------------------------------------ passif : Corps d'acier
-
-	/**
-	 * Appelée par LivingEntityMixin au début de chaque hurtServer (donc une seule fois par coup).
-	 *  - Attaquant Supa Supa : +2 de dégâts à ses coups de mêlée (pas à ses attaques de fruit).
-	 *  - Victime Supa Supa   : -30 % pour les dégâts PHYSIQUES uniquement (coups, flèches...) ; ni le feu, ni les explosions,
-	 *    ni la magie, ni les chutes, ni le vide ne sont réduits. Rien n'est ignoré : le joueur n'est pas invincible.
-	 */
-	public static float modifyDamage(LivingEntity victim, ServerLevel level, DamageSource source, float amount) {
-		if (amount <= 0.0F || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-			return amount;
-		}
-		float out = amount;
-		if (!dealingAbilityDamage && source.is(DamageTypes.PLAYER_ATTACK) && source.getEntity() instanceof ServerPlayer attacker
-				&& source.getDirectEntity() == attacker && attacker != victim && isSupa(attacker)) {
-			out += MELEE_BONUS;
-		}
-		if (victim instanceof ServerPlayer defender && isSupa(defender) && isPhysical(source)) {
-			out *= STEEL_FACTOR;
-			Vec3 c = defender.position().add(0, defender.getBbHeight() * 0.6, 0);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 5, 0.25, 0.35, 0.25, 0.25);
-			level.sendParticles(SILVER, c.x, c.y, c.z, 3, 0.25, 0.3, 0.25, 0.0);
-			if (level.getRandom().nextFloat() < 0.35F) {
-				level.playSound(null, c.x, c.y, c.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.35F, 1.7F);
-			}
-		}
-		return out;
+	/** Le lanceur peut encore agir : vivant, dans ce monde, toujours le fruit, pas scellé par la Malédiction du Démon. */
+	private static boolean active(ServerPlayer p, ServerLevel level) {
+		return p != null && p.isAlive() && !p.isRemoved() && !p.isSpectator() && p.level() == level && isSupa(p) && !p.hasDisconnected();
 	}
 
-	/** Dégâts physiques : coups de créatures / joueurs et projectiles. Tout ce qui ignore l'armure (magie, vide, faim...), le feu et les explosions est exclu. */
+	static boolean haki(ServerPlayer p) {
+		return p != null && HakiData.has(p, HakiData.F_ARM);
+	}
+
+	/** Dégâts réels : base x niveau du joueur x Haki de l'Armement (état vérifié au moment du coup). */
+	private static float damage(ServerPlayer p, double base) {
+		double d = base * (1.0 + Math.min(MAX_POWER_BONUS, ModAttachments.level(p).level() * POWER_PER_LEVEL));
+		if (haki(p)) {
+			d *= SupaConfig.get().hakiMultiplier;
+		}
+		return (float) d;
+	}
+
+	private static boolean canTarget(UUID owner, LivingEntity e) {
+		return e.isAlive() && !e.isRemoved() && !e.isSpectator() && !e.getUUID().equals(owner)
+				&& !(e instanceof Player pl && pl.isCreative());
+	}
+
+	/** La recharge de Spider part à la fin de la garde (pas à l'appui). */
+	public static boolean delayedCooldown(int slot) {
+		return slot == SPIDER;
+	}
+
+	/** Spider en cours (pour les tests). */
+	public static boolean guarding(ServerPlayer player) {
+		return GUARDS.containsKey(player.getUUID());
+	}
+
+	private static void sendMotion(ServerPlayer p) {
+		p.connection.send(new ClientboundSetEntityMotionPacket(p));
+	}
+
+	private static void sendFx(ServerLevel level, SupaFxPayload fx) {
+		for (ServerPlayer sp : level.players()) {
+			if (sp.distanceToSqr(fx.x(), fx.y(), fx.z()) < FX_RANGE * FX_RANGE) {
+				ServerPlayNetworking.send(sp, fx);
+			}
+		}
+	}
+
+	private static void later(ServerPlayer p, ServerLevel level, int ticks, int pose, Runnable run) {
+		DELAYS.add(new Delay(p.getUUID(), level, level.getGameTime() + ticks, pose, run));
+	}
+
+	private static boolean busy(UUID id) {
+		if (GUARDS.containsKey(id) || LUNGES.containsKey(id) || SAWS.containsKey(id)) {
+			return true;
+		}
+		for (Delay d : DELAYS) {
+			if (d.owner.equals(id) && d.pose != SupaPose.NONE) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Direction horizontale du regard (jamais nulle). */
+	private static Vec3 flatLook(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		Vec3 flat = new Vec3(look.x, 0, look.z);
+		if (flat.lengthSqr() < 1.0E-4) {
+			flat = Vec3.directionFromRotation(0, p.getYRot());
+		}
+		return flat.normalize();
+	}
+
+	// ------------------------------------------------------------------ lancement
+
+	/** @return true si l'attaque démarre (la recharge est alors lancée par FruitAbilities, sauf Spider). */
+	public static boolean cast(ServerPlayer player, ServerLevel level, int slot) {
+		Guard guard = GUARDS.get(player.getUUID());
+		if (guard != null) {
+			if (slot == SPIDER) {
+				endGuard(player);   // réappuyer sur W : sortie de la garde
+				GUARDS.remove(player.getUUID());
+			}
+			return false;
+		}
+		if (busy(player.getUUID())) {
+			return false;   // un geste est déjà en cours
+		}
+		return switch (slot) {
+			case SPIDER -> spider(player, level);
+			case DAISY -> daisy(player, level);
+			case SPAR -> spar(player, level);
+			case SPIRAL -> spiral(player, level);
+			default -> false;
+		};
+	}
+
+	/** Coupe les techniques en cours d'un joueur (déconnexion, mort, Malédiction du Démon...). */
+	public static void cancel(ServerPlayer player) {
+		UUID id = player.getUUID();
+		DELAYS.removeIf(d -> d.owner.equals(id));
+		if (GUARDS.remove(id) != null) {
+			FruitAbilities.startCooldown(player, SPIDER, DevilFruit.SUPA_SUPA_NO_MI.cooldownTicks(SPIDER));
+		}
+		LUNGES.remove(id);
+		SAWS.remove(id);
+		FALL_SAFE.remove(id);
+		if (player.hasEffect(MobEffects.SLOWNESS)) {
+			player.removeEffect(MobEffects.SLOWNESS);
+		}
+		SupaPose.clear(player);
+	}
+
+	// ------------------------------------------------------------------ W : Spider
+
+	private static boolean spider(ServerPlayer player, ServerLevel level) {
+		SupaPose.set(player, SupaPose.SPIDER, SupaTimes.SPIDER);
+		GUARDS.put(player.getUUID(), new Guard(level, level.getGameTime() + SupaTimes.SPIDER, haki(player)));
+		Vec3 c = player.position().add(0, 1.0, 0);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.6F, 1.5F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.ARMOR_EQUIP_IRON, SoundSource.PLAYERS, 1.0F, 0.8F);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 20, 0.4, 0.7, 0.4, 0.15);
+		return true;
+	}
+
+	private static void endGuard(ServerPlayer p) {
+		SupaPose.clear(p, SupaPose.SPIDER);
+		FruitAbilities.startCooldown(p, SPIDER, DevilFruit.SUPA_SUPA_NO_MI.cooldownTicks(SPIDER));
+		p.level().playSound(null, p.getX(), p.getY() + 1, p.getZ(), SoundEvents.ARMOR_EQUIP_CHAIN, SoundSource.PLAYERS, 0.8F, 1.2F);
+	}
+
+	/**
+	 * Appelée par LivingEntityMixin au début de chaque hurtServer (une seule fois par coup) : pendant Spider, les dégâts
+	 * PHYSIQUES (coups, projectiles) sont fortement réduits, des étincelles jaillissent, et qui frappe au corps-à-corps se
+	 * coupe sur le corps d'acier. Ni le feu, ni les explosions, ni la magie, ni le vide ne sont réduits.
+	 */
+	public static float modifyDamage(LivingEntity victim, ServerLevel level, DamageSource source, float amount) {
+		if (amount <= 0.0F || !(victim instanceof ServerPlayer defender) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+			return amount;
+		}
+		Guard g = GUARDS.get(defender.getUUID());
+		if (g == null || !isPhysical(source)) {
+			return amount;
+		}
+		Vec3 c = defender.position().add(0, defender.getBbHeight() * 0.6, 0);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 14, 0.3, 0.4, 0.3, 0.45);
+		level.sendParticles(ParticleTypes.SMALL_FLAME, c.x, c.y, c.z, 8, 0.3, 0.4, 0.3, 0.12);
+		level.sendParticles(g.haki ? HAKI_RED : WHITE, c.x, c.y, c.z, 4, 0.3, 0.4, 0.3, 0.0);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.45F, 1.8F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.7F, 1.4F);
+		if (source.getDirectEntity() instanceof LivingEntity attacker && attacker == source.getEntity() && attacker != defender && !GUARDS.containsKey(attacker.getUUID())
+				&& THORNS.size() < 64) {
+			THORNS.add(new Thorn(level, defender.getUUID(), attacker));
+		}
+		return amount * (float) SupaConfig.get().spiderDamageTaken;
+	}
+
+	/** Dégâts physiques : coups de créatures / joueurs et projectiles. */
 	private static boolean isPhysical(DamageSource source) {
 		if (source.is(DamageTypeTags.BYPASSES_ARMOR) || source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION)) {
 			return false;
@@ -143,95 +275,367 @@ public final class SupaAbilities {
 		return source.getDirectEntity() instanceof LivingEntity || source.is(DamageTypeTags.IS_PROJECTILE);
 	}
 
-	// ------------------------------------------------------------------ lancement
+	/** Garde de Spider : immobile (le recul ne le déplace pas), reflets sur le corps, recharge à la fin. */
+	private static final class Guard {
+		final ServerLevel level;
+		final long end;
+		final boolean haki;
 
-	/** @return true si l'attaque démarre (la recharge est alors lancée par FruitAbilities). */
-	public static boolean cast(ServerPlayer player, ServerLevel level, int slot) {
-		return switch (slot) {
-			case 0 -> daisy(player, level);
-			case 1 -> spiral(player, level);
-			case 2 -> spada(player, level);
-			default -> false;
-		};
-	}
+		Guard(ServerLevel level, long end, boolean haki) {
+			this.level = level;
+			this.end = end;
+			this.haki = haki;
+		}
 
-	/** Coupe les attaques en cours d'un joueur (déconnexion, mort, Malédiction du Démon...). */
-	public static void cancel(ServerPlayer player) {
-		UUID id = player.getUUID();
-		for (Iterator<Daisy> it = DAISIES.iterator(); it.hasNext();) {
-			Daisy d = it.next();
-			if (d.owner.equals(id)) {
-				d.dispose();
-				it.remove();
+		boolean tick(ServerPlayer p) {
+			if (!active(p, level)) {
+				return false;
 			}
-		}
-		Spin spin = SPINS.remove(id);
-		if (spin != null) {
-			spin.dispose();
-		}
-		Spada spada = SPADAS.remove(id);
-		if (spada != null) {
-			spada.dispose(player);
+			if (level.getGameTime() >= end) {
+				endGuard(p);
+				return false;
+			}
+			Vec3 v = p.getDeltaMovement();
+			if (v.x * v.x + v.z * v.z > 1.0E-6 || v.y > 0) {
+				p.setDeltaMovement(0, Math.min(0, v.y), 0);   // immobile : ni marche, ni saut, ni recul
+				sendMotion(p);
+			}
+			if (level.getGameTime() % 10 == 0) {
+				Vec3 c = p.position().add(0, 1.2, 0);
+				level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 1, 0.35, 0.6, 0.35, 0.0);
+			}
+			return true;
 		}
 	}
+
+	// ------------------------------------------------------------------ X : Sparkling Daisy
 
 	private static boolean daisy(ServerPlayer player, ServerLevel level) {
-		if (DAISIES.size() >= 12) {
-			return false;
-		}
-		Vec3 c = player.position();
-		DAISIES.add(new Daisy(level, player.getUUID(), c, player.getYRot()));
-		// Coup de pied au sol : onde de poussière et claquement de métal.
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.7F, 1.9F);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 0.8F);
-		level.sendParticles(ParticleTypes.POOF, c.x, c.y + 0.1, c.z, 12, 0.5, 0.05, 0.5, 0.06);
-		level.sendParticles(DUST, c.x, c.y + 0.2, c.z, 10, 0.5, 0.1, 0.5, 0.0);
+		SupaPose.set(player, SupaPose.DAISY_WIND, SupaTimes.DAISY_WIND);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.8F, 1.6F);
+		later(player, level, SupaTimes.DAISY_WIND, SupaPose.DAISY_WIND, () -> {
+			SupaPose.set(player, SupaPose.DAISY_LUNGE, SupaTimes.DAISY_LUNGE);
+			LUNGES.put(player.getUUID(), new Lunge(level, player.getUUID(), flatLook(player), haki(player)));
+			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 0.7F);
+		});
 		return true;
 	}
+
+	/** Ruée poignets joints : transperce le premier rang, puis les coupes partent en éventail. */
+	private static final class Lunge {
+		final ServerLevel level;
+		final UUID owner;
+		final Vec3 dir;
+		final boolean haki;
+		final Set<UUID> hit = new HashSet<>();
+		int age = 0;
+
+		Lunge(ServerLevel level, UUID owner, Vec3 dir, boolean haki) {
+			this.level = level;
+			this.owner = owner;
+			this.dir = dir;
+			this.haki = haki;
+		}
+
+		boolean tick() {
+			ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
+			if (!active(p, level)) {
+				return false;
+			}
+			age++;
+			p.fallDistance = 0;
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().expandTowards(dir.scale(1.6)).inflate(0.5),
+					x -> canTarget(owner, x))) {
+				if (hit.add(e.getUUID())) {
+					hurt(level, p, e, damage(p, SupaConfig.get().daisyLungeDamage));
+					hitFx(level, e, false, haki);
+				}
+			}
+			Vec3 front = p.position().add(dir).add(0, 0.9, 0);
+			if (age > SupaTimes.DAISY_LUNGE || isSolid(level, front) || isSolid(level, front.add(0, 0.8, 0))) {
+				release(p);
+				return false;
+			}
+			p.setDeltaMovement(dir.x * LUNGE_SPEED, Math.max(p.getDeltaMovement().y, 0.0), dir.z * LUNGE_SPEED);
+			sendMotion(p);
+			Vec3 c = p.position().add(0, 1.1, 0);
+			level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 0, -dir.x, 0, -dir.z, 0.25);
+			level.sendParticles(haki ? HAKI_BLACK : BLUE, c.x - dir.x, c.y, c.z - dir.z, 2, 0.25, 0.3, 0.25, 0.0);
+			level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 1, 0.2, 0.0, 0.2, 0.01);
+			return true;
+		}
+
+		/** Les bras s'ouvrent : coupes rectilignes en éventail, chaque ennemi touché une fois, blocs tranchés sur la ligne. */
+		private void release(ServerPlayer p) {
+			SupaConfig cfg = SupaConfig.get();
+			SupaPose.set(p, SupaPose.DAISY_RELEASE, SupaTimes.DAISY_RELEASE);
+			later(p, level, SupaTimes.DAISY_RELEASE, SupaPose.NONE, () -> SupaPose.clear(p, SupaPose.DAISY_RELEASE));
+			FALL_SAFE.put(owner, level.getGameTime() + 40);
+			p.setDeltaMovement(p.getDeltaMovement().multiply(0.1, 1.0, 0.1));
+			sendMotion(p);
+
+			int seed = level.getRandom().nextInt();
+			Vec3 chest = p.position().add(0, 1.15, 0);
+			sendFx(level, new SupaFxPayload(SupaFxPayload.DAISY, chest.x, chest.y, chest.z, (float) dir.x, (float) dir.z, (float) cfg.daisyRange,
+					0, haki ? SupaFxPayload.HAKI : 0, seed));
+			List<Vec3[]> lines = SupaShapes.daisy(chest, dir, cfg.daisyRange, seed);
+			float dmg = damage(p, cfg.daisyDamage);
+			Set<UUID> struck = new HashSet<>();
+			AABB box = new AABB(chest, chest).inflate(cfg.daisyRange + 1.0, 5.0, cfg.daisyRange + 1.0);
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, x -> canTarget(owner, x))) {
+				Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
+				double reach = 0.8 + e.getBbWidth() * 0.5 + e.getBbHeight() * 0.3;
+				for (Vec3[] l : lines) {
+					if (distToSegment(c, l[0], l[1]) <= reach && struck.add(e.getUUID())) {
+						hurt(level, p, e, dmg);
+						knock(e, e.position().subtract(p.position()), 0.9, 0.35);
+						hitFx(level, e, true, haki);
+						break;
+					}
+				}
+			}
+			int feetY = (int) Math.floor(p.getY() + 0.01);
+			for (Vec3[] l : lines) {
+				Vec3 d = l[1].subtract(l[0]);
+				double len = d.length();
+				d = d.scale(1.0 / len);
+				for (double s = 0.6; s <= len; s += 0.5) {
+					BlockPos bp = BlockPos.containing(l[0].add(d.scale(s)));
+					if (bp.getY() >= feetY) {
+						cut(level, bp);
+					}
+				}
+			}
+			level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.6F, 0.6F);
+			level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.TRIDENT_RIPTIDE_3, SoundSource.PLAYERS, 0.9F, 1.6F);
+			level.playSound(null, chest.x, chest.y, chest.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5F, 1.9F);
+		}
+	}
+
+	// ------------------------------------------------------------------ C : Atomic Spar
+
+	private static boolean spar(ServerPlayer player, ServerLevel level) {
+		SupaPose.set(player, SupaPose.SPAR_CROSS, SupaTimes.SPAR_CROSS);
+		player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, SupaTimes.SPAR_CROSS + 4, 3, false, false, false));
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1.0F, 1.2F);
+		boolean haki = haki(player);
+		for (int i = 2; i < SupaTimes.SPAR_CROSS; i += 3) {
+			later(player, level, i, SupaPose.SPAR_CROSS, () -> {
+				Vec3 c = player.position().add(0, 1.35, 0).add(flatLook(player).scale(0.4));
+				level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 1, 0.3, 0.2, 0.3, 0.01);
+				level.sendParticles(haki ? HAKI_RED : BLUE, c.x, c.y, c.z, 2, 0.3, 0.25, 0.3, 0.0);
+			});
+		}
+		later(player, level, SupaTimes.SPAR_CROSS, SupaPose.SPAR_CROSS, () -> sparSlash(player, level));
+		return true;
+	}
+
+	/** Taille en X : toute la zone devant le lanceur est découpée (dégâts) puis réduite en miettes (blocs tendres). */
+	private static void sparSlash(ServerPlayer p, ServerLevel level) {
+		SupaConfig cfg = SupaConfig.get();
+		SupaPose.set(p, SupaPose.SPAR_SLASH, SupaTimes.SPAR_SLASH);
+		later(p, level, SupaTimes.SPAR_SLASH, SupaPose.NONE, () -> SupaPose.clear(p, SupaPose.SPAR_SLASH));
+		boolean haki = haki(p);
+		Vec3 dir = flatLook(p);
+		Vec3 right = new Vec3(-dir.z, 0, dir.x);
+		Vec3 feet = p.position();
+		int seed = level.getRandom().nextInt();
+		sendFx(level, new SupaFxPayload(SupaFxPayload.SPAR, feet.x, feet.y, feet.z, (float) dir.x, (float) dir.z, (float) cfg.sparDepth,
+				(float) cfg.sparWidth, haki ? SupaFxPayload.HAKI : 0, seed));
+
+		double depth = cfg.sparDepth, hw = cfg.sparWidth / 2.0;
+		float dmg = damage(p, cfg.sparDamage);
+		AABB box = new AABB(feet, feet).inflate(depth + 2.0, 7.0, depth + 2.0);
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, x -> canTarget(p.getUUID(), x))) {
+			Vec3 rel = e.position().subtract(feet);
+			double f = rel.dot(dir), s = rel.dot(right);
+			if (f >= 0.8 && f <= depth + e.getBbWidth() * 0.5 && Math.abs(s) <= hw + e.getBbWidth() * 0.5 && rel.y > -1.5 && rel.y < 6.5) {
+				hurt(level, p, e, dmg);
+				knock(e, dir, 1.4, 0.45);
+				hitFx(level, e, true, haki);
+			}
+		}
+		// la zone en miettes : du sol des pieds jusqu'à 6 blocs de haut, traitée au fil des ticks (le sol reste)
+		int feetY = (int) Math.floor(feet.y + 0.01);
+		Set<BlockPos> seen = new HashSet<>();
+		for (double f = 1.5; f <= depth; f += 0.5) {
+			for (double s = -hw; s <= hw; s += 0.5) {
+				Vec3 q = feet.add(dir.scale(f)).add(right.scale(s));
+				for (int y = 0; y <= 6; y++) {
+					BlockPos bp = BlockPos.containing(q.x, feetY + y + 0.5, q.z);
+					if (seen.add(bp)) {
+						CUT_QUEUE.add(new Cut(level, bp));
+					}
+				}
+			}
+		}
+		Vec3 c = feet.add(dir.scale(3.0)).add(0, 1.4, 0);
+		level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 6, 2.0, 1.2, 2.0, 0);
+		level.sendParticles(ParticleTypes.CLOUD, c.x, c.y - 1.0, c.z, 20, 2.5, 0.5, 2.5, 0.08);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.8F, 0.5F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.6F, 0.9F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.6F, 1.6F);
+	}
+
+	// ------------------------------------------------------------------ V : Spiral Hollow
 
 	private static boolean spiral(ServerPlayer player, ServerLevel level) {
-		if (SPINS.containsKey(player.getUUID())) {
-			return false;
-		}
-		Vec3 look = player.getLookAngle();
-		SPINS.put(player.getUUID(), new Spin(level, player.getUUID(), look.normalize(), player.position()));
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_RIPTIDE_1, SoundSource.PLAYERS, 1.0F, 1.5F);
+		SupaPose.set(player, SupaPose.SPIRAL, SupaTimes.SPIRAL);
+		SAWS.put(player.getUUID(), new Saw(level, player.getUUID(), flatLook(player), haki(player)));
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1.2F, 1.8F);
 		return true;
 	}
 
-	private static boolean spada(ServerPlayer player, ServerLevel level) {
-		if (SPADAS.containsKey(player.getUUID())) {
-			return false;
+	/** Scies tournantes sur les avant-bras : ruée en rafale de coups de poing, déchiquette tout ce qu'elle touche. */
+	private static final class Saw {
+		final ServerLevel level;
+		final UUID owner;
+		final Vec3 dir;
+		final boolean haki;
+		final Map<UUID, int[]> targets = new HashMap<>();   // [coups portés, dernier tick]
+		Vec3 last;
+		int age = 0;
+		int stuck = 0;
+
+		Saw(ServerLevel level, UUID owner, Vec3 dir, boolean haki) {
+			this.level = level;
+			this.owner = owner;
+			this.dir = dir;
+			this.haki = haki;
 		}
-		SPADAS.put(player.getUUID(), new Spada(level, player));
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 1.0F, 1.2F);
-		return true;
+
+		boolean tick() {
+			ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
+			if (!active(p, level)) {
+				return false;
+			}
+			Vec3 pos = p.position();
+			if (last == null) {
+				last = pos;
+			}
+			Vec3 right = new Vec3(-dir.z, 0, dir.x);
+			// déchiquette devant : 3 de large, 2 de haut (jamais sous les pieds)
+			int feetY = (int) Math.floor(pos.y + 0.01);
+			for (double f = 0.6; f <= 2.4; f += 0.6) {
+				for (int s = -1; s <= 1; s++) {
+					for (int y = 0; y <= 1; y++) {
+						Vec3 q = pos.add(dir.scale(f)).add(right.scale(s * 0.7));
+						cut(level, BlockPos.containing(q.x, feetY + y + 0.5, q.z));
+					}
+				}
+			}
+			boolean blocked = isSolid(level, pos.add(dir).add(0, 0.5, 0)) || isSolid(level, pos.add(dir).add(0, 1.5, 0));
+			// bloqué seulement s'il n'avance plus pendant 3 ticks (le client du joueur peut avoir un tick d'avance sur la coupe)
+			stuck = age >= 3 && pos.distanceTo(last) < 0.1 ? stuck + 1 : 0;
+			boolean stalled = stuck >= 3;
+			if (age >= SupaTimes.SPIRAL || blocked || stalled) {
+				stop(p);
+				return false;
+			}
+			p.setDeltaMovement(dir.x * SPIRAL_SPEED, Math.min(p.getDeltaMovement().y, 0.0), dir.z * SPIRAL_SPEED);
+			p.fallDistance = 0;
+			sendMotion(p);
+
+			// les cibles déjà touchées sont entraînées devant les scies (elles ne passent jamais derrière le joueur)
+			Vec3 front = pos.add(dir.scale(1.25));
+			for (Map.Entry<UUID, int[]> t : targets.entrySet()) {
+				if (t.getValue()[0] >= SPIRAL_MAX_HITS || !(level.getEntity(t.getKey()) instanceof LivingEntity e) || e instanceof Player
+						|| !e.isAlive() || e.distanceToSqr(p) > 16.0) {
+					continue;
+				}
+				if (e.position().subtract(pos).dot(dir) < 1.0) {
+					e.setPos(front.x, e.getY(), front.z);
+				}
+				e.setDeltaMovement(dir.x * SPIRAL_SPEED, Math.min(e.getDeltaMovement().y, 0.0), dir.z * SPIRAL_SPEED);
+				e.needsSync = true;
+			}
+
+			AABB sweep = p.getBoundingBox().expandTowards(dir.scale(1.6)).inflate(0.8, 0.3, 0.8);
+			float dmg = damage(p, SupaConfig.get().spiralDamage);
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, sweep, x -> canTarget(owner, x))) {
+				int[] st = targets.computeIfAbsent(e.getUUID(), k -> new int[] {0, -SPIRAL_INTERVAL});
+				if (st[0] < SPIRAL_MAX_HITS && age - st[1] >= SPIRAL_INTERVAL) {
+					st[0]++;
+					st[1] = age;
+					hurt(level, p, e, dmg);
+					// la cible est entraînée devant les scies ; le dernier coup la projette
+					boolean finalHit = st[0] == SPIRAL_MAX_HITS;
+					if (finalHit) {
+						knock(e, dir, 1.8, 0.5);
+					}
+					hitFx(level, e, finalHit, haki);
+				}
+			}
+
+			Vec3 fist = pos.add(dir.scale(0.9)).add(0, 1.3, 0);
+			level.sendParticles(ParticleTypes.CRIT, fist.x, fist.y, fist.z, 3, 0.35, 0.25, 0.35, 0.25);
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, fist.x, fist.y, fist.z, 2, 0.3, 0.2, 0.3, 0.3);
+			level.sendParticles(haki ? HAKI_BLACK : WHITE, fist.x, fist.y, fist.z, 2, 0.35, 0.2, 0.35, 0.0);
+			if (age % 3 == 0) {
+				level.playSound(null, fist.x, fist.y, fist.z, SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.8F, 1.7F + (age % 9) * 0.03F);
+			}
+			if (age % 6 == 0) {
+				level.playSound(null, fist.x, fist.y, fist.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6F, 1.5F);
+			}
+			last = pos;
+			age++;
+			return true;
+		}
+
+		private void stop(ServerPlayer p) {
+			Vec3 v = p.getDeltaMovement();
+			p.setDeltaMovement(0.0, Math.min(0.0, v.y), 0.0);
+			sendMotion(p);
+			FALL_SAFE.put(owner, level.getGameTime() + 40);
+			later(p, level, SupaTimes.SPIRAL_END, SupaPose.NONE, () -> SupaPose.clear(p, SupaPose.SPIRAL));
+		}
 	}
 
 	// ------------------------------------------------------------------ tick serveur
 
 	private static void tick(MinecraftServer server) {
-		for (Iterator<Daisy> it = DAISIES.iterator(); it.hasNext();) {
-			Daisy d = it.next();
-			if (!d.tick(server)) {
-				d.dispose();
+		if (!server.tickRateManager().runsNormally()) {
+			return;   // /tick freeze : les techniques se figent avec le monde
+		}
+		cutsThisTick = 0;
+		if (!DELAYS.isEmpty()) {
+			List<Delay> due = new ArrayList<>();
+			for (Iterator<Delay> it = DELAYS.iterator(); it.hasNext();) {
+				Delay d = it.next();
+				if (d.level.getGameTime() >= d.at) {
+					it.remove();
+					due.add(d);
+				}
+			}
+			for (Delay d : due) {
+				ServerPlayer p = server.getPlayerList().getPlayer(d.owner);
+				if (d.pose == SupaPose.NONE ? p != null : active(p, d.level) && SupaPose.pose(p) == d.pose) {
+					d.run.run();
+				}
+			}
+		}
+		for (Iterator<Map.Entry<UUID, Guard>> it = GUARDS.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<UUID, Guard> e = it.next();
+			if (!e.getValue().tick(server.getPlayerList().getPlayer(e.getKey()))) {
 				it.remove();
 			}
 		}
-		for (Iterator<Map.Entry<UUID, Spin>> it = SPINS.entrySet().iterator(); it.hasNext();) {
-			Spin s = it.next().getValue();
-			if (!s.tick(server)) {
-				s.dispose();
-				it.remove();
+		LUNGES.values().removeIf(l -> !l.tick());
+		SAWS.values().removeIf(s -> !s.tick());
+		if (!THORNS.isEmpty()) {
+			List<Thorn> due = new ArrayList<>(THORNS);
+			THORNS.clear();
+			for (Thorn t : due) {
+				t.run(server);
 			}
 		}
-		for (Iterator<Map.Entry<UUID, Spada>> it = SPADAS.entrySet().iterator(); it.hasNext();) {
-			Spada s = it.next().getValue();
-			if (!s.tick(server)) {
-				ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-				s.dispose(p);
-				it.remove();
-			}
+		while (!CUT_QUEUE.isEmpty() && cutsThisTick < MAX_CUTS_PER_TICK) {
+			Cut c = CUT_QUEUE.poll();
+			cut(c.level, c.pos);
+		}
+		if (!FALL_SAFE.isEmpty()) {
+			long now = server.overworld().getGameTime();
+			FALL_SAFE.values().removeIf(t -> t < now - 200);
 		}
 	}
 
@@ -239,475 +643,83 @@ public final class SupaAbilities {
 
 	/** Inflige les dégâts d'une attaque du fruit (jamais au lanceur). Réinitialise l'invulnérabilité pour que chaque coup compte. */
 	private static void hurt(ServerLevel level, ServerPlayer owner, LivingEntity target, float damage) {
-		dealingAbilityDamage = true;
-		try {
-			target.setInvulnerableTime(0);
-			target.hurtServer(level, level.damageSources().playerAttack(owner), damage);
-		} finally {
-			dealingAbilityDamage = false;
-		}
+		target.setInvulnerableTime(0);
+		target.damageCooldownTime = 0;   // dans ce Minecraft, c'est ce délai qui ignore les coups à moins de 10 ticks
+		target.hurtServer(level, level.damageSources().playerAttack(owner), damage);
 	}
 
 	private static void knock(LivingEntity target, Vec3 horizontalDir, double force, double up) {
 		Vec3 d = new Vec3(horizontalDir.x, 0, horizontalDir.z);
-		d = d.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 0) : d.normalize();
+		d = d.lengthSqr() < 1.0E-4 ? Vec3.ZERO : d.normalize();
 		target.push(d.x * force, up, d.z * force);
 		target.needsSync = true;
 	}
 
-	/** Étincelles d'acier et de tranchant sur une cible touchée. */
-	private static void hitFx(ServerLevel level, LivingEntity target, boolean big) {
+	/** Étincelles d'acier (ou de Haki) et de tranchant sur une cible touchée. */
+	private static void hitFx(ServerLevel level, LivingEntity target, boolean big, boolean haki) {
 		Vec3 c = target.position().add(0, target.getBbHeight() * 0.5, 0);
-		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, big ? 18 : 8, 0.3, 0.4, 0.3, 0.35);
-		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, big ? 14 : 6, 0.3, 0.4, 0.3, 0.3);
-		level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, big ? 8 : 3, 0.25, 0.3, 0.25, 0.1);
-		level.sendParticles(WHITE, c.x, c.y, c.z, 4, 0.3, 0.35, 0.3, 0.0);
+		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, big ? 16 : 6, 0.3, 0.4, 0.3, 0.35);
+		level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, big ? 12 : 5, 0.3, 0.4, 0.3, 0.3);
+		level.sendParticles(haki ? HAKI_RED : WHITE, c.x, c.y, c.z, 4, 0.3, 0.35, 0.3, 0.0);
 		if (big) {
 			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
 		}
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.5F);
-		level.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25F, 2.0F);
+		level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 1.5F);
 	}
 
-	private static boolean isSolid(ServerLevel level, double x, double y, double z) {
-		BlockPos bp = BlockPos.containing(x, y, z);
+	private static double distToSegment(Vec3 p, Vec3 a, Vec3 b) {
+		Vec3 ab = b.subtract(a);
+		double t = Math.max(0.0, Math.min(1.0, p.subtract(a).dot(ab) / ab.lengthSqr()));
+		return p.distanceTo(a.add(ab.scale(t)));
+	}
+
+	private static boolean isSolid(ServerLevel level, Vec3 p) {
+		BlockPos bp = BlockPos.containing(p);
 		return !level.isLoaded(bp) || !level.getBlockState(bp).getCollisionShape(level, bp).isEmpty();
 	}
 
-	/** Hauteur du sol sous un point (le premier bloc plein en dessous, 6 blocs maximum). */
-	private static double groundY(ServerLevel level, double x, double y, double z) {
-		BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(Math.floor(x), Math.floor(y), Math.floor(z));
-		if (level.isLoaded(m) && !level.getBlockState(m).getCollisionShape(level, m).isEmpty()) {
-			return m.getY() + 1.0;
+	/**
+	 * Tranche un bloc (sans objet) s'il est assez tendre : config cutBlocks / maxBlockHardness / cutBlockEntities, jamais
+	 * dans une zone protégée, jamais un liquide. Les premiers blocs du tick font des éclats et un son.
+	 */
+	private static void cut(ServerLevel level, BlockPos pos) {
+		SupaConfig cfg = SupaConfig.get();
+		if (!cfg.cutBlocks || cutsThisTick >= MAX_CUTS_PER_TICK || !level.isLoaded(pos)) {
+			return;
 		}
-		for (int i = 0; i < 6; i++) {
-			m.move(0, -1, 0);
-			if (level.isLoaded(m) && !level.getBlockState(m).getCollisionShape(level, m).isEmpty()) {
-				return m.getY() + 1.0;
-			}
+		BlockState state = level.getBlockState(pos);
+		if (state.isAir() || !state.getFluidState().isEmpty()) {
+			return;
 		}
-		return y;
-	}
-
-	/** Yaw Minecraft (degrés) d'un vecteur horizontal : 0 = +Z, 90 = -X. */
-	private static float yawOf(double dx, double dz) {
-		return (float) Math.toDegrees(Math.atan2(-dx, dz));
-	}
-
-	private static void setRaisedHand(ServerPlayer player, boolean raised) {
-		if (Boolean.TRUE.equals(player.getAttached(ModAttachments.RAISE_HAND)) != raised) {
-			player.setAttached(ModAttachments.RAISE_HAND, raised);
+		float hardness = state.getDestroySpeed(level, pos);
+		if (hardness < 0.0F || hardness > cfg.maxBlockHardness || (!cfg.cutBlockEntities && state.hasBlockEntity())) {
+			return;
 		}
-	}
-
-	// ------------------------------------------------------------------ 1. Sparkling Daisy
-
-	private static final class Blade {
-		final SupaVisual visual;
-		final Vec3 pos;
-		int age = 0;
-
-		Blade(SupaVisual visual, Vec3 pos) {
-			this.visual = visual;
-			this.pos = pos;
+		if (minepiece.noah.world.shells.ShellsTownProtection.isProtected(level, pos)) {
+			return;
+		}
+		cutsThisTick++;
+		if (cutsThisTick <= FX_CUTS_PER_TICK) {
+			level.destroyBlock(pos, false);
+		} else {
+			level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 		}
 	}
 
-	/** 8 lames qui jaillissent du sol en cercle, l'une après l'autre ; chaque cible n'est touchée qu'une fois. */
-	private static final class Daisy {
-		final ServerLevel level;
-		final UUID owner;
-		final Vec3 center;
-		final List<Blade> blades = new ArrayList<>();
-		final Set<UUID> hit = new HashSet<>();
-		final double phase;
-		int age = 0;
-		int spawned = 0;
+	private record Delay(UUID owner, ServerLevel level, long at, int pose, Runnable run) {}
 
-		Daisy(ServerLevel level, UUID owner, Vec3 center, float yaw) {
-			this.level = level;
-			this.owner = owner;
-			this.center = center;
-			this.phase = Math.toRadians(yaw);
-		}
+	private record Cut(ServerLevel level, BlockPos pos) {}
 
-		boolean tick(MinecraftServer server) {
-			ServerPlayer player = server.getPlayerList().getPlayer(owner);
-			// Cercle métallique qui s'ouvre autour du joueur (les 5 premiers ticks) puis pulse.
-			if (age < 5) {
-				ring(DAISY_RADIUS * (age + 1) / 5.0, 40);
-			} else if (age % 6 == 0 && spawned < DAISY_BLADES + 2) {
-				ring(DAISY_RADIUS, 24);
+	/** Spider : l'attaquant se coupe sur le corps d'acier (appliqué au tick suivant, hors du coup en cours). */
+	private record Thorn(ServerLevel level, UUID defender, LivingEntity attacker) {
+		void run(MinecraftServer server) {
+			ServerPlayer d = server.getPlayerList().getPlayer(defender);
+			if (d == null || !attacker.isAlive() || attacker.level() != level) {
+				return;
 			}
-
-			int due = (age - DAISY_START) / DAISY_STEP;
-			if (age >= DAISY_START && (age - DAISY_START) % DAISY_STEP == 0 && due < DAISY_BLADES) {
-				spawnBlade(due);
-			}
-
-			for (Iterator<Blade> it = blades.iterator(); it.hasNext();) {
-				Blade b = it.next();
-				b.age++;
-				if (b.age == 2 && player != null && player.isAlive()) {
-					strike(player, b);
-				}
-				if (b.age == DAISY_HOLD) {
-					b.visual.scaleTo(DAISY_SCALE, DAISY_SCALE * 0.04, DAISY_SCALE, DAISY_TY * DAISY_SCALE * 0.04, DAISY_FADE);
-				}
-				if (b.age < DAISY_HOLD && b.age % 3 == 0) {
-					level.sendParticles(ParticleTypes.END_ROD, b.pos.x, b.pos.y + 1.4, b.pos.z, 2, 0.5, 0.9, 0.5, 0.02);
-				}
-				if (b.age >= DAISY_HOLD + DAISY_FADE) {
-					b.visual.remove();
-					it.remove();
-				}
-			}
-			age++;
-			return spawned < DAISY_BLADES || !blades.isEmpty();
-		}
-
-		private void ring(double radius, int points) {
-			for (int i = 0; i < points; i++) {
-				double a = Math.PI * 2.0 * i / points;
-				double x = center.x + Math.cos(a) * radius;
-				double z = center.z + Math.sin(a) * radius;
-				double y = groundY(level, x, center.y + 0.5, z) + 0.12;
-				level.sendParticles(i % 2 == 0 ? WHITE : BLUE, x, y, z, 1, 0.03, 0.0, 0.03, 0.0);
-				if (i % 4 == 0) {
-					level.sendParticles(ParticleTypes.END_ROD, x, y, z, 0, 0.0, 0.05, 0.0, 1.0);
-				}
-			}
-		}
-
-		private void spawnBlade(int i) {
-			double a = phase + Math.PI * 2.0 * i / DAISY_BLADES;
-			double dx = Math.cos(a);
-			double dz = Math.sin(a);
-			double x = center.x + dx * DAISY_RADIUS;
-			double z = center.z + dz * DAISY_RADIUS;
-			double y = groundY(level, x, center.y + 0.5, z);
-			Vec3 p = new Vec3(x, y, z);
-			float yaw = yawOf(dx, dz);
-			double s0 = 0.04;
-			SupaVisual v = SupaVisual.create(level, "supa_blade", p, yaw, 10.0F, DAISY_SCALE, DAISY_SCALE * s0, DAISY_SCALE,
-					DAISY_TY * DAISY_SCALE * s0, 1);
-			v.scaleTo(DAISY_SCALE, DAISY_SCALE, DAISY_SCALE, DAISY_TY * DAISY_SCALE, 3);
-			blades.add(new Blade(v, p));
-			spawned++;
-
-			// Apparition : poussière, éclats d'acier, claquement de lame.
-			level.sendParticles(ParticleTypes.POOF, x, y + 0.1, z, 6, 0.4, 0.05, 0.4, 0.05);
-			level.sendParticles(DUST, x, y + 0.2, z, 6, 0.4, 0.1, 0.4, 0.0);
-			level.sendParticles(WHITE, x, y + 0.8, z, 8, 0.35, 0.7, 0.35, 0.0);
-			level.sendParticles(ParticleTypes.CRIT, x, y + 0.6, z, 6, 0.3, 0.6, 0.3, 0.3);
-			level.sendParticles(ParticleTypes.END_ROD, x, y + 0.3, z, 0, 0.0, 0.25, 0.0, 1.0);
-			level.playSound(null, x, y, z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 1.6F);
-			level.playSound(null, x, y, z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.3F, 2.0F);
-		}
-
-		/** Dégâts de la lame sur les cibles proches (une seule fois par cible pour toute l'attaque). */
-		private void strike(ServerPlayer player, Blade b) {
-			AABB box = new AABB(b.pos.x - DAISY_HIT_RADIUS, b.pos.y - 1.0, b.pos.z - DAISY_HIT_RADIUS,
-					b.pos.x + DAISY_HIT_RADIUS, b.pos.y + 3.5, b.pos.z + DAISY_HIT_RADIUS);
-			for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
-					e -> e.isAlive() && !e.isSpectator() && !e.getUUID().equals(owner))) {
-				if (!hit.add(target.getUUID())) {
-					continue;
-				}
-				hurt(level, player, target, DAISY_DAMAGE);
-				Vec3 away = target.position().subtract(center);
-				knock(target, away, 0.8, 0.4);     // léger recul
-				hitFx(level, target, true);
-			}
-		}
-
-		void dispose() {
-			for (Blade b : blades) {
-				b.visual.remove();
-			}
-			blades.clear();
-		}
-	}
-
-	// ------------------------------------------------------------------ 2. Spiral Hollow
-
-	private static final class Spin {
-		final ServerLevel level;
-		final UUID owner;
-		final Vec3 dir;
-		final SupaVisual visual;
-		final Map<UUID, int[]> targets = new HashMap<>();   // [coups portés, dernier tick]
-		Vec3 last;
-		float yaw = 0.0F;
-		int age = 0;
-		int ending = -1;
-
-		Spin(ServerLevel level, UUID owner, Vec3 dir, Vec3 start) {
-			this.level = level;
-			this.owner = owner;
-			this.dir = dir;
-			this.last = start;
-			// Toupie de lames autour du corps : 4 étages (jambes, taille, bras, épaules), qui grandit puis tourne.
-			this.visual = SupaVisual.create(level, "supa_whirl", start, 0.0F, 0.0F, 0.3, 0.3, 0.3, 0.5 * 0.3, 1);
-			this.visual.scaleTo(1.0, 1.0, 1.0, 0.5, 3);
-		}
-
-		boolean tick(MinecraftServer server) {
-			ServerPlayer player = server.getPlayerList().getPlayer(owner);
-			if (player == null || !player.isAlive() || player.isSpectator() || !isSupa(player)) {
-				return false;
-			}
-			Vec3 pos = player.position();
-			if (ending >= 0) {
-				// Retour à la normale : la toupie rétrécit puis disparaît.
-				visual.move(pos, yaw, 0.0F);
-				ending++;
-				return ending < 4;
-			}
-
-			// Au sol, une visée vers le bas devient une charge horizontale (sinon le sol arrêterait la charge aussitôt).
-			Vec3 move = dir;
-			if (dir.y < 0.0 && player.onGround()) {
-				Vec3 flat = new Vec3(dir.x, 0.0, dir.z);
-				if (flat.lengthSqr() > 1.0E-4) {
-					move = flat.normalize();
-				}
-			}
-			yaw += 40.0F;
-			visual.move(pos.add(move.scale(SPIRAL_SPEED)), yaw, 0.0F);
-
-			// Fin : durée maximale, ou obstacle devant (un mur arrête la charge, le joueur ne le traverse jamais).
-			boolean blocked = false;
-			double look = SPIRAL_SPEED + 0.7;
-			for (double h : new double[] {0.2, 0.9, 1.6}) {
-				if (isSolid(level, pos.x + move.x * look, pos.y + h + Math.max(0.0, move.y) * look, pos.z + move.z * look)) {
-					blocked = true;
-				}
-			}
-			boolean stalled = age >= 4 && pos.distanceTo(last) < 0.2;
-			if (age >= SPIRAL_TICKS || blocked || stalled) {
-				stop(player);
-				return true;
-			}
-
-			// Ruée : le serveur impose la vitesse (le client la reçoit ; un mur l'arrête).
-			player.setDeltaMovement(move.x * SPIRAL_SPEED, move.y * SPIRAL_SPEED, move.z * SPIRAL_SPEED);
-			player.fallDistance = 0;
-			player.needsSync = true;
-
-			// Lames : tout ennemi sur le trajet (hitbox balayée depuis le tick précédent, rayon 1,5).
-			AABB sweep = player.getBoundingBox().expandTowards(last.subtract(pos)).inflate(SPIRAL_RADIUS, 0.5, SPIRAL_RADIUS);
-			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, sweep,
-					x -> x != player && x.isAlive() && !x.isSpectator())) {
-				int[] st = targets.computeIfAbsent(e.getUUID(), k -> new int[] {0, -SPIRAL_INTERVAL});
-				if (st[0] < SPIRAL_MAX_HITS && age - st[1] >= SPIRAL_INTERVAL) {
-					st[0]++;
-					st[1] = age;
-					hurt(level, player, e, SPIRAL_DAMAGE);
-					knock(e, move, 0.25, 0.1);
-					hitFx(level, e, false);
-				}
-			}
-
-			// Traînée blanche et argentée, éclats de métal, sifflement des lames.
-			Vec3 c = pos.add(0, 0.9, 0);
-			Vec3 back = move.scale(-1.0);
-			level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 0, back.x, back.y, back.z, 0.25);
-			level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 3, 0.5, 0.7, 0.5, 0.2);
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 2, 0.5, 0.6, 0.5, 0.3);
-			level.sendParticles(WHITE, c.x, c.y, c.z, 2, 0.5, 0.7, 0.5, 0.0);
-			level.sendParticles(SILVER, c.x + back.x, c.y + back.y, c.z + back.z, 2, 0.4, 0.6, 0.4, 0.0);
-			if (age % 5 == 0) {
-				level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-				level.playSound(null, c.x, c.y, c.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 1.3F + (age % 10) * 0.02F);
-			}
-			last = pos;
-			age++;
-			return true;
-		}
-
-		private void stop(ServerPlayer player) {
-			Vec3 v = player.getDeltaMovement();
-			player.setDeltaMovement(0.0, Math.min(0.0, v.y), 0.0);
-			player.needsSync = true;
-			ending = 0;
-			visual.scaleTo(0.3, 0.3, 0.3, 0.5 * 0.3, 3);
-			Vec3 c = player.position().add(0, 0.9, 0);
-			level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 8, 0.4, 0.5, 0.4, 0.05);
-			level.sendParticles(WHITE, c.x, c.y, c.z, 6, 0.4, 0.5, 0.4, 0.0);
-		}
-
-		void dispose() {
-			visual.remove();
-		}
-	}
-
-	// ------------------------------------------------------------------ 3. Atomic Spada
-
-	private static final class Spada {
-		final ServerLevel level;
-		final UUID owner;
-		final SupaVisual arm;
-		final Set<UUID> hit = new HashSet<>();
-		SupaVisual wave;
-		Vec3 wavePos;
-		Vec3 waveDir;
-		double travelled = 0.0;
-		boolean waveDone = false;
-		int waveEnd = 0;
-		float waveYaw;
-		int age = 0;
-		boolean raised = true;
-
-		Spada(ServerLevel level, ServerPlayer player) {
-			this.level = level;
-			this.owner = player.getUUID();
-			setRaisedHand(player, true);
-			// Bras-lame : petit au départ, il grandit pendant la préparation.
-			this.arm = SupaVisual.create(level, "supa_arm", shoulder(player), player.getYRot() + 100.0F, -55.0F,
-					0.4, 0.4, 0.4, 0.0, 1);
-			this.arm.scaleTo(ARM_SCALE, ARM_SCALE, ARM_SCALE, 0.0, 8);
-		}
-
-		private static Vec3 shoulder(ServerPlayer p) {
-			double yaw = Math.toRadians(p.getYRot());
-			// Droite du joueur : (-cos, -sin) pour le yaw Minecraft.
-			return p.position().add(-Math.cos(yaw) * 0.4, 1.35, -Math.sin(yaw) * 0.4);
-		}
-
-		boolean tick(MinecraftServer server) {
-			ServerPlayer player = server.getPlayerList().getPlayer(owner);
-			if (player == null || !player.isAlive() || player.isSpectator() || !isSupa(player)) {
-				return false;
-			}
-			if (age < SPADA_PREP) {
-				// Préparation : le bras-lame se recule légèrement, des éclats scintillent le long de la lame.
-				float back = 100.0F + 25.0F * age / SPADA_PREP;
-				arm.move(shoulder(player), player.getYRot() + back, -55.0F);
-				if (age % 2 == 0) {
-					Vec3 tip = shoulder(player).add(0, 1.2, 0);
-					level.sendParticles(ParticleTypes.END_ROD, tip.x, tip.y, tip.z, 1, 0.3, 0.5, 0.3, 0.02);
-					level.sendParticles(BLUE, tip.x, tip.y, tip.z, 1, 0.3, 0.4, 0.3, 0.0);
-				}
-				if (age == SPADA_PREP / 2) {
-					level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.8F, 1.6F);
-				}
-				age++;
-				return true;
-			}
-
-			int k = age - SPADA_PREP;
-			if (k == 0) {
-				launchWave(player);
-			}
-			if (k < SPADA_SWING) {
-				// Coup horizontal : le bras-lame balaie de la droite vers la gauche.
-				float t = (k + 1) / (float) SPADA_SWING;
-				float yaw = player.getYRot() + 125.0F - t * 235.0F;
-				float pitch = -55.0F + t * 55.0F;
-				arm.move(shoulder(player), yaw, pitch);
-			} else if (k == SPADA_SWING + 2) {
-				arm.scaleTo(0.3, 0.3, 0.3, 0.0, 3);
-			}
-			if (raised && k >= 1) {
-				setRaisedHand(player, false);
-				raised = false;
-			}
-
-			boolean waveAlive = false;
-			if (wave != null && !waveDone) {
-				waveAlive = tickWave(player);
-				if (!waveAlive) {
-					waveDone = true;
-					waveEnd = age;
-				}
-			}
-			if (waveDone && age == waveEnd + 2) {
-				wave.remove();
-			}
-			age++;
-			return waveAlive || k < SPADA_SWING + 5;
-		}
-
-		private void launchWave(ServerPlayer player) {
-			double yaw = Math.toRadians(player.getYRot());
-			waveDir = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-			waveYaw = player.getYRot();
-			wavePos = player.position().add(0, 1.5, 0).add(waveDir.scale(0.8));
-			wave = SupaVisual.create(level, "supa_wave", wavePos, waveYaw, 0.0F, WAVE_SCALE * 0.5, WAVE_SCALE * 0.5, WAVE_SCALE * 0.5, 0.0, 1);
-			wave.scaleTo(WAVE_SCALE, WAVE_SCALE, WAVE_SCALE, 0.0, 2);
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4F, 0.6F);
-			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 1.6F);
-			Vec3 c = wavePos.add(waveDir.scale(0.8));
-			level.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-			level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 10, 0.6, 0.6, 0.6, 0.15);
-		}
-
-		/** Avance l'onde de coupe de 1,5 bloc : dégâts sur tout ce qu'elle traverse (une seule fois par cible). */
-		private boolean tickWave(ServerPlayer player) {
-			Vec3 next = wavePos.add(waveDir.scale(SPADA_SPEED));
-			// Un mur arrête l'onde (elle ne traverse pas les blocs et n'en détruit aucun).
-			if (isSolid(level, next.x, next.y, next.z) || isSolid(level, next.x, next.y - 0.9, next.z)) {
-				burst(wavePos);
-				return false;
-			}
-			wavePos = next;
-			travelled += SPADA_SPEED;
-			wave.move(wavePos, waveYaw, 0.0F);
-
-			Vec3 center = wavePos.add(waveDir.scale(1.0));
-			Vec3 right = new Vec3(-waveDir.z, 0.0, waveDir.x);
-			double halfDepth = SPADA_SPEED * 0.5 + 0.9;
-			AABB box = new AABB(center, center).inflate(SPADA_WIDTH / 2.0 + 1.5, SPADA_HEIGHT, SPADA_WIDTH / 2.0 + 1.5);
-			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-					x -> x != player && x.isAlive() && !x.isSpectator())) {
-				Vec3 rel = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(center);
-				double f = rel.dot(waveDir);
-				double s = rel.dot(right);
-				double dy = e.getY() + e.getBbHeight() - (wavePos.y - SPADA_HEIGHT * 0.5);
-				boolean inY = dy >= 0.0 && e.getY() <= wavePos.y + SPADA_HEIGHT * 0.5;
-				if (Math.abs(f) <= halfDepth && Math.abs(s) <= SPADA_WIDTH / 2.0 + e.getBbWidth() * 0.5 && inY
-						&& hit.add(e.getUUID())) {
-					hurt(level, player, e, SPADA_DAMAGE);
-					knock(e, waveDir, SPADA_KNOCKBACK, 0.45);        // recul important
-					hitFx(level, e, true);
-				}
-			}
-
-			// Croissant de lune blanc et argenté qui avance.
-			for (int i = -4; i <= 4; i++) {
-				double side = i * (SPADA_WIDTH / 2.0) / 4.0;
-				double curve = 1.0 - Math.abs(i) / 4.0;            // le centre du croissant est en avant
-				Vec3 p = wavePos.add(right.scale(side)).add(waveDir.scale(curve * 1.4));
-				level.sendParticles(i % 2 == 0 ? WHITE : BLUE, p.x, p.y, p.z, 1, 0.1, 0.9, 0.1, 0.0);
-				if (i % 2 == 0) {
-					level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, -waveDir.x, 0.0, -waveDir.z, 0.2);
-				}
-			}
-			level.sendParticles(ParticleTypes.CRIT, wavePos.x, wavePos.y, wavePos.z, 4, 1.2, 0.8, 1.2, 0.2);
-			if (travelled >= SPADA_RANGE) {
-				burst(wavePos);
-				return false;
-			}
-			return true;
-		}
-
-		private void burst(Vec3 at) {
-			level.sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-			level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 8, 0.8, 0.6, 0.8, 0.1);
-			level.sendParticles(WHITE, at.x, at.y, at.z, 10, 1.0, 0.8, 1.0, 0.0);
-			level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 0.9F);
-			wave.scaleTo(WAVE_SCALE * 0.2, WAVE_SCALE * 0.2, WAVE_SCALE * 0.2, 0.0, 2);
-		}
-
-		void dispose(ServerPlayer player) {
-			arm.remove();
-			if (wave != null) {
-				wave.remove();
-			}
-			if (player != null && raised) {
-				setRaisedHand(player, false);
-			}
+			hurt(level, d, attacker, damage(d, SupaConfig.get().spiderThorns));
+			Vec3 c = attacker.position().add(0, attacker.getBbHeight() * 0.6, 0);
+			level.sendParticles(ParticleTypes.CRIT, c.x, c.y, c.z, 8, 0.3, 0.3, 0.3, 0.2);
 		}
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_soleil_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-1.9385, -2.5694, 0], "scale": [0.764, 0.764, 0.764]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-0.9693, -1.2847, 0], "scale": [0.382, 0.382, 0.382]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-1.7447, -2.3125, 0], "scale": [0.6876, 0.6876, 0.6876]}
+  }
+}

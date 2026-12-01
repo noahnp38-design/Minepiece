@@ -24,7 +24,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Vidéos des 4 techniques du Yami Yami no Mi, enchaînées comme dans un combat (Kurouzu remplissent la
- * réserve des ténèbres, Liberation la relâche, puis Black World). Chaque technique est filmée par une caméra fixe
+ * réserve des ténèbres, puis le Soleil Noir). Chaque technique est filmée par une caméra fixe
  * (TestCamera), HUD masqué, deux images par tick (40 images par seconde, vitesse réelle). Les images sont rangées par
  * technique dans YAMI_VIDEO_DIR (par défaut yami_video, dans le dossier de lancement du test) ; on les assemble ensuite :
  *   ffmpeg -framerate 40 -i yami_video/1_kurouzu/f%05d.png -c:v libx264 -pix_fmt yuv420p kurouzu.mp4
@@ -101,22 +101,22 @@ public class YamiVideoTest implements FabricClientGameTest {
 			}
 
 			if (ONLY.contains("3")) {
-				// C : Liberation (vue de côté, des débris jusqu'au mur)
+				// V : Soleil Noir (vue de côté : il grossit jusqu'au bout du maintien maximal, puis part tout seul)
 				reset(ctx, server);
 				summon(server, "~1 ~ ~8", 40);
 				summon(server, "~-1 ~ ~12", 40);
 				camera(ctx, cx - 9.0, cy + 3.2, cz + 6.0, cx, cy + 1.3, cz + 9.0);
-				clip(ctx, server, "3_liberation", 2, 12, c.liberationTicks + 40);
+				clip(ctx, server, "3_soleil_noir", 3, 12, c.sunChargeTicks + c.sunMaxHoldTicks + 80);
 			}
 
 			if (ONLY.contains("4")) {
-				// V : Black World (de loin, en hauteur : la singularité, l'aspiration et l'implosion)
+				// V : Tornade des Ténèbres (de loin, en hauteur)
 				reset(ctx, server);
 				for (String pos : new String[] {"~6 ~ ~5", "~-7 ~ ~3", "~3 ~ ~-7", "~-5 ~ ~-6", "~0 ~ ~9"}) {
 					summon(server, pos, 80);
 				}
 				camera(ctx, cx + 15.0, cy + 8.0, cz - 15.0, cx, cy + 2.5, cz);
-				clip(ctx, server, "4_black_world", 3, 12, c.blackWorldChargeTicks + c.blackWorldTicks + 50);
+				clip(ctx, server, "4_tornade", 2, 12, c.tornadoWindTicks + c.tornadoReleaseTicks + 60);
 			}
 
 			if (ONLY.contains("6")) {
@@ -124,7 +124,8 @@ public class YamiVideoTest implements FabricClientGameTest {
 				engulfClip(ctx, server, "6_kurouzu_contre_hiken", true);
 			}
 
-			if (ONLY.contains("7")) {
+			// 7 (oiseau de glace) : l'ancien Pheasant Beak a été remplacé par HiePheasant, pas engloutissable pour l'instant
+			if (false && ONLY.contains("7")) {
 				// W contre un oiseau de glace (Pheasant Beak)
 				engulfClip(ctx, server, "7_kurouzu_contre_oiseau_de_glace", false);
 			}
@@ -267,7 +268,7 @@ public class YamiVideoTest implements FabricClientGameTest {
 				+ " {PersistenceRequired:1b,Silent:1b,attributes:[{id:\"minecraft:max_health\",base:" + health + ".0}],Health:" + health + ".0f}");
 	}
 
-	/** Sol plat en herbe, mur de briques droit devant (les débris de Liberation s'y brisent). */
+	/** Sol plat en herbe, mur de briques droit devant (les attaques s'y brisent). */
 	private static void buildScene(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
 		int px = (int) Math.floor(cx), py = (int) Math.floor(cy), pz = (int) Math.floor(cz);

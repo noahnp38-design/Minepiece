@@ -46,7 +46,7 @@ public class MarineGunnerEntity extends MarineEntity {
 	private static final double KEEP_DISTANCE = 7.0;  // distance idéale avec la cible
 	private static final int AIM_TICKS = 14;          // temps de visée avant le premier tir (bras qui se lève)
 	private static final int RELOAD_TICKS = 40;       // 2 s entre deux tirs
-	private static final double SPREAD = 0.035;       // imprécision
+	private static final double SPREAD = 0.11;        // imprécision (jusqu'à ~6° d'écart : un joueur est touché ~3 fois sur 4 à 7 blocs, ~1 sur 2 à 12, ~1 sur 4 à 18)
 
 	// Côté client : animation du bras (0 = baissé, 1 = tendu) et tick du dernier tir.
 	private float aim;

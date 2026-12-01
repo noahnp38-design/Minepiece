@@ -42,7 +42,7 @@ public final class PhoenixView {
 	static final class Memory {
 		float lastAge = -1, yaw, turn, roll, pitch, prevMode, curMode, modeSince;
 		float lagRz, lagRy, lagLz, lagLy, armRz, armRy, armLz, armLy;
-		float tailSway, tailStretch;
+		float tailSway, tailStretch, chainDrag;
 		float walkW, runW;        // poids lissés marche / course (pas de saut de pose au sprint)
 		float lastLoco;
 	}
@@ -76,6 +76,7 @@ public final class PhoenixView {
 			case PhoenixAnim.ANIM_HOOIN_AIR -> "hoo_in_air";
 			case PhoenixAnim.ANIM_HOOIN_LEAP -> "takeoff";    // bond du Hoo-in avant la chute en météore
 			case PhoenixAnim.ANIM_STORM -> "phoenix_storm_cast";
+			case PhoenixAnim.ANIM_ONGLE -> "ongle";
 			default -> null;
 		};
 	}
@@ -124,7 +125,7 @@ public final class PhoenixView {
 			m.curMode = s.flight();
 			m.modeSince = age;
 		}
-		float modeBlend = sm((age - m.modeSince) / 6.0F);
+		float modeBlend = sm((age - m.modeSince) / 9.0F);     // fondu entre deux modes de vol (~0,45 s)
 
 		// ---------------------------------------------------------------- visibilité des formes
 		float t = v.transSeconds;
@@ -216,6 +217,17 @@ public final class PhoenixView {
 			if (attack != null) p.add(attack, attackSec(v, 0.24F), locoW);
 			if (v.regen > 0.01F) regenAnim(p, s, now, v.regen * (flying ? 0.35F : 1.0F) * locoW);
 			secondary(p, m, dt, age, true);
+			// chaînes d'anneaux dorés du bas du dos : elles se balancent, filent vers l'arrière quand on court
+			float mv = Mth.clamp((float) Math.sqrt(dx * dx + dz * dz) / 0.3F, 0.0F, 1.0F);
+			m.chainDrag += (mv - m.chainDrag) * Math.min(1.0F, 0.1F * Math.max(dt, 0.05F));
+			for (int k = 0; k < 3; k++) {
+				for (int j = 0; j < 6; j++) {
+					float a = 2.0F + 0.45F * j;
+					float cx = -(1.2F + 5.5F * m.chainDrag) + Mth.sin(age * 0.2F + k * 1.9F - j * 0.8F) * a * (0.6F + 0.4F * m.chainDrag);
+					float cz = Mth.sin(age * 0.15F + k * 2.7F - j * 0.7F) * a * 0.8F;
+					p.rot("chain_" + k + "_" + j, cx, 0.0F, cz);
+				}
+			}
 			v.hybrid = p;
 			float[] lr = p.rotOf("leg_r"), ll = p.rotOf("leg_l"), bd = p.rotOf("body");
 			v.legR = lr;
@@ -237,17 +249,25 @@ public final class PhoenixView {
 			secondary(p, m, dt, age, false);
 			// queue et plumes de traîne : balancement et gouvernail dans les virages
 			m.tailSway += (Mth.clamp(-m.turn * 1.5F, -18.0F, 18.0F) - m.tailSway) * Math.min(1.0F, 0.15F * dt);
-			// traînées de feu de la queue : chacune ondule de son côté (onde qui court de la racine à la pointe) ; avec la
-			// vitesse, elles s'étirent vers l'arrière (amplitude réduite, éventail resserré, plus de retombée)
+			// traînées de feu cyan de la queue : chacune ondule de son côté ; avec la vitesse, elles s'étirent vers l'arrière
+			// (amplitude réduite, éventail resserré)
 			float stretch = Mth.clamp(v.speed / 1.1F, 0.0F, 1.0F);
 			m.tailStretch += (stretch - m.tailStretch) * Math.min(1.0F, 0.08F * Math.max(dt, 0.05F));
 			float amp = 1.0F - 0.75F * m.tailStretch;
-			for (int i = 0; i < 5; i++) {
-				for (int j = 0; j < 3; j++) {
-					float tyaw = Mth.sin(age * 0.13F + i * 1.7F - j * 1.1F) * (5.0F + 4.0F * j) * amp + m.tailSway * (0.25F + 0.2F * j);
-					float pitch = Mth.sin(age * 0.1F + i * 0.9F - j * 0.8F) * (4.0F + 3.0F * j) * amp - 3.0F * m.tailStretch;
-					if (j == 0) tyaw -= (i - 2) * 6.5F * m.tailStretch;
-					p.rot("trail_" + i + "_" + j, pitch, tyaw, 0.0F);
+			for (int i = 0; i < 4; i++) {
+				float tyaw = Mth.sin(age * 0.13F + i * 1.7F) * 7.0F * amp + m.tailSway * 0.35F - (i - 1.5F) * 7.0F * m.tailStretch;
+				float pitch = Mth.sin(age * 0.1F + i * 0.9F) * 5.0F * amp - 3.0F * m.tailStretch;
+				p.rot("trail_" + i + "_0", pitch, tyaw, 0.0F);
+			}
+			// chaînes d'anneaux dorés : elles pendent en courbe derrière l'oiseau posé (retombée à chaque maillon), une
+			// onde court de la racine à la pointe ; en vol rapide elles filent droit derrière en ondulant
+			float droop = (flying ? 1.2F : 4.6F) * (1.0F - m.tailStretch);
+			for (int k = 0; k < 3; k++) {
+				for (int j = 0; j < 9; j++) {
+					float a = 1.4F + 0.28F * j;
+					float cp = droop + Mth.sin(age * 0.12F + k * 1.3F - j * 0.6F) * a * (0.55F + 0.45F * amp);
+					float cy = Mth.sin(age * 0.15F + k * 2.1F - j * 0.7F) * a * 1.15F * (0.5F + 0.5F * amp) + m.tailSway * 0.05F * j;
+					p.rot("chain_" + k + "_" + j, cp, cy, 0.0F);
 				}
 			}
 			// huppe : les flammes ondulent même immobile
@@ -286,7 +306,7 @@ public final class PhoenixView {
 		m.roll += (targetRoll - m.roll) * Math.min(1.0F, 0.15F * Math.max(dt, 0.05F));
 		v.pitch = m.pitch;
 		v.roll = m.roll;
-		v.pivot = fullForm ? 1.15F : 0.95F;
+		v.pivot = fullForm ? 1.15F * PhoenixModels.FULL_K : 0.95F;     // milieu du corps de l'oiseau
 		v.flameBoost = (flying ? Mth.clamp(v.speed / 1.4F, 0.0F, 1.0F) : 0.0F) + (v.anim != 0 ? 0.6F : 0.0F);
 		v.flameBoost = Math.max(v.flameBoost, v.wingHeat * 1.3F);
 		if (meteor) {

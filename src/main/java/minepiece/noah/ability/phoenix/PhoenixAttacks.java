@@ -53,6 +53,7 @@ public final class PhoenixAttacks {
 	/** Blue Bird : lanceurs qui pointent leur cible pendant que la boule de feu se forme (id de la boule). */
 	private static final Map<UUID, Integer> CHARGING = new HashMap<>();
 	private static final Map<UUID, Storm> STORMS = new HashMap<>();
+	private static final Map<UUID, Dash> DASHES = new HashMap<>();
 	private static final List<Wave> WAVES = new ArrayList<>();
 	private static int nextId = 1;
 
@@ -65,17 +66,22 @@ public final class PhoenixAttacks {
 		METEORS.clear();
 		CHARGING.clear();
 		STORMS.clear();
+		DASHES.clear();
 		WAVES.clear();
 	}
 
 	static boolean busy(ServerPlayer p) {
 		UUID id = p.getUUID();
-		return METEORS.containsKey(id) || STORMS.containsKey(id) || CHARGING.containsKey(id);
+		return METEORS.containsKey(id) || STORMS.containsKey(id) || CHARGING.containsKey(id) || DASHES.containsKey(id);
 	}
 
 	static void cancel(ServerPlayer p) {
 		UUID id = p.getUUID();
 		STORMS.remove(id);
+		if (DASHES.remove(id) != null) {
+			// fin de la ruée côté client
+			ServerPlayNetworking.send(p, new PhoenixFxPayload(PhoenixFxPayload.HOOIN_REBOUND, 0, p.getX(), p.getY(), p.getZ(), 0, 0, 0, 0, 0, -1, 0));
+		}
 		Integer charge = CHARGING.remove(id);
 		if (charge != null && p.level() instanceof ServerLevel sl) {
 			// charge du Blue Bird interrompue : la boule de feu en formation s'éteint
@@ -236,7 +242,9 @@ public final class PhoenixAttacks {
 
 	/** Bout de l'aile droite tendue vers la cible : la boule de feu s'y forme (même calcul côté client : PhoenixFx.muzzle). */
 	static Vec3 muzzle(ServerPlayer p, boolean full) {
-		return p.getEyePosition().add(p.getLookAngle().scale(full ? 2.3 : 1.4)).add(right(p).scale(full ? 0.7 : 0.35)).add(0, -0.2, 0);
+		double g = full ? PhoenixAnim.FULL_GROWTH : 1.0;   // le grand phénix lance de plus loin et de plus haut
+		return p.getEyePosition().add(p.getLookAngle().scale(full ? 2.3 * g : 1.4)).add(right(p).scale(full ? 0.7 * g : 0.35))
+				.add(0, full ? -0.2 + 0.5 * (g - 1.0) : -0.2, 0);
 	}
 
 	/**
@@ -558,6 +566,108 @@ public final class PhoenixAttacks {
 		return true;
 	}
 
+	// ------------------------------------------------------------------ Ongle (griffe de grue)
+
+	static final class Dash {
+		final long start;
+		final Vec3 point;
+		final int targetId;
+		final float damage;
+		final boolean full;
+		final Vec3 dir;
+		Dash(long start, Vec3 point, int targetId, float damage, boolean full, Vec3 dir) {
+			this.start = start; this.point = point; this.targetId = targetId; this.damage = damage; this.full = full; this.dir = dir;
+		}
+	}
+
+	/**
+	 * Ongle (鶴爪, « griffe de grue », technique de Marco à Wano) : le phénix fonce en vol vers la cible, une serre tendue,
+	 * et la lacère au passage (trois griffures de flammes bleues et dorées, gros recul). Créature visée suivie, sinon ruée
+	 * droit devant jusqu'à la portée. Le joueur se déplace réellement (même pilotage client que le piqué du Hoo-in).
+	 */
+	static boolean ongle(ServerPlayer p, ServerLevel level, int form) {
+		PhoenixConfig c = PhoenixConfig.get();
+		boolean full = form == PhoenixAnim.PHOENIX;
+		float haki = HakiData.has(p, HakiData.F_ARM) ? (float) (1.0 + c.hooinHakiBonus) : 1.0F;
+		Entity[] target = new Entity[1];
+		double rng = range(p, full ? c.ongleRangeFull : c.ongleRangeHybrid);
+		Vec3 point = aim(p, level, rng, target);
+		if (target[0] == null) {
+			point = point.subtract(p.getLookAngle().scale(0.6));    // ruée jusque devant l'obstacle visé
+		}
+		Vec3 dir = point.subtract(p.position().add(0, 0.9, 0));
+		dir = dir.lengthSqr() < 1.0E-4 ? p.getLookAngle() : dir.normalize();
+		float damage = scaled(p, full ? c.ongleDamageFull : c.ongleDamageHybrid) * haki;
+		DASHES.put(p.getUUID(), new Dash(level.getGameTime(), point, target[0] == null ? -1 : target[0].getId(), damage, full, dir));
+		anim(p, PhoenixAnim.ANIM_ONGLE);
+		ServerPlayNetworking.send(p, new PhoenixFxPayload(PhoenixFxPayload.ONGLE_DASH, 0, point.x, point.y - 0.9, point.z, 0, 0, 0,
+				(float) c.ongleSpeed, 0, target[0] == null ? -1 : target[0].getId(), 0));
+		broadcast(level, p.position(), new PhoenixFxPayload(PhoenixFxPayload.ONGLE_TRAIL, 0, p.getX(), p.getY(), p.getZ(), 0, 0, 0,
+				full ? PhoenixAnim.FULL_GROWTH : 1.0F, 0, p.getId(), PhoenixAnim.ONGLE_DASH_MAX + 4));
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PHANTOM_SWOOP, SoundSource.PLAYERS, 1.1F, 1.25F);
+		level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.9F, 1.3F);
+		return true;
+	}
+
+	private static boolean tickDash(ServerPlayer p, Dash d, long now) {
+		ServerLevel level = (ServerLevel) p.level();
+		p.resetFallDistance();
+		long t = now - d.start;
+		Vec3 target = d.point;
+		if (d.targetId >= 0) {
+			Entity e = level.getEntity(d.targetId);
+			if (e != null && e.isAlive()) target = e.position().add(0, e.getBbHeight() * 0.5, 0);
+		}
+		Vec3 body = p.position().add(0, 0.9, 0);
+		boolean contact = body.distanceTo(target) < (d.targetId >= 0 ? 2.3 : 1.3);
+		if (!contact) {
+			contact = !level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(1.2), e -> e != p && e.isAlive() && !e.isSpectator()).isEmpty();
+		}
+		boolean blocked = t > 2 && (p.horizontalCollision || p.isInWater() || p.isInLava());
+		if (contact || blocked || t >= PhoenixAnim.ONGLE_DASH_MAX) {
+			slash(p, level, d, body);
+			return false;
+		}
+		if (t % 3 == 0) {
+			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, body.x, body.y - 0.6, body.z, 3, 0.2, 0.2, 0.2, 0.02);
+		}
+		return true;
+	}
+
+	/** Lacération : toutes les créatures devant la serre (cône) sont blessées et projetées dans le sens de la ruée. */
+	private static void slash(ServerPlayer p, ServerLevel level, Dash d, Vec3 at) {
+		PhoenixConfig c = PhoenixConfig.get();
+		double reach = d.full ? c.ongleReachFull : c.ongleReachHybrid;
+		Vec3 dir = d.dir;
+		Vec3 center = at.add(dir.scale(reach * 0.45));
+		int hit = 0;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(reach + 1.0), e -> e != p && e.isAlive() && !e.isSpectator())) {
+			Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(at);
+			double dist = to.length();
+			if (dist > reach + e.getBbWidth() * 0.5) continue;
+			if (dist > 0.8 && to.normalize().dot(dir) < 0.15) continue;     // seulement devant la serre
+			if (e.hurtServer(level, p.damageSources().playerAttack(p), d.damage)) {
+				e.push(dir.x * c.ongleKnockback, 0.38 + Math.max(0.0, dir.y) * 0.4, dir.z * c.ongleKnockback);
+				e.needsSync = true;
+				hit++;
+			}
+		}
+		Vec3 fx = hit > 0 ? center : at.add(dir.scale(0.8));
+		broadcast(level, fx, new PhoenixFxPayload(PhoenixFxPayload.ONGLE_SLASH, 0, fx.x, fx.y, fx.z, (float) dir.x, (float) dir.y, (float) dir.z,
+				d.full ? PhoenixAnim.FULL_GROWTH : 1.0F, hit > 0 ? 1 : 0, p.getId(), 0));
+		level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, fx.x, fx.y, fx.z, 18, 0.5, 0.4, 0.5, 0.08);
+		level.playSound(null, fx.x, fx.y, fx.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.2F, 0.7F);
+		level.playSound(null, fx.x, fx.y, fx.z, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1.0F, 0.6F);
+		if (hit > 0) {
+			level.playSound(null, fx.x, fx.y, fx.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.9F, 0.8F);
+		}
+		// fin de la ruée : le phénix freine et remonte un peu (rebond sur la cible)
+		Vec3 back = dir.scale(hit > 0 ? -0.15 : 0.25);
+		ServerPlayNetworking.send(p, new PhoenixFxPayload(PhoenixFxPayload.HOOIN_REBOUND, 0, at.x, at.y, at.z, (float) back.x,
+				hit > 0 ? 0.42F : 0.2F, (float) back.z, 0, 1, -1, 0));
+		PhoenixAbilities.flight(p).safeFall = 20;
+	}
+
 	// ------------------------------------------------------------------ tick
 
 	static void tick(MinecraftServer server) {
@@ -582,6 +692,7 @@ public final class PhoenixAttacks {
 		}
 		tickMap(server, METEORS, (p, m, now) -> tickMeteor(p, m, now));
 		tickMap(server, STORMS, (p, s, now) -> tickStorm(p, s, now));
+		tickMap(server, DASHES, (p, d, now) -> tickDash(p, d, now));
 	}
 
 	interface Step<T> {

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_os_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [18.7578, 19.4415, 0], "scale": [1.738, 1.738, 1.738]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [9.3789, 9.7208, 0], "scale": [0.869, 0.869, 0.869]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.882, 17.4974, 0], "scale": [1.5642, 1.5642, 1.5642]}
+  }
+}

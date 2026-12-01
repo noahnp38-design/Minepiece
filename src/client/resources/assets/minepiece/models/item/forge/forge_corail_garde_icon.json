@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_corail_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.878, -34.8011], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.439, -17.4005], "scale": [2.1009, 2.1009, 2.1009]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -9.7902, -31.321], "scale": [3.7816, 3.7816, 3.7816]}
+  }
+}

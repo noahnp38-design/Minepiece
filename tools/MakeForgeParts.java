@@ -26,8 +26,15 @@ public class MakeForgeParts {
 	static final Path ROOT = Path.of(System.getProperty("user.dir"));
 	static final Path ASSETS = ROOT.resolve("src/client/resources/assets/minepiece");
 	/** Clé courte (composants de l'objet, noms des pièces) -> nom du sabre (textures, .bbmodel). */
-	static final String[][] SWORDS = {
-			{"wado", "wado_ichimonji"}, {"shisui", "shisui"}, {"kitetsu", "sandai_kitetsu"}, {"yubashiri", "yubashiri"}, {"yoru", "yoru"}};
+	static final String[][] SWORDS = swords();
+
+	/** Les cinq sabres d'origine, puis les 20 styles de tools/MakeForgeCustom.java (forge_corail...). */
+	static String[][] swords() {
+		List<String[]> l = new ArrayList<>(List.of(new String[][] {
+				{"wado", "wado_ichimonji"}, {"shisui", "shisui"}, {"kitetsu", "sandai_kitetsu"}, {"yubashiri", "yubashiri"}, {"yoru", "yoru"}}));
+		for (String[] st : MakeForgeCustom.STYLES) l.add(new String[] {st[0], "forge_" + st[0]});
+		return l.toArray(new String[0][]);
+	}
 	static final String[] PARTS = {"manche", "garde", "lame"};
 	static final int FRAMES = 12;
 

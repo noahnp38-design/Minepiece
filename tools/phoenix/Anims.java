@@ -71,11 +71,13 @@ public final class Anims {
 
 	public static void hybrid(Bb.Model m) {
 		// ---- au sol
-		Bb.Anim idle = m.anim("idle", 3.0, "loop");
+		// repos : les ailes respirent lentement (elles se replient un peu puis se rouvrent), la main suit avec retard
+		Bb.Anim idle = m.anim("idle", 4.0, "loop");
 		wings(idle, 0, idle());
-		wings(idle, 1.5, idle().arm(-14, -30, -36).fore(0, -22, -7));
-		wings(idle, 3.0, idle());
-		idle.key("back_plumes", "rotation", 0, 0, 0, 0).key("back_plumes", "rotation", 1.5, -6, 0, 0).key("back_plumes", "rotation", 3.0, 0, 0, 0);
+		wings(idle, 1.1, idle().arm(-8, -20, 30).fore(0, -12, -30).hand(0, -8, -27));
+		wings(idle, 2.0, idle().arm(-10, -26, 24).fore(0, -16, -26).hand(0, -10, -24).fan(-4, -2));
+		wings(idle, 3.1, idle().arm(-7, -18, 34).fore(0, -10, -32).hand(0, -7, -29));
+		wings(idle, 4.0, idle());
 
 		// marche (1 s = un cycle de deux pas, calé sur les jambes par le jeu) : léger balancier opposé aux jambes, ailes qui
 		// respirent ; course (0,6 s = un cycle) : ailes rejetées en arrière qui rebondissent à chaque appui
@@ -193,6 +195,22 @@ public final class Anims {
 		wings(ps, 0.62, new W().arm(14, 62, 14).fore(6, 24, 6).hand(2, 16, 6).fan(14, 5));
 		wings(ps, 1.0, new W());
 
+		// Ongle : élan (serre ramenée, ailes armées), puis serre droite tendue et ailes rabattues pendant la ruée ; la serre
+		// lacère en balayant de côté, les ailes s'ouvrent d'un coup, retour au repos
+		Bb.Anim og = m.anim("ongle", 1.2, "once");
+		wings(og, 0, new W());
+		wings(og, 0.1, new W().arm(-8, -40, 34).fore(0, -16, 0).fan(6, 3));
+		wings(og, 0.22, new W().arm(-10, -52, -22).fore(0, -18, -10).hand(0, -12, -8).fan(-10, -4));
+		wings(og, 0.78, new W().arm(-10, -50, -18).fore(0, -18, -10).hand(0, -12, -8).fan(-10, -4));
+		wings(og, 0.9, new W().arm(4, 30, 30).fore(2, 10, 0).hand(0, 8, 0).fan(12, 5));
+		wings(og, 1.2, new W());
+		og.key("leg_r", "rotation", 0, 0, 0, 0).key("leg_r", "rotation", 0.1, -32, 0, 0).key("leg_r", "rotation", 0.22, 96, 0, 22)
+				.key("leg_r", "rotation", 0.78, 92, 0, 18).key("leg_r", "rotation", 0.9, 70, 0, -26).key("leg_r", "rotation", 1.2, 0, 0, 0);
+		og.key("leg_l", "rotation", 0, 0, 0, 0).key("leg_l", "rotation", 0.22, -24, 0, 0).key("leg_l", "rotation", 0.78, -20, 0, 0)
+				.key("leg_l", "rotation", 1.2, 0, 0, 0);
+		og.key("body", "rotation", 0, 0, 0, 0).key("body", "rotation", 0.1, -8, 0, 0).key("body", "rotation", 0.22, 14, 0, 0)
+				.key("body", "rotation", 0.78, 12, 0, 0).key("body", "rotation", 0.9, 6, -10, 0).key("body", "rotation", 1.2, 0, 0, 0);
+
 		Bb.Anim rs = m.anim("regeneration_start", 0.5, "hold");   // les ailes s'enroulent autour du corps
 		wings(rs, 0, new W());
 		wings(rs, 0.5, new W().arm(4, 34, -20).fore(0, 26, 0).hand(0, 18, 0).fan(-6, -2));
@@ -206,19 +224,27 @@ public final class Anims {
 
 		// ---- transformations
 		Bb.Anim th = m.anim("transform_hybrid", 2.0, "hold");
-		// les ailes poussent repliées (flammes aux bras), les plumes sortent rangée par rangée, puis déploiement violent
+		// les ailes poussent repliées (flammes aux bras), les plumes sortent rangée par rangée ; les ailes se ramassent
+		// (anticipation), puis se déploient d'un coup section par section (bras, avant-bras, main, éventail des primaires
+		// qui dépasse puis se pose), un grand battement vers l'avant, et retour au repos
 		wings(th, 0.0, fold());
-		wings(th, 1.25, fold().arm(-8, -52, -60));
-		wings(th, 1.5, spread().arm(-2, 4, 34).fan(10, 5));
-		wings(th, 1.7, spread().arm(-4, -6, 24).fan(6, 4));
+		wings(th, 0.9, fold());
+		wings(th, 1.2, fold().arm(-10, -50, -52).fore(0, -40, -30).hand(0, -28, -22).fan(-12, -5));
+		wings(th, 1.42, new W().arm(-2, 2, 36).fore(0, -30, -26).hand(0, -24, -20).fan(-8, -3));
+		wings(th, 1.54, new W().arm(-3, 0, 38).fore(0, 2, -4).hand(0, -14, -14).fan(0, 1));
+		wings(th, 1.64, new W().arm(-4, -4, 34).fore(0, 0, -6).hand(0, 4, -2).fan(12, 5));
+		wings(th, 1.78, new W().arm(4, 34, 22).fore(2, 14, 0).hand(2, 10, 0).fan(8, 4));
 		wings(th, 2.0, idle());
+		scale(th, "tail_h", 0.0, 0.0);
+		scale(th, "tail_h", 1.2, 0.0);
+		scale(th, "tail_h", 1.75, 1.0);
 		for (String sd : new String[] {"r", "l"}) {
 			scale(th, "wing_" + sd, 0.0, 0.05);
 			scale(th, "wing_" + sd, 0.3, 0.12);
 			scale(th, "wing_" + sd, 0.9, 0.62);
-			scale(th, "wing_" + sd, 1.3, 0.9);
-			scale(th, "wing_" + sd, 1.5, 1.12);
-			scale(th, "wing_" + sd, 2.0, 1.0);
+			scale(th, "wing_" + sd, 1.25, 0.92);
+			scale(th, "wing_" + sd, 1.5, 1.1);
+			scale(th, "wing_" + sd, 1.8, 1.0);
 			for (String row : new String[] {"cov_" + sd + "_arm", "cov_" + sd + "_fore", "cov_" + sd + "_hand"}) {
 				scale(th, row, 0.0, 0.0);
 				scale(th, row, 0.55, 0.0);
@@ -242,19 +268,16 @@ public final class Anims {
 			scale(th, "shoulder_" + sd, 0.2, 0.0);
 			scale(th, "shoulder_" + sd, 0.7, 1.0);
 		}
-		for (String b : new String[] {"crest_h"}) {
-			scale(th, b, 0.0, 0.0);
-			scale(th, b, 0.15, 0.0);
-			scale(th, b, 0.8, 1.0);
-		}
-		scale(th, "back_plumes", 0.0, 0.0);
-		scale(th, "back_plumes", 1.2, 0.0);
-		scale(th, "back_plumes", 1.6, 1.0);
 
+		// retour humain : les ailes se replient section par section (la main d'abord), se serrent dans le dos et se
+		// résorbent dans le feu ; les chaînes et les serres disparaissent
 		Bb.Anim thu = m.anim("transform_human", 1.5, "hold");
 		wings(thu, 0.0, idle());
+		wings(thu, 0.25, idle().hand(0, -20, -20).fan(-8, -3));
 		wings(thu, 0.6, fold());
-		wings(thu, 1.5, fold());
+		wings(thu, 1.5, fold().arm(-12, -48, -40));
+		scale(thu, "tail_h", 0.0, 1.0);
+		scale(thu, "tail_h", 0.8, 0.0);
 		for (String sd : new String[] {"r", "l"}) {
 			scale(thu, "wing_" + sd, 0.0, 1.0);
 			scale(thu, "wing_" + sd, 0.6, 0.85);
@@ -263,18 +286,17 @@ public final class Anims {
 			scale(thu, "talon_" + sd, 0.7, 1.0);
 			scale(thu, "talon_" + sd, 1.3, 0.0);
 		}
-		scale(thu, "back_plumes", 0.0, 1.0);
-		scale(thu, "back_plumes", 0.8, 0.0);
-		for (String b : new String[] {"crest_h"}) {
-			scale(thu, b, 0.0, 1.0);
-			scale(thu, b, 1.2, 0.0);
-		}
 
-		// vers le phénix complet : les ailes s'ouvrent en grand puis se dissolvent dans les flammes (le phénix prend le relais)
+		// vers le phénix complet : les ailes s'ouvrent en grand, battent une fois puis s'enroulent dans les flammes et se
+		// dissolvent (le phénix prend le relais dans le cocon)
 		Bb.Anim tf = m.anim("transform_full", 3.0, "hold");
 		wings(tf, 0.0, idle());
-		wings(tf, 0.6, spread().arm(-4, -10, 30).fan(8, 4));
-		wings(tf, 1.4, spread().arm(-6, -30, 46).fan(10, 5));
+		wings(tf, 0.45, spread().arm(-4, -10, 30).fan(8, 4));
+		wings(tf, 0.8, spread().arm(4, 30, 18).fore(2, 12, 0).fan(8, 4));
+		wings(tf, 1.15, spread().arm(-6, -30, 46).fan(10, 5));
+		wings(tf, 1.5, new W().arm(4, 40, -16).fore(0, 30, 0).hand(0, 20, 0).fan(-6, -2));
+		scale(tf, "tail_h", 0.0, 1.0);
+		scale(tf, "tail_h", 1.3, 0.0);
 		for (String sd : new String[] {"r", "l"}) {
 			scale(tf, "wing_" + sd, 0.0, 1.0);
 			scale(tf, "wing_" + sd, 1.2, 1.2);
@@ -480,6 +502,29 @@ public final class Anims {
 		bird(ps, 1.0, new B());
 		ps.key("neck_1", "rotation", 0, 0, 0, 0).key("neck_1", "rotation", 0.45, 18, 0, 0).key("neck_1", "rotation", 0.62, -12, 0, 0).key("neck_1", "rotation", 1.0, 0, 0, 0);
 		ps.key("jaw", "rotation", 0, 0, 0, 0).key("jaw", "rotation", 0.5, 26, 0, 0).key("jaw", "rotation", 0.8, 0, 0, 0);
+
+		// Ongle : ailes rabattues pendant la ruée, serre droite lancée en avant (doigts ouverts), cou tendu, cri à la
+		// lacération ; la serre balaie et les ailes s'ouvrent
+		Bb.Anim og = m.anim("ongle", 1.2, "once");
+		bird(og, 0, new B());
+		bird(og, 0.1, new B().arm(0, -30, 40).fan(6, 3));
+		bird(og, 0.22, new B().arm(0, -46, 4).fore(0, -16, -2).hand(0, -14, 0).fan(-10, -4));
+		bird(og, 0.78, new B().arm(0, -44, 6).fore(0, -16, -2).hand(0, -14, 0).fan(-10, -4));
+		bird(og, 0.9, new B().arm(0, 30, 34).fore(0, 10, -6).fan(12, 5));
+		bird(og, 1.2, new B());
+		og.key("leg_r", "rotation", 0, 0, 0, 0).key("leg_r", "rotation", 0.1, -30, 0, 0).key("leg_r", "rotation", 0.22, 78, 0, 0)
+				.key("leg_r", "rotation", 0.78, 74, 0, 0).key("leg_r", "rotation", 0.9, 46, 18, 0).key("leg_r", "rotation", 1.2, 0, 0, 0);
+		og.key("leg_l", "rotation", 0, 0, 0, 0).key("leg_l", "rotation", 0.22, -50, 0, 0).key("leg_l", "rotation", 0.78, -50, 0, 0)
+				.key("leg_l", "rotation", 1.2, 0, 0, 0);
+		for (String toe : new String[] {"toe_r_0", "toe_r_2"}) {     // doigts écartés : la serre s'ouvre
+			double sgn = toe.endsWith("0") ? 1 : -1;
+			og.key(toe, "rotation", 0, 0, 0, 0).key(toe, "rotation", 0.22, 0, 16 * sgn, 0).key(toe, "rotation", 0.9, 0, 22 * sgn, 0)
+					.key(toe, "rotation", 1.2, 0, 0, 0);
+		}
+		og.key("neck_1", "rotation", 0, 0, 0, 0).key("neck_1", "rotation", 0.22, -16, 0, 0).key("neck_1", "rotation", 0.9, 8, 0, 0)
+				.key("neck_1", "rotation", 1.2, 0, 0, 0);
+		og.key("jaw", "rotation", 0, 0, 0, 0).key("jaw", "rotation", 0.84, 0, 0, 0).key("jaw", "rotation", 0.92, 28, 0, 0)
+				.key("jaw", "rotation", 1.1, 0, 0, 0);
 
 		Bb.Anim rs = m.anim("regeneration_start", 0.5, "hold");
 		bird(rs, 0, new B());

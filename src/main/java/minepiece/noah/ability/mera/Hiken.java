@@ -195,10 +195,7 @@ final class Hiken {
 			f.pos = next;
 			f.travelled += step.length();
 		}
-		// sillage : le sol prend feu derrière le poing
-		if (f.age % 3 == 0) {
-			MeraTerrain.ignite(f.level, f.pos.add(0, -f.radius - 1, 0), f.radius * 0.6, 1, f.ownerPlayer);
-		}
+		// (refonte toon : plus de feu vanilla posé tout le long du sillage ; le sol brûle à l'impact)
 		if (f.age % 4 == 0) {
 			f.level.playSound(null, f.pos.x, f.pos.y, f.pos.z, SoundEvents.BLAZE_BURN, SoundSource.PLAYERS, 2.5F, 0.5F);
 		}

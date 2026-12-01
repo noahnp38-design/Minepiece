@@ -20,7 +20,7 @@ public class IceArmLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	private static final Identifier TEXTURE = MinePiece.id("textures/entity/ice_arm.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
 
-	/** Durées (ticks) : identiques à celles du serveur (PheasantBeak). */
+	/** Durées (ticks) : identiques à celles du serveur (ability/hie/HieArm). */
 	private static final float FREEZE_TICKS = 14.0F;
 	private static final float THAW_TICKS = 24.0F;
 

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_bambou_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.2993, -2.9283, 0], "scale": [0.7089, 0.7089, 0.7089]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.1497, -1.4641, 0], "scale": [0.3544, 0.3544, 0.3544]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.0694, -2.6355, 0], "scale": [0.638, 0.638, 0.638]}
+  }
+}

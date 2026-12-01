@@ -15,7 +15,7 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * Blocs du mod : le terrain gelé par l'Ice Age (Hie Hie no Mi) et la forge à sabre.
- * Le terrain gelé ne donne rien quand on le casse (il remplace temporairement le sol, voir IceAge).
+ * Le terrain gelé ne donne rien quand on le casse (il remplace temporairement le sol, voir ability/hie/HieIceAge).
  */
 public final class ModBlocks {
 	private ModBlocks() {}

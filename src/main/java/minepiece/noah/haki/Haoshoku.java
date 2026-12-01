@@ -13,12 +13,15 @@ import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.network.HakiEventPayload;
 import minepiece.noah.particle.ModParticles;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -26,15 +29,19 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Haki des Rois (touche L MAINTENUE) — capacité rare (voir HakiData), 1 seul niveau pour l'instant : « Éclairs du Roi ».
- * Tant que la touche est enfoncée : posture imposante, une première onde de pression, puis des éclairs noirs et rouges
- * jaillissent du joueur et frappent les ennemis autour de lui ; chaque ennemi touché s'évanouit (animations de KO), les
- * boss et les créatures trop puissantes résistent. L'énergie se vide tant que la touche est tenue ; relâcher (ou
- * épuiser son énergie) arrête l'attaque et lance la recharge.
+ * Tant que la touche est enfoncée : posture imposante, une onde de choc d'ouverture (front rouge au sol, poussière
+ * soulevée, sol qui se fissure sous les pieds, colonne de foudre vers le ciel), puis des éclairs noirs et rouges
+ * jaillissent du joueur, zèbrent l'air, tombent du ciel et frappent les ennemis autour de lui ; chaque ennemi touché
+ * s'évanouit (animations de KO), les boss et les créatures trop puissantes résistent. Une aura de flammes sombres
+ * entoure le corps et l'écran du lanceur se voile de noir et de rouge (côté client : HakiClientFx, HakiHud). L'énergie
+ * se vide tant que la touche est tenue ; relâcher (ou épuiser son énergie) arrête l'attaque et lance la recharge.
  *
  * (Code conservé pour les futurs niveaux, inaccessible tant que le Haki des Rois n'a qu'un niveau :)
  * - Libération de volonté : posture imposante (tête levée, torse bombé), la pression se forme puis une grande onde
@@ -53,11 +60,33 @@ public final class Haoshoku {
 
 	private record Hit(UUID target, long time) {}
 
+	/** Maintien de la touche L : début, sol fissuré sous le lanceur à l'ouverture. */
+	private static final class Hold {
+		final ServerLevel level;
+		final long start;
+		/** Point d'ouverture (centre de l'onde de choc et des fissures). */
+		Vec3 origin = Vec3.ZERO;
+		/** Fissures lumineuses au sol (modèle fx/haki_crack), null si le lanceur était en l'air. */
+		ZushiDisplay crack;
+		/** Blocs fissurés (voile de casse vanilla : aucun bloc n'est modifié) et leur stade 1..9. */
+		final List<BlockPos> cracked = new ArrayList<>();
+		final List<Integer> stages = new ArrayList<>();
+
+		Hold(ServerLevel level, long start) {
+			this.level = level;
+			this.start = start;
+		}
+	}
+
+	/** Fissures laissées par un maintien terminé : elles se referment à "at". */
+	private record Mend(Hold hold, long at) {}
+
 	private static final List<Pending> PENDING = new ArrayList<>();
 	private static final Map<UUID, Hit> LAST_HIT = new HashMap<>();
 	private static final List<Clash> CLASHES = new ArrayList<>();
-	/** Joueurs qui maintiennent la touche L : début du maintien. */
-	private static final Map<UUID, Long> HOLD = new HashMap<>();
+	/** Joueurs qui maintiennent la touche L. */
+	private static final Map<UUID, Hold> HOLD = new HashMap<>();
+	private static final List<Mend> MENDS = new ArrayList<>();
 
 	private Haoshoku() {}
 
@@ -82,18 +111,114 @@ public final class Haoshoku {
 		}
 		HakiManager.spend(p, cfg.kingStartCost);
 		ServerLevel level = (ServerLevel) p.level();
-		HOLD.put(p.getUUID(), level.getGameTime());
+		Hold hold = new Hold(level, level.getGameTime());
+		HOLD.put(p.getUUID(), hold);
 		HakiData.setFlag(p, HakiData.F_KING_HOLD, true);
 		HakiPose.set(p, HakiPose.KING_HOLD);
-		// la volonté se libère : onde de pression d'ouverture
+		open(p, level, hold, cfg);
+		p.sendSystemMessage(Component.literal("§4Haki des Rois"), true);
+	}
+
+	private static Vec3 chest(ServerPlayer p) {
+		return p.position().add(0, 1.3 * p.getBbHeight() / 1.8, 0);
+	}
+
+	/** Distance au torse où naissent les éclairs : ils ne traversent jamais la caméra du lanceur en 1re personne. */
+	private static final double BOLT_START = 1.0;
+
+	/** Départ d'un éclair qui va du torse vers "to" : décalé de BOLT_START dans sa direction. */
+	private static Vec3 away(Vec3 chest, Vec3 to) {
+		Vec3 d = to.subtract(chest);
+		double len = d.length();
+		return len < BOLT_START * 2.0 ? chest.add(d.scale(0.5)) : chest.add(d.scale(BOLT_START / len));
+	}
+
+	/**
+	 * La volonté se libère : onde de choc au sol qui soulève la poussière, gerbe d'éclairs noirs et rouges, colonne de
+	 * foudre vers le ciel, sol qui se fissure sous le lanceur, forte secousse.
+	 */
+	private static void open(ServerPlayer p, ServerLevel level, Hold hold, HakiConfig cfg) {
+		RandomSource r = level.getRandom();
 		Vec3 c = p.position();
-		HakiFx.ring(level, "haki_ring_pressure", c.add(0, 0.2, 0), 2.0, cfg.kingHoldRadius * 2.0, 14);
-		ZushiFx.circle(level, ModParticles.HAKI_PRESSURE, c.add(0, 0.5, 0), 2.0, 20, 0.0, 0.8, true);
-		ZushiFx.shake(level, c, cfg.kingHoldRadius * 1.5, 2, 10);
-		HakiFx.burst(level, c.add(0, 1.4, 0), 6, 4.5, 0.1);
+		Vec3 chest = chest(p);
+		double rad = cfg.kingHoldRadius;
+		hold.origin = c;
+		HakiFx.kingWave(level, c.add(0, 0.12, 0), 0.6, rad, 11);
+		HakiFx.dustRing(level, c, 1.6, 12);
+		HakiFx.kingBurst(level, chest, 10, 7.5, 0.11);
+		double top = Math.min(level.getMaxY() - 2.0, chest.y + 24 + r.nextDouble() * 6);
+		HakiFx.kingBolt(level, c.add(0, 2.4 * p.getBbHeight() / 1.8, 0),
+				new Vec3(chest.x + (r.nextDouble() - 0.5) * 5, top, chest.z + (r.nextDouble() - 0.5) * 5), 0.26, 7, 5, true);
+		crackGround(p, level, hold, cfg);
+		ZushiFx.shake(level, c, rad * 1.6, 3, 16);
 		level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_ROAR, SoundSource.PLAYERS, 1.0F, 0.55F);
 		level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2F, 0.5F);
-		p.sendSystemMessage(Component.literal("§4Haki des Rois"), true);
+		level.playSound(null, p.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.9F, 0.5F);
+		level.playSound(null, p.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1.0F, 0.6F);
+	}
+
+	/**
+	 * Le sol se fissure sous la pression : fissures incandescentes sous les pieds (modèle à plat), blocs alentour
+	 * craquelés (voile de casse vanilla, de plus en plus léger avec la distance) et éclats de terrain arrachés. Rien
+	 * n'est cassé : tout se referme peu après le relâchement.
+	 */
+	private static void crackGround(ServerPlayer p, ServerLevel level, Hold hold, HakiConfig cfg) {
+		if (!cfg.kingGroundCracks) {
+			return;
+		}
+		RandomSource r = level.getRandom();
+		Vec3 c = p.position();
+		BlockPos under = HakiFx.ground(level, c.x, c.y, c.z);
+		if (under == null) {
+			return;
+		}
+		BlockState ground = level.getBlockState(under);
+		VoxelShape shape = ground.getCollisionShape(level, under);
+		double top = under.getY() + (shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y));
+		if (c.y - top > 1.5) {
+			return;   // en l'air : pas de sol à fissurer
+		}
+		hold.crack = ZushiDisplay.create(level, "haki_crack", new Vec3(c.x, top + 0.03, c.z), r.nextFloat() * 360.0F, 0.0F, 0.5, 0.0, 1, 4.0F, true);
+		hold.crack.scaleTo(2.3, 0.0, 5);
+		for (int dx = -5; dx <= 5; dx++) {
+			for (int dz = -5; dz <= 5; dz++) {
+				double d = Math.sqrt(dx * dx + dz * dz);
+				if (d > 5.2 || r.nextDouble() > 1.15 - d / 5.0) {
+					continue;
+				}
+				BlockPos g = HakiFx.ground(level, c.x + dx, c.y, c.z + dz);
+				if (g == null) {
+					continue;
+				}
+				int stage = Mth.clamp(9 - (int) Math.round(d * 1.7) - r.nextInt(2), 1, 9);
+				level.destroyBlockProgress(crackId(g), g, stage);
+				hold.cracked.add(g);
+				hold.stages.add(stage);
+			}
+		}
+		// éclats du terrain arrachés autour de lui
+		for (int i = 0; i < 10; i++) {
+			double a = r.nextDouble() * Math.PI * 2, d = 1.2 + r.nextDouble() * 2.8;
+			HakiFx.dust(level, under, new Vec3(c.x + Math.cos(a) * d, top + 0.05, c.z + Math.sin(a) * d), 3);
+		}
+	}
+
+	/** Identifiant du voile de casse d'un bloc fissuré (hors de la plage des identifiants d'entités). */
+	private static int crackId(BlockPos pos) {
+		return 0x40000000 | (Long.hashCode(pos.asLong()) & 0x3FFFFFFF);
+	}
+
+	/** Referme les fissures d'un maintien terminé (dans le monde où il a commencé). */
+	private static void mend(Hold hold) {
+		for (BlockPos g : hold.cracked) {
+			hold.level.destroyBlockProgress(crackId(g), g, -1);
+		}
+		hold.cracked.clear();
+		hold.stages.clear();
+		if (hold.crack != null) {
+			hold.crack.remove();
+			hold.crack = null;
+		}
 	}
 
 	/** Touche L relâchée. */
@@ -102,42 +227,87 @@ public final class Haoshoku {
 	}
 
 	private static void stopHold(ServerPlayer p) {
-		if (HOLD.remove(p.getUUID()) == null) {
+		Hold hold = HOLD.remove(p.getUUID());
+		if (hold == null) {
 			return;
 		}
-		long now = p.level().getGameTime();
+		ServerLevel level = (ServerLevel) p.level();
+		long now = level.getGameTime();
 		HakiData.setFlag(p, HakiData.F_KING_HOLD, false);
 		// retour progressif à la posture normale (la pose imposante se relâche)
 		HakiPose.setAt(p, HakiPose.KING_ROAR, now - 20);
 		HakiManager.cooldown(p, HakiManager.CD_KING, HakiConfig.get().kingCooldown);
-		p.level().playSound(null, p.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8F, 0.5F);
+		level.playSound(null, p.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.8F, 0.5F);
+		// la pression retombe : derniers arcs autour du corps, le sol reste fissuré un instant
+		Vec3 chest = chest(p);
+		GoroFx.spare(level, p, 0.0, ModParticles.HAKI_ARC, false, chest.x, chest.y, chest.z, 6, 0.5, 0.7, 0.5, 0.0);
+		if (hold.crack != null || !hold.cracked.isEmpty()) {
+			MENDS.add(new Mend(hold, now + 30));
+		}
 	}
 
-	/** Maintien : salves d'éclairs noirs et rouges qui assomment les ennemis autour. */
-	private static void holdTick(ServerPlayer p, long start) {
+	/**
+	 * Maintien : éclairs noirs bordés de rouge, fins et nerveux, qui crépitent autour du corps, jaillissent vers le ciel,
+	 * zèbrent l'air et tombent du ciel ; à chaque salve, ils frappent et assomment les ennemis autour. (Les éclairs et
+	 * l'aura de flammes sombres sont dessinés côté client : voir HakiLightning et HakiClientFx.)
+	 */
+	private static void holdTick(ServerPlayer p, Hold hold) {
 		HakiConfig cfg = HakiConfig.get();
 		ServerLevel level = (ServerLevel) p.level();
 		long now = level.getGameTime();
-		long age = now - start;
+		long age = now - hold.start;
 		RandomSource r = level.getRandom();
-		Vec3 chest = p.position().add(0, 1.3 * p.getBbHeight() / 1.8, 0);
-		// aura : pression sombre, éclairs qui crépitent autour du corps
-		if (age % 2 == 0) {
-			ZushiFx.circle(level, ModParticles.HAKI_PRESSURE, p.position().add(0, 0.4, 0), 1.6 + r.nextDouble(), 4, 0.02, 0.4, true);
-			ZushiFx.send(level, ModParticles.HAKI_AURA, chest.x, chest.y, chest.z, 4, 0.5, 0.8, 0.5, 0.0);
+		Vec3 chest = chest(p);
+		Vec3 feet = p.position();
+		double rad = cfg.kingHoldRadius;
+		// front de l'onde d'ouverture : la poussière se soulève à son passage ; une seconde onde la suit
+		if (age >= 1 && age <= 10) {
+			HakiFx.dustRing(level, hold.origin, 0.6 + (rad - 0.6) * age / 11.0, 10 + (int) age);
 		}
-		if (age % 4 == 1) {
-			Vec3 dir = new Vec3(r.nextDouble() - 0.5, r.nextDouble() * 0.7, r.nextDouble() - 0.5).normalize();
-			HakiFx.bolt(level, chest, chest.add(dir.scale(2.5 + r.nextDouble() * 3.0)), 0.07, 3, 1);
+		if (age == 5) {
+			HakiFx.kingWave(level, hold.origin.add(0, 0.18, 0), 0.6, rad * 0.62, 12);
 		}
+		// les blocs fissurés le restent pendant un long maintien (le voile vanilla s'efface seul après 20 s)
+		if (age > 0 && age % 200 == 0) {
+			for (int i = 0; i < hold.cracked.size(); i++) {
+				level.destroyBlockProgress(crackId(hold.cracked.get(i)), hold.cracked.get(i), hold.stages.get(i));
+			}
+		}
+		// petits éclairs nerveux qui crépitent autour du corps, à chaque tick (ils naissent à un bloc de lui : jamais dans
+		// la caméra du lanceur)
+		for (int i = 0; i < 2; i++) {
+			Vec3 crackle = new Vec3(r.nextDouble() - 0.5, r.nextDouble() * 0.9 - 0.15, r.nextDouble() - 0.5).normalize();
+			HakiFx.kingBolt(level, chest.add(crackle.scale(BOLT_START * 1.5)), chest.add(crackle.scale(2.6 + r.nextDouble() * 2.8)), 0.055,
+					2 + r.nextInt(2), 1, false);
+		}
+		// grand éclair qui jaillit vers le haut et l'extérieur
+		if (age % 3 == 1) {
+			Vec3 dir = new Vec3(r.nextDouble() - 0.5, 0.35 + r.nextDouble() * 0.9, r.nextDouble() - 0.5).normalize();
+			HakiFx.kingBolt(level, chest.add(dir.scale(BOLT_START)), chest.add(dir.scale(6.0 + r.nextDouble() * 6.0)), 0.12, 4, 3, true);
+		}
+		// l'air est zébré de petits éclairs tout autour de lui
+		for (int i = 0; i < 2; i++) {
+			double a = r.nextDouble() * Math.PI * 2, d = 3.0 + r.nextDouble() * Math.max(1.0, rad * 0.6 - 3.0);
+			Vec3 from = new Vec3(feet.x + Math.cos(a) * d, feet.y + 0.5 + r.nextDouble() * 6.0, feet.z + Math.sin(a) * d);
+			Vec3 dir = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize();
+			HakiFx.kingBolt(level, from, from.add(dir.scale(1.6 + r.nextDouble() * 2.4)), 0.05 + r.nextDouble() * 0.03, 3, 1, true);
+		}
+		// battement : le sol pulse sous lui
 		if (age % 20 == 0) {
 			level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.6F, 0.5F);
+			if (age > 0) {
+				HakiFx.kingWave(level, feet.add(0, 0.14, 0), 0.5, 5.5, 8);
+				ZushiFx.shake(level, feet, 10.0, 1, 5);
+			}
+		}
+		// la foudre tombe du ciel autour de lui
+		if (age % cfg.kingSkyBoltInterval == cfg.kingSkyBoltInterval / 2) {
+			skyStrike(level, feet, rad);
 		}
 		if (age % cfg.kingBoltInterval != 0) {
 			return;
 		}
 		// cibles : ennemis les plus proches dans le rayon, pas encore évanouis
-		double rad = cfg.kingHoldRadius;
 		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(rad),
 				e -> e != p && e.isAlive() && !e.isSpectator() && !HakiKo.isKo(e) && e.distanceToSqr(p) <= rad * rad
 						&& !(e instanceof net.minecraft.world.entity.decoration.ArmorStand));
@@ -154,19 +324,50 @@ public final class Haoshoku {
 			// personne : les éclairs frappent le sol autour
 			double a = r.nextDouble() * Math.PI * 2, d = 4 + r.nextDouble() * (rad - 4);
 			Vec3 g = p.position().add(Math.cos(a) * d, 0.1, Math.sin(a) * d);
-			HakiFx.bolt(level, chest, g, 0.12, 4, 2);
-			ZushiFx.send(level, ModParticles.HAKI_DISCHARGE, g.x, g.y + 0.3, g.z, 1, 0, 0, 0, 0);
+			HakiFx.kingBolt(level, away(chest, g), g, 0.12, 4, 2, true);
+			sparks(level, g.add(0, 0.15, 0), 4, 1.3);
+			BlockPos gb = HakiFx.ground(level, g.x, g.y, g.z);
+			if (gb != null) {
+				HakiFx.dust(level, gb, g, 4);
+			}
 		}
 		level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.5F, 1.4F + r.nextFloat() * 0.4F);
+	}
+
+	/** Étincelles d'impact : courts éclats d'éclair qui giclent du point touché, plutôt vers le haut. */
+	private static void sparks(ServerLevel level, Vec3 at, int count, double reach) {
+		RandomSource r = level.getRandom();
+		for (int i = 0; i < count; i++) {
+			Vec3 dir = new Vec3(r.nextDouble() - 0.5, r.nextDouble() * 0.9 - 0.1, r.nextDouble() - 0.5).normalize();
+			HakiFx.kingBolt(level, at, at.add(dir.scale(reach * (0.5 + r.nextDouble() * 0.6))), 0.045, 2, 0, true);
+		}
+	}
+
+	/** Un grand éclair tombe du ciel sur le sol autour du lanceur (effet seul : ce sont les salves qui assomment). */
+	private static void skyStrike(ServerLevel level, Vec3 feet, double rad) {
+		RandomSource r = level.getRandom();
+		double a = r.nextDouble() * Math.PI * 2, d = 4.0 + r.nextDouble() * Math.max(1.0, rad * 0.75 - 4.0);
+		double x = feet.x + Math.cos(a) * d, z = feet.z + Math.sin(a) * d;
+		BlockPos g = HakiFx.ground(level, x, feet.y, z);
+		Vec3 hit = new Vec3(x, g == null ? feet.y : g.getY() + 1.0, z);
+		Vec3 sky = new Vec3(x + (r.nextDouble() - 0.5) * 10, Math.min(level.getMaxY() - 2.0, hit.y + 22 + r.nextDouble() * 8),
+				z + (r.nextDouble() - 0.5) * 10);
+		HakiFx.kingBolt(level, sky, hit, 0.30, 5, 4, true);
+		sparks(level, hit.add(0, 0.15, 0), 6, 2.2);
+		HakiFx.kingWave(level, hit.add(0, 0.1, 0), 0.3, 2.6, 6);
+		if (g != null) {
+			HakiFx.dust(level, g, hit, 8);
+		}
+		ZushiFx.shake(level, hit, 12.0, 1, 5);
+		level.playSound(null, hit.x, hit.y, hit.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.7F, 0.55F + r.nextFloat() * 0.3F);
 	}
 
 	/** Un éclair du Roi frappe une cible : les faibles s'évanouissent, les puissants résistent. */
 	private static void strike(ServerPlayer p, ServerLevel level, Vec3 from, LivingEntity e) {
 		HakiConfig cfg = HakiConfig.get();
 		Vec3 c = e.position().add(0, e.getBbHeight() * 0.55, 0);
-		HakiFx.bolt(level, from, c, 0.14, 4, 2);
-		ZushiFx.send(level, ModParticles.HAKI_DISCHARGE, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-		ZushiFx.send(level, ModParticles.HAKI_ARC, c.x, c.y, c.z, 4, 0.3, 0.4, 0.3, 0.0);
+		HakiFx.kingBolt(level, away(from, c), c, 0.14, 4, 2, true);
+		sparks(level, c, 5, 1.4);
 		if (e instanceof ServerPlayer tp) {
 			ServerPlayNetworking.send(tp, new HakiEventPayload(HakiEventPayload.PRESSURE, 1));
 			int other = HakiData.mastery(tp, HakiData.ARM) + HakiData.mastery(tp, HakiData.OBS);
@@ -253,8 +454,15 @@ public final class Haoshoku {
 			}
 		}
 		CLASHES.removeIf(c -> !c.tick());
-		for (Iterator<Map.Entry<UUID, Long>> it = HOLD.entrySet().iterator(); it.hasNext();) {
-			Map.Entry<UUID, Long> en = it.next();
+		for (Iterator<Mend> it = MENDS.iterator(); it.hasNext();) {
+			Mend m = it.next();
+			if (m.hold().level.getGameTime() >= m.at()) {
+				mend(m.hold());
+				it.remove();
+			}
+		}
+		for (Iterator<Map.Entry<UUID, Hold>> it = HOLD.entrySet().iterator(); it.hasNext();) {
+			Map.Entry<UUID, Hold> en = it.next();
 			ServerPlayer p = server.getPlayerList().getPlayer(en.getKey());
 			if (p == null) {
 				it.remove();
@@ -366,7 +574,10 @@ public final class Haoshoku {
 	}
 
 	static void forget(ServerPlayer p) {
-		HOLD.remove(p.getUUID());
+		Hold hold = HOLD.remove(p.getUUID());
+		if (hold != null) {
+			mend(hold);
+		}
 		LAST_HIT.remove(p.getUUID());
 		PENDING.removeIf(pd -> pd.player() == p);
 	}
@@ -377,6 +588,15 @@ public final class Haoshoku {
 		}
 		CLASHES.clear();
 		PENDING.clear();
+		for (Mend m : MENDS) {
+			mend(m.hold());
+		}
+		MENDS.clear();
+		for (Hold hold : HOLD.values()) {
+			if (hold.crack != null) {
+				hold.crack.remove();
+			}
+		}
 		HOLD.clear();
 		LAST_HIT.clear();
 	}

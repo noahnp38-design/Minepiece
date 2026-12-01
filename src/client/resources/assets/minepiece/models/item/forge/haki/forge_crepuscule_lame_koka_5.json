@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_crepuscule_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_crepuscule_koka_5",
+  "particle": "minepiece:item/haki/forge_crepuscule_koka_5"
+ }
+}

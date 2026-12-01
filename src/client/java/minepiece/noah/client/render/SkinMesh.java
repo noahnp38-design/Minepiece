@@ -36,6 +36,20 @@ public final class SkinMesh {
 		return build(true);
 	}
 
+	/** Le même maillage avec des bras fins (3 pixels de large, UV du skin « slim » vanilla), même point d'attache. */
+	public static MeshDefinition createSlim() {
+		MeshDefinition mesh = build(true);
+		PartDefinition root = mesh.getRoot();
+		CubeDeformation outer = new CubeDeformation(0.25F);
+		root.addOrReplaceChild("right_arm", CubeListBuilder.create()
+				.texOffs(40, 16).addBox(-2.0F, -2.0F, -2.0F, 3.0F, 12.0F, 4.0F)
+				.texOffs(40, 32).addBox(-2.0F, -2.0F, -2.0F, 3.0F, 12.0F, 4.0F, outer), PartPose.offset(-5.0F, 2.0F, 0.0F));
+		root.addOrReplaceChild("left_arm", CubeListBuilder.create()
+				.texOffs(32, 48).addBox(-1.0F, -2.0F, -2.0F, 3.0F, 12.0F, 4.0F)
+				.texOffs(48, 48).addBox(-1.0F, -2.0F, -2.0F, 3.0F, 12.0F, 4.0F, outer), PartPose.offset(5.0F, 2.0F, 0.0F));
+		return mesh;
+	}
+
 	/** Le même squelette sans aucun cube : base des modèles d'accessoires. */
 	public static MeshDefinition skeleton() {
 		return build(false);

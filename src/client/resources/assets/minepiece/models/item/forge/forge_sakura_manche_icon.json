@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_sakura_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.7005, 18.3796, 0], "scale": [1.5827, 1.5827, 1.5827]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.8502, 9.1898, 0], "scale": [0.7914, 0.7914, 0.7914]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.9304, 16.5416, 0], "scale": [1.4245, 1.4245, 1.4245]}
+  }
+}

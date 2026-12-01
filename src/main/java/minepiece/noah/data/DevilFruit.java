@@ -9,10 +9,10 @@ import net.minecraft.network.codec.StreamCodec;
 public enum DevilFruit {
 	HIE_HIE_NO_MI(
 			"Hie Hie no Mi",
-			"Fruit de la Glace : la glace se forme sous tes pas sur l'eau.",
-			new String[] {"Ice Time", "Pheasant Beak", "Ice Age"},
-			new int[] {200, 160, 600}, // temps de recharge en ticks (20 ticks = 1 s)  ; Ice Age : réglable dans config/minepiece-ice-age.json
-			true // Logia : invulnérable aux attaques physiques
+			"Fruit de la Glace (Logia, Aokiji) : ton corps est de glace, les coups sans Haki le brisent en éclats qui se ressoudent aussitôt ; l'eau gèle sous tes pas. Quatre techniques : W Ice Block : Partisan, X Ice Time, C Pheasant Beak (maintenir), V Ice Age. Avec le Haki de l'Armement, ta glace devient noire et frappe plus fort.",
+			new String[] {"Ice Block : Partisan", "Ice Time", "Pheasant Beak", "Ice Age"},
+			new int[] {160, 240, 200, 600}, // W 8 s, X 12 s, C 10 s (à l'envol), V 30 s (au départ de l'onde ; réglable dans config/minepiece-ice-age.json)
+			true // Logia : invulnérable aux attaques physiques (corps de glace : HieAbilities.shatter)
 	),
 	MERA_MERA_NO_MI(
 			"Mera Mera no Mi",
@@ -23,58 +23,58 @@ public enum DevilFruit {
 	),
 	SUKE_SUKE_NO_MI(
 			"Suke Suke no Mi",
-			"Fruit de l'Invisibilité (Paramécia) : furtivité et assassinat.",
-			new String[] {"Disparition totale", "Frappe fantôme", "Voile invisible"},
-			new int[] {500, 240, 900}, // 25 s, 12 s, 45 s
+			"Fruit de la Transparence (Paramécia) : tu deviens totalement invisible aux yeux des autres (toi, tu te vois un peu transparent) ; seul le Haki de l'Observation révèle ta silhouette. Quatre techniques : W Disparition (réappuyer pour réapparaître), X Coup fantôme, C Lame transparente, V Massacre invisible. Tes coups portés pendant la Disparition font +40 % de dégâts.",
+			new String[] {"Disparition", "Coup fantôme", "Lame transparente", "Massacre invisible"},
+			new int[] {300, 160, 200, 900}, // W 15 s (après la réapparition), X 8 s, C 10 s, V 45 s
 			false
 	),
 	BOMU_BOMU_NO_MI(
 			"Bomu Bomu no Mi",
-			"Fruit de l'Explosion (Paramécia) : ton corps est explosif, tu es immunisé à tes propres explosions et tes coups explosent.",
-			new String[] {"Bomu Shot", "Bomu Bash", "Bomu Graviton"},
-			new int[] {160, 300, 700}, // 8 s, 15 s, 35 s
+			"Fruit de l'Explosion (Paramécia, Mr. 5) : ton corps est explosif, tu es immunisé à tes propres explosions et tes coups de poing explosent. Quatre techniques : W Nose Fancy Cannon, X Breeze Breath Bomb, C Bomu Kick, V Kibaku (charge puis explosion de tout le corps). Avec le Haki de l'Armement, tes bombes deviennent noires et frappent plus fort.",
+			new String[] {"Nose Fancy Cannon", "Breeze Breath Bomb", "Bomu Kick", "Kibaku"},
+			new int[] {120, 240, 200, 1000}, // W 6 s, X 12 s, C 10 s, V 50 s (à l'explosion) ; dégâts et blocs : config/minepiece-bomu.json
 			false
 	),
 	SUPA_SUPA_NO_MI(
 			"Supa Supa no Mi",
-			"Fruit Tailladant (Paramécia) : ton corps devient acier, tes membres des lames. Passif : -30 % de dégâts physiques, +2 en mêlée.",
-			new String[] {"Sparkling Daisy", "Spiral Hollow", "Atomic Spada"},
-			new int[] {160, 240, 400}, // 8 s, 12 s, 20 s
+			"Fruit Tailladant (Paramécia, Daz Bones / Mr. 1) : n'importe quelle partie de ton corps devient une lame d'acier. Quatre techniques : W Spider (garde, corps d'acier ; réappuyer pour sortir), X Sparkling Daisy, C Atomic Spar, V Spiral Hollow. Avec le Haki de l'Armement, tes lames deviennent noires et frappent plus fort.",
+			new String[] {"Spider", "Sparkling Daisy", "Atomic Spar", "Spiral Hollow"},
+			new int[] {360, 200, 360, 320}, // W 18 s (à la fin de la garde), X 10 s, C 18 s, V 16 s ; dégâts et blocs : config/minepiece-supa.json
 			false
 	),
 	USHI_USHI_NO_MI(
 			"Ushi Ushi no Mi, modèle Girafe",
-			"Fruit Zoan (Kaku) : transforme-toi en hybride puis en girafe complète (V : forme suivante, B : forme humaine).",
-			new String[] {"Rankyaku", "Bigan", "Kirin Roundabout"},
-			new int[] {120, 200, 440}, // 6 s, 10 s, 22 s
+			"Fruit Zoan (Kaku) : forme hybride au long cou et au museau carré, puis girafe complète (B : forme suivante, humain -> hybride -> girafe -> humain). Quatre techniques de Kaku : W Rankyaku « Sen » (toutes les formes), X Kyoku Bigan « Kirimanjaro », C Henchikirin, V Rankyaku « Amane Dachi ». Avec le Haki de l'Armement, le museau, le cou, les sabots et les lames deviennent noirs et frappent plus fort.",
+			new String[] {"Rankyaku « Sen »", "Kirimanjaro", "Henchikirin", "Amane Dachi"},
+			new int[] {100, 240, 280, 600}, // W 5 s, X 12 s, C 14 s, V 30 s ; dégâts : config/minepiece-ushi.json
 			false
 	),
 	ZUSHI_ZUSHI_NO_MI(
 			"Zushi Zushi no Mi",
-			"Fruit de la Gravité (Paramécia, Fujitora) : soulève le terrain, écrase tout autour de toi et fais tomber des météorites.",
-			new String[] {"Plateforme gravitationnelle", "Écrasement gravitationnel", "Météorite gravitationnelle"},
-			new int[] {300, 400, 900}, // 15 s (après l'atterrissage), 20 s, 45 s (après le lancement) ; réglages : config/minepiece-zushi.json
+			"Fruit de la Gravité (Paramécia, Fujitora) : soulève le terrain, écrase tout autour de toi, fais léviter tes ennemis et tomber des météorites.",
+			new String[] {"Plateforme gravitationnelle", "Écrasement gravitationnel", "Météorite gravitationnelle", "Lévitation gravitationnelle"},
+			new int[] {300, 400, 900, 600}, // 15 s (après l'atterrissage), 20 s, 45 s (après le lancement), 30 s ; réglages : config/minepiece-zushi.json
 			false
 	),
 	GORO_GORO_NO_MI(
 			"Goro Goro no Mi",
-			"Fruit de la Foudre (Logia, Ener) : deviens la foudre, invoque des orages et réanime-toi une fois par vie (Défibrillateur).",
-			new String[] {"Sango", "El Thor", "Raigo"},
-			new int[] {120, 500, 1500}, // 6 s (après le lancer), 25 s, 75 s (après le lancement) ; réglages : config/minepiece-goro.json
+			"Fruit de la Foudre (Logia, Ener) : deviens la foudre, invoque des orages et réanime-toi une fois par vie (Défibrillateur). Quatre techniques : W Sango (maintenir), X El Thor, C Mamaragan (un orage frappe la zone autour de toi d'une pluie d'éclairs), V Raigo (maintenir).",
+			new String[] {"Sango", "El Thor", "Mamaragan", "Raigo"},
+			new int[] {120, 500, 600, 1500}, // W 6 s (après le lancer), X 25 s, C 30 s, V 75 s (après le lancement) ; réglages : config/minepiece-goro.json
 			true
 	),
 	ISHI_ISHI_NO_MI(
 			"Ishi Ishi no Mi",
-			"Fruit de la Pierre (Paramécia, Pica) : fais surgir des pics du sol, change ton bras en poing de pierre et fusionne avec la roche pour devenir un titan.",
-			new String[] {"Éruption rocheuse", "Poing colossal", "Titan de pierre"},
-			new int[] {140, 260, 1200}, // 7 s, 13 s, 60 s (après l'effondrement du titan) ; réglages : config/minepiece-ishi.json
+			"Fruit de la Pierre (Paramécia, Pica) : fais surgir des pics du sol, change ton bras en poing de pierre et fusionne avec la roche pour devenir un titan, ou fais surgir deux mains de pierre qui écrasent ta cible.",
+			new String[] {"Éruption rocheuse", "Poing colossal", "Titan de pierre", "Mains de pierre"},
+			new int[] {140, 260, 1200, 360}, // 7 s, 13 s, 60 s (après l'effondrement du titan), 18 s ; réglages : config/minepiece-ishi.json
 			false
 	),
 	BARA_BARA_NO_MI(
 			"Bara Bara no Mi",
-			"Fruit du Démembrement (Paramécia, Baggy) : sépare ton corps en morceaux et contrôle-les. Passif : insensible aux lames (sauf Haki de l'Armement). Deux pages de techniques.",
-			new String[] {"Poing fusée", "Rafale de membres", "Corps morcelé", "Bara Bara Festival", "Bara Bara Car", "Tornade Bara Bara"},
-			new int[] {100, 240, 400, 360, 300, 900}, // réglages, dégâts et niveaux de déblocage : config/minepiece-bara.json
+			"Fruit du Démembrement (Paramécia, Baggy le Clown) : sépare ton corps en morceaux et contrôle-les. Passif : insensible aux lames (sauf Haki de l'Armement). Quatre techniques : W Poing fusée, X Bara Bara Festival (rafale des bras puis tout le corps), C Corps morcelé (vole et percute, C pour te rassembler), V Tornade Bara Bara (ultime).",
+			new String[] {"Poing fusée", "Bara Bara Festival", "Corps morcelé", "Tornade Bara Bara"},
+			new int[] {100, 320, 400, 900}, // W 5 s, X 16 s, C 20 s (après le rassemblement), V 45 s ; réglages : config/minepiece-bara.json
 			false
 	),
 	GURA_GURA_NO_MI(
@@ -86,9 +86,9 @@ public enum DevilFruit {
 	),
 	TORI_TORI_NO_MI_PHOENIX(
 			"Tori Tori no Mi, modèle Phénix",
-			"Fruit Zoan mythique (Marco) : forme hybride puis phénix complet aux flammes bleues (V : forme suivante, B : forme humaine). Vol, régénération par les flammes bleues. Techniques : Blue Bird, Hoo-in, Tempête du Phénix.",
-			new String[] {"Blue Bird", "Hoo-in", "Tempête du Phénix"},
-			new int[] {50, 240, 400}, // affichage ; valeurs réelles (selon la maîtrise) : config/minepiece-phoenix.json
+			"Fruit Zoan mythique (Marco) : forme hybride puis phénix complet aux flammes bleues (B : forme suivante, humain -> hybride -> phénix -> humain). Vol, régénération par les flammes bleues. Quatre techniques : W Blue Bird, X Hoo-in, C Tempête du Phénix, V Ongle (griffe de grue).",
+			new String[] {"Blue Bird", "Hoo-in", "Tempête du Phénix", "Ongle"},
+			new int[] {50, 240, 400, 160}, // affichage ; valeurs réelles (selon la maîtrise) : config/minepiece-phoenix.json
 			false
 	),
 	MOKU_MOKU_NO_MI(
@@ -100,16 +100,38 @@ public enum DevilFruit {
 	),
 	YAMI_YAMI_NO_MI(
 			"Yami Yami no Mi",
-			"Fruit des Ténèbres (Logia, Barbe Noire) : les ténèbres engloutissent tout, même les pouvoirs des autres fruits. Pas d'intangibilité : ton corps attire la douleur, mais tes coups touchent les Logia et scellent le fruit de l'adversaire. Techniques : W Kurouzu, C Liberation, V Black World (X : à venir).",
-			new String[] {"Kurouzu", "(à venir)", "Liberation", "Black World"},
-			new int[] {140, 0, 240, 1200}, // W 7 s, X vide (à venir), C 12 s, V 60 s (affichage) ; valeurs réelles : config/minepiece-yami.json
+			"Fruit des Ténèbres (Logia, Barbe Noire) : les ténèbres engloutissent tout, même les pouvoirs des autres fruits. Pas d'intangibilité : ton corps attire la douleur, mais tes coups touchent les Logia et scellent le fruit de l'adversaire. Quatre techniques : W Kurouzu, X Black Hole (maintenir : la marée de ténèbres engloutit le terrain, les arbres et les créatures et remplit ta réserve), C Tornade des Ténèbres (libère la réserve), V Soleil Noir (ultime : maintenir pour le faire grossir, relâcher pour le lancer).",
+			new String[] {"Kurouzu", "Black Hole", "Tornade des Ténèbres", "Soleil Noir"},
+			new int[] {140, 300, 400, 1200}, // W 7 s, X 15 s (après le retrait), C 20 s (Tornade), V 60 s (Soleil Noir, ultime) (affichage) ; valeurs réelles : config/minepiece-yami.json
 			false // Logia singulier : AUCUNE intangibilité (voir isLogiaType)
+	),
+	MOCHI_MOCHI_NO_MI(
+			"Mochi Mochi no Mi",
+			"Fruit du Mochi (Paramécia spécial, Charlotte Katakuri) : ton corps est de mochi, une matière blanche, élastique et collante ; les coups sans Haki passent par un trou qui s'ouvre dans ton corps, comme un Logia. Quatre techniques : W Poing de Mochi, X Rivière de Mochi, C Fusillade de Mochi, V Buzz Cut Mochi. Avec le Haki de l'Armement, les poings et les masses de mochi deviennent noirs et frappent plus fort.",
+			new String[] {"Poing de Mochi", "Rivière de Mochi", "Fusillade de Mochi", "Buzz Cut Mochi"},
+			new int[] {160, 260, 900, 340}, // W 8 s, X 13 s, C 45 s, V 17 s
+			true // protection Logia (voir LogiaProtection, MochiAbilities.hole)
+	),
+	SORU_SORU_NO_MI(
+			"Soru Soru no Mi",
+			"Fruit de l'Âme (Paramécia, Charlotte Linlin / Big Mom) : tes homies t'accompagnent, Prometheus le soleil de feu et Zeus le nuage d'orage. Deux kits, à changer avec R. Kit Prometheus : W Heavenly Fire, X Vague de flammes, C Charge solaire, V Soleil Ardent (reste appuyé : Prometheus crache un énorme laser de feu qui suit ton viseur, relâche pour l'arrêter). Kit Zeus : W Nuage de Zeus (Zeus grossit, tu montes dessus et tu voles en le dirigeant ; W pour descendre), X Thunder Lance, C Zeus Breeze, V Raitei. Avec le Haki de l'Armement, tes attaques frappent plus fort.",
+			new String[] {"Heavenly Fire", "Vague de flammes", "Charge solaire", "Soleil Ardent",
+					"Nuage de Zeus", "Thunder Lance", "Zeus Breeze", "Raitei"},
+			new int[] {140, 220, 360, 1000, 160, 220, 400, 1000}, // Prometheus : W 7 s, X 11 s, C 18 s, V 50 s ; Zeus : W 8 s (après la descente), X 11 s, C 20 s, V 50 s
+			false
+	),
+	DOKU_DOKU_NO_MI(
+			"Doku Doku no Mi",
+			"Fruit du Poison (Paramécia, Magellan) : ton corps produit du poison violet qui coule et fume. Passif : immunisé au poison, au Wither, à la faim et à la nausée ; tes coups de poing empoisonnent et qui te frappe au corps à corps sans Haki de l'Armement s'empoisonne. Quatre techniques : W Chloro Ball (trois boules de poison qui éclatent en flaques), X Souffle (un torrent de poison qui retombe en nuage toxique), C Hydra (maintenir : une, deux puis trois têtes de dragon sortent de ton dos ; relâche pour qu'elles mordent), V Venom Demon (transformation de 30 s : un démon de venin se dresse derrière toi, tes attaques passent au rouge, frappent plus fort et plus large et se rechargent plus vite ; V pour revenir).",
+			new String[] {"Chloro Ball", "Souffle de poison", "Hydra", "Venom Demon"},
+			new int[] {120, 260, 300, 1200}, // W 6 s, X 13 s, C 15 s (au départ des têtes), V 60 s (à la fin de la transformation) ; -30 % pendant le Venom Demon (W, X, C)
+			false
 	);
 
 	/** Techniques par page (touches W / X / V). */
 	public static final int ABILITY_COUNT = 3;
-	/** Nombre maximal de techniques d'un fruit (2 pages). */
-	public static final int MAX_ABILITIES = 6;
+	/** Nombre maximal de techniques d'un fruit (2 pages, ou 2 kits de 4 pour le Soru Soru no Mi). */
+	public static final int MAX_ABILITIES = 8;
 	public static final Codec<DevilFruit> CODEC = EnumCodecs.of(DevilFruit.class);
 	public static final StreamCodec<ByteBuf, DevilFruit> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
@@ -133,12 +155,10 @@ public enum DevilFruit {
 	public int cooldownTicks(int slot) { return cooldowns[slot]; }
 	/** Nombre de techniques (3, ou 6 sur deux pages). */
 	public int abilityCount() { return abilityNames.length; }
-	/** Techniques affichées par page : 4 (W, X, C, V) pour les Gura Gura, Mera Mera et Moku Moku no Mi, 3 (W, X, C) pour les autres fruits. */
-	public int perPage() {
-		return this == GURA_GURA_NO_MI || this == MERA_MERA_NO_MI || this == MOKU_MOKU_NO_MI || this == YAMI_YAMI_NO_MI ? 4 : ABILITY_COUNT;
-	}
-	/** Nombre de pages de techniques. */
-	public int pages() { return (abilityNames.length + perPage() - 1) / perPage(); }
+	/** Techniques par page : 4 pour tous les fruits (W, X, C, V) ; au-delà, page 2 (touche R). */
+	public int perPage() { return 4; }
+	/** Nombre de pages de techniques (le Soru a 2 kits de 4 sur une seule page : R y change de kit). */
+	public int pages() { return this == SORU_SORU_NO_MI ? 1 : (abilityNames.length + perPage() - 1) / perPage(); }
 	/** Vrai si le corps du fruit est intangible (Logia : les attaques physiques le traversent). */
 	public boolean isLogia() { return logia; }
 	/** Type affiché : Logia, y compris le Yami Yami no Mi, Logia singulier qui n'a pas d'intangibilité. */

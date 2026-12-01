@@ -14,10 +14,11 @@ import net.minecraft.util.RandomSource;
  * - DISCHARGE : impulsion qui s'agrandit d'un coup ; AURA : petits arcs autour des membres ;
  * - PRESSURE : volute sombre translucide qui tourne et s'étale (distorsion de l'air) ;
  * - DARK : énergie sombre qui dérive (activation de l'Armement) ;
- * - GHOST : silhouette fantôme qui s'efface (traînée d'esquive, Vision du futur).
+ * - GHOST : silhouette fantôme qui s'efface (traînée d'esquive, Vision du futur) ;
+ * - FLAME : flamme sombre de l'aura du Haki des Rois (cœur noir, liseré rouge), qui monte et s'effiloche.
  */
 public class HakiParticle extends SingleQuadParticle {
-	enum Kind { BOLT, ARC, DISCHARGE, AURA, CLASH, PRESSURE, DARK, GHOST }
+	enum Kind { BOLT, ARC, DISCHARGE, AURA, CLASH, PRESSURE, DARK, GHOST, FLAME }
 
 	private final Kind kind;
 	private final SpriteSet sprites;
@@ -43,12 +44,17 @@ public class HakiParticle extends SingleQuadParticle {
 			case AURA -> { this.lifetime = 2 + this.random.nextInt(3); this.baseSize = 0.12F + r * 0.14F; this.friction = 0.8F; }
 			case PRESSURE -> { this.lifetime = 14 + this.random.nextInt(8); this.baseSize = 0.8F + r * 0.6F; this.friction = 0.92F; }
 			case DARK -> { this.lifetime = 12 + this.random.nextInt(10); this.baseSize = 0.08F + r * 0.08F; this.friction = 0.9F; }
+			case FLAME -> { this.lifetime = 9 + this.random.nextInt(7); this.baseSize = 0.16F + r * 0.15F; this.friction = 0.96F; }
 			default -> { this.lifetime = 16; this.baseSize = 1.0F; this.friction = 0.0F; this.xd = 0; this.yd = 0; this.zd = 0; }
 		}
 		this.quadSize = this.baseSize;
-		this.roll = kind == Kind.GHOST ? 0.0F : this.random.nextFloat() * 6.2832F;
+		this.roll = kind == Kind.GHOST ? 0.0F : kind == Kind.FLAME ? (this.random.nextFloat() - 0.5F) * 0.5F : this.random.nextFloat() * 6.2832F;
 		this.oRoll = this.roll;
 		this.setColor(1.0F, 1.0F, 1.0F);
+		if (kind == Kind.FLAME) {
+			this.setSpriteFromAge(sprites);   // la flamme naît entière puis s'effiloche
+			this.alpha = 0.5F;
+		}
 	}
 
 	@Override
@@ -78,6 +84,12 @@ public class HakiParticle extends SingleQuadParticle {
 				this.alpha = (1.0F - life) * 0.8F;
 			}
 			case DARK -> this.alpha = 1.0F - life * life;
+			case FLAME -> {
+				// monte en s'étirant puis se dissipe, sans tourner sur elle-même
+				this.yd += 0.004;
+				this.quadSize = this.baseSize * (0.8F + 0.5F * (float) Math.sin(life * Math.PI));
+				this.alpha = life < 0.15F ? 0.5F + life / 0.3F : 1.0F - Math.max(0.0F, (life - 0.6F) / 0.4F) * 0.85F;
+			}
 			default -> this.alpha = (1.0F - life) * 0.9F;
 		}
 	}
@@ -153,6 +165,12 @@ public class HakiParticle extends SingleQuadParticle {
 	public static final class Ghost extends Base {
 		public Ghost(SpriteSet s) {
 			super(s, Kind.GHOST);
+		}
+	}
+
+	public static final class Flame extends Base {
+		public Flame(SpriteSet s) {
+			super(s, Kind.FLAME);
 		}
 	}
 }

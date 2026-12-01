@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import minepiece.noah.data.ModAttachments;
+import minepiece.noah.network.HakiBoltPayload;
 import minepiece.noah.network.HakiEventPayload;
 import minepiece.noah.network.HakiKeyPayload;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -53,6 +54,7 @@ public final class HakiManager {
 		Busoshoku.init();
 		PayloadTypeRegistry.serverboundPlay().register(HakiKeyPayload.TYPE, HakiKeyPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HakiEventPayload.TYPE, HakiEventPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(HakiBoltPayload.TYPE, HakiBoltPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(HakiKeyPayload.TYPE, (payload, context) -> key(context.player(), payload.action(), payload.dir()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);

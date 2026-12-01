@@ -149,9 +149,9 @@ public class IshiLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		float pitch = 0.0F;
 		float yaw = 0.0F;
 		// balancement de la marche
-		float amp = Math.min(1.0F, walkSpeed * 1.4F);
-		y += (float) Math.abs(Math.sin(walkPos * 0.42F)) * 0.05F * amp;
-		x += (float) Math.cos(walkPos * 0.42F) * 0.03F * amp;
+		float amp = Math.min(1.0F, walkSpeed * 2.2F);
+		y += (float) Math.abs(Math.sin(walkPos * IshiAnim.TITAN_STRIDE)) * 0.07F * amp;
+		x += (float) Math.cos(walkPos * IshiAnim.TITAN_STRIDE) * 0.04F * amp;
 		if (v.titanPhase() == IshiAnim.PHASE_FORM && v.titanTime() < IshiAnim.FORM_END) {
 			// le bras sort du sol en même temps que le corps
 			y -= 0.9F * (1.0F - IshiAnim.smooth((ms.form - 0.6F) / 0.4F));

@@ -12,6 +12,8 @@ public final class IshiAnim {
 	public static final int FIST = 2;
 	public static final int TITAN_ERUPT = 3;
 	public static final int TITAN_PUNCH = 4;
+	/** V : Mains de pierre (pose des bras tendus ; la fin est donnée par le serveur, qui retire l'action). */
+	public static final int HANDS = 5;
 
 	// ---- W : bras levé (0-8), main tendue vers le sol, tremblement et fissures (8-22), éruption à 22
 	public static final int ERUPT_RAISE = 8;
@@ -33,6 +35,9 @@ public final class IshiAnim {
 	public static final int TITAN_STRIKE = 18;
 	public static final int TITAN_IMPACT = 17;
 	public static final int TITAN_PUNCH_TOTAL = 36;
+	/** Foulée du titan : radians de cycle de marche par unité d'animation de marche vanilla (4 par bloc) ; un pied se
+	 *  pose tous les PI / (4 * TITAN_STRIDE) blocs (environ 5). */
+	public static final float TITAN_STRIDE = 0.15F;
 
 	// ---- V (ISHI_TITAN = début * 64 + matière * 4 + phase)
 	public static final int PHASE_FORM = 1;
@@ -92,6 +97,15 @@ public final class IshiAnim {
 			case 5 -> "sandstone";
 			default -> "stone";
 		};
+	}
+
+	/**
+	 * Marche lourde du titan : facteur de vitesse selon la phase de foulée (lent quand un pied se pose, plus rapide au
+	 * milieu du pas). Appliqué au joueur côté client (le mouvement du joueur est calculé par son client).
+	 */
+	public static float titanGait(float walkPos) {
+		float s = Math.abs((float) Math.sin(walkPos * TITAN_STRIDE));
+		return 0.3F + 0.7F * (float) Math.pow(s, 1.5);
 	}
 
 	public static float smooth(float x) {

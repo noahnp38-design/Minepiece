@@ -149,7 +149,8 @@ public final class PhoenixFx {
 					// fin du météore : grande onde au ras du sol, colonne de flammes, secousse de la vue tout près
 					Meteor m = METEORS.remove(p.owner());
 					if (m != null) m.end(now);
-					add(new MeteorImpact(now, pos, p.a()));
+					Entity owner = level.getEntity(p.owner());
+					add(new MeteorImpact(now, pos, p.a(), owner == null ? 0.0F : owner.getYRot()));
 					if (mc.player != null && mc.player.position().distanceTo(pos) < p.a() * 5.0F) {
 						WadoShake.start(8, mc.player.getId() == p.owner() ? 3 : 2);
 					}
@@ -163,7 +164,12 @@ public final class PhoenixFx {
 				add(m);
 			}
 			case PhoenixFxPayload.STORM -> add(new Storm(now, pos, new Vec3(p.vx(), p.vy(), p.vz()), p.a(), p.b() > 0.5F, p.ticks(), p.id()));
-			case PhoenixFxPayload.HOOIN_DIVE, PhoenixFxPayload.HOOIN_REBOUND -> PhoenixFlightClient.receive(p);
+			case PhoenixFxPayload.HOOIN_DIVE, PhoenixFxPayload.HOOIN_REBOUND, PhoenixFxPayload.ONGLE_DASH -> PhoenixFlightClient.receive(p);
+			case PhoenixFxPayload.ONGLE_TRAIL -> add(new OngleTrail(now, p.owner(), p.a(), p.ticks()));
+			case PhoenixFxPayload.ONGLE_SLASH -> {
+				add(new OngleSlash(now, pos, new Vec3(p.vx(), p.vy(), p.vz()), p.a(), p.b() > 0.5F));
+				if (mc.player != null && mc.player.position().distanceTo(pos) < 6.0 * p.a()) WadoShake.start(5, 2);
+			}
 			default -> {
 			}
 		}
@@ -216,8 +222,8 @@ public final class PhoenixFx {
 			}
 			Vec3 v = p.position().subtract(p.xo, p.yo, p.zo);
 			boolean full = s != null && s.form() == PhoenixAnim.PHOENIX;
-			Vec3 back = v.lengthSqr() > 1.0E-4 ? v.normalize().scale(full ? -2.9 : -0.8) : Vec3.ZERO;
-			t.push(on && v.length() > 0.35 ? p.position().add(0, full ? 1.0 : 0.9, 0).add(back) : null, full);
+			Vec3 back = v.lengthSqr() > 1.0E-4 ? v.normalize().scale(full ? -2.9 * PhoenixModels.FULL_K : -0.8) : Vec3.ZERO;
+			t.push(on && v.length() > 0.35 ? p.position().add(0, full ? 1.0 * PhoenixModels.FULL_K : 0.9, 0).add(back) : null, full);
 			if (t.empty()) TRAILS.remove(p.getId());
 		}
 	}
@@ -246,7 +252,8 @@ public final class PhoenixFx {
 		Vec3 look = e.getViewVector(partial);
 		Vec3 f = Vec3.directionFromRotation(0.0F, e.getViewYRot(partial));
 		Vec3 right = new Vec3(-f.z, 0.0, f.x);
-		return eye.add(look.scale(full ? 2.3 : 1.4)).add(right.scale(full ? 0.7 : 0.35)).add(0, -0.2, 0);
+		double g = full ? PhoenixModels.FULL_K : 1.0;
+		return eye.add(look.scale(full ? 2.3 * g : 1.4)).add(right.scale(full ? 0.7 * g : 0.35)).add(0, full ? -0.2 + 0.5 * (g - 1.0) : -0.2, 0);
 	}
 
 	/**
@@ -512,7 +519,7 @@ public final class PhoenixFx {
 				float phase = (t * 0.35F) % 1.0F;
 				for (int col = 0; col < 2; col++) {
 					int parity = col;
-					c.col.submitCustomGeometry(c.ps, col == 0 ? FlameMesh.type(FlameMesh.RING) : PhoenixFlames.type(PhoenixFlames.RING), (ps, vc) -> {
+					c.col.submitCustomGeometry(c.ps, col == 0 ? FlameMesh.type(FlameMesh.RING) : PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) -> {
 						for (int i = parity; i < 4; i += 2) {
 							float s = (i + phase) * 1.1F * size;
 							if (s > len) break;
@@ -524,8 +531,42 @@ public final class PhoenixFx {
 					});
 				}
 			}
-			ball(c, p, back, R, t, a, 3);
+			// la masse de feu prend la forme d'un oiseau de feu qui bat des ailes (comme dans l'anime) : un petit phénix
+			// complet (mêmes modèle, flammes et chaînes dorées que la forme Phénix), la boule reste son cœur brûlant
+			firebird(c, p, vel, size, t, a);
+			ball(c, p, back, R * 0.5F, t, a, 3);
 		}
+	}
+
+	/** Oiseau de feu du Blue Bird : le modèle du phénix complet, réduit, orienté selon sa vitesse, battements rapides. */
+	static void firebird(Ctx c, Vector3f p, Vec3 vel, float size, float t, float a) {
+		BbModel m = PhoenixModels.full();
+		BbModel.Pose pose = m.new Pose();
+		pose.add("flight_flap", t / 20.0F * 1.7F, 1.0F);
+		for (int k = 0; k < 3; k++) {
+			for (int j = 0; j < 9; j++) {
+				pose.rot("chain_" + k + "_" + j, 1.2F + Mth.sin(t * 0.45F + k * 1.3F - j * 0.6F) * 3.5F,
+						Mth.sin(t * 0.5F + k * 2.1F - j * 0.7F) * 4.0F, 0.0F);
+			}
+		}
+		float s = 0.34F * size * (0.35F + 0.65F * a);
+		Matrix4f root = orient(p, vel, s, 21.0F);
+		Matrix4f[] mats = m.matrices(pose, root, null);
+		c.col.submitCustomGeometry(c.ps, RenderTypes.entityCutoutCull(PhoenixModels.FULL_ATLAS),
+				(ps, vc) -> m.emit(vc, ps, mats, 0xFFFFFFFF, 0xF000F0, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, null));
+		int lod = c.far ? 1 : 0;
+		c.col.submitCustomGeometry(c.ps, RenderTypes.entityTranslucentCull(PhoenixFlames.FLAME_BRIGHT), (ps, vc) -> {
+			FlameMesh.flat(true);
+			PhoenixFlames.feathers(vc, ps, m, mats, null, t, false, lod, 1.0F, a, PhoenixFlames.Style.FULL_FAST);
+			FlameMesh.flat(false);
+		});
+		c.col.submitCustomGeometry(c.ps, RenderTypes.entityTranslucentCull(PhoenixFlames.FLAME_GOLD), (ps, vc) -> {
+			FlameMesh.flat(true);
+			PhoenixFlames.feathers(vc, ps, m, mats, null, t, true, lod, 1.0F, a, PhoenixFlames.Style.FULL_FAST);
+			FlameMesh.flat(false);
+		});
+		c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.TAIL_RING), (ps, vc) ->
+				PhoenixFlames.rings(vc, ps, m, mats, PhoenixFlames.camera(ps), a));
 	}
 
 	/** Explosion de la boule de feu : éclair, boule de feu qui gonfle (cœur jaune, bord bleu), gerbes, onde, fumée, braises. */
@@ -548,7 +589,6 @@ public final class PhoenixFx {
 		void tick(ClientLevel level, float age) {
 			RandomSource r = level.getRandom();
 			if (age < 1.0F) {
-				level.addParticle(ParticleTypes.EXPLOSION, pos.x, pos.y, pos.z, 0, 0, 0);
 				for (int i = 0; i < 20; i++) {
 					double th = r.nextDouble() * Math.PI * 2, ph = Math.acos(2.0 * r.nextDouble() - 1.0), sp = 0.12 + r.nextDouble() * 0.16;
 					double dx = Math.sin(ph) * Math.cos(th), dy = Math.abs(Math.cos(ph)) * 0.8 + 0.1, dz = Math.sin(ph) * Math.sin(th);
@@ -558,10 +598,12 @@ public final class PhoenixFx {
 					level.addParticle(ModParticles.PHOENIX_FEATHER, pos.x, pos.y, pos.z, (r.nextDouble() - 0.5) * 0.5, 0.15 + r.nextDouble() * 0.3, (r.nextDouble() - 0.5) * 0.5);
 				}
 			}
-			// nuage de fumée qui monte après l'éclair
-			if (age > 5 && age < 26) {
-				level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, pos.x + r.nextGaussian() * radius * 0.25, pos.y + r.nextDouble() * radius * 0.4,
-						pos.z + r.nextGaussian() * radius * 0.25, 0, 0.05 + r.nextDouble() * 0.04, 0);
+			// pas de fumée (les flammes du phénix ne brûlent pas) : des flammes bleues et des étincelles dorées qui montent
+			if (age > 4 && age < 22 && ((int) age) % 2 == 0) {
+				level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, pos.x + r.nextGaussian() * radius * 0.3, pos.y + r.nextDouble() * radius * 0.4,
+						pos.z + r.nextGaussian() * radius * 0.3, 0, 0.06 + r.nextDouble() * 0.05, 0);
+				level.addParticle(ModParticles.PHOENIX_SPARK, pos.x + r.nextGaussian() * radius * 0.3, pos.y + r.nextDouble() * radius * 0.3,
+						pos.z + r.nextGaussian() * radius * 0.3, 0, 0.08 + r.nextDouble() * 0.05, 0);
 			}
 		}
 
@@ -591,32 +633,34 @@ public final class PhoenixFx {
 						PhoenixFlames.glow(vc, ps, bc, br * 3.8F, 0.6F * fade, 0x5FC8FF, c.camRot, t * 0.02F));
 				c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.GLOW), (ps, vc) ->
 						FlameMesh.glow(vc, ps, bc, br * 2.2F, FlameMesh.argb(0.6F * fade, 0xFFD27A), c.camRot, -t * 0.02F));
-				c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.CORE), (ps, vc) -> {
-					FlameMesh.shell(vc, ps, bc, br * 0.78F, FlameMesh.argb(fade, 0xFFFFFF), c.far ? 12 : 20, c.far ? 8 : 14, t * 2.0F, 0.04F, 0.12F);
-					FlameMesh.shell(vc, ps, bc, br * 0.92F, FlameMesh.argb(0.45F * fade, 0xFFFFFF), c.far ? 12 : 20, c.far ? 8 : 14, -t * 1.5F, -0.03F, 0.16F);
+				// cœur bleu du phénix (petit noyau doré au centre) : le feu du phénix, pas un feu orange ordinaire
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.CORE), (ps, vc) -> {
+					FlameMesh.shell(vc, ps, bc, br * 0.8F, FlameMesh.argb(0.85F * fade, 0xFFFFFF), c.far ? 12 : 20, c.far ? 8 : 14, t * 2.0F, 0.04F, 0.12F);
+					FlameMesh.shell(vc, ps, bc, br * 0.95F, FlameMesh.argb(0.4F * fade, 0xFFFFFF), c.far ? 12 : 20, c.far ? 8 : 14, -t * 1.5F, -0.03F, 0.16F);
 				});
+				c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.CORE), (ps, vc) ->
+						FlameMesh.shell(vc, ps, bc, br * 0.38F, FlameMesh.argb(0.9F * fade, 0xFFFFFF), c.far ? 10 : 14, c.far ? 7 : 10, t * 2.4F, 0.05F, 0.12F));
 				// grandes flammes bleues tout autour (le bleu du phénix)
 				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME), (ps, vc) ->
 						FlameMesh.corona(vc, ps, bc, br * 0.95F, c.far ? 12 : 28, 1.5F, 0.75F, t * 2.0F, t * 0.04F, FlameMesh.argb(fade, 0xFFFFFF), c.far ? 4 : 6, 71));
 				c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.FLAME), (ps, vc) ->
 						FlameMesh.corona(vc, ps, bc, br * 0.7F, c.far ? 6 : 12, 0.9F, 0.45F, t * 2.4F, -t * 0.05F, FlameMesh.argb(0.95F * fade, 0xFFFFFF), 4, 29));
 			}
-			// 3) onde de choc au ras du sol
+			// 3) ondes de choc nettes (style anime) : une au ras du sol, une qui s'ouvre en travers de l'explosion
 			if (age < 18.0F) {
 				float sk = sm(age / 12.0F), sf = 1.0F - sm((age - 4.0F) / 14.0F);
-				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK), (ps, vc) ->
-						FlameMesh.ring(vc, ps, new Vector3f(p).add(0, -0.3F, 0), up, R * 1.7F * sk, R * (1.7F * sk + 0.4F), FlameMesh.argb(0.75F * sf, 0xFFFFFF), 56, 0.0F, 0.05F, t));
-			}
-			// 4) fumée grise qui monte
-			if (age > 6.0F) {
-				float sk = sm((age - 6.0F) / 20.0F), sf = 1.0F - sm((age - 22.0F) / 20.0F);
-				c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.SMOKE), (ps, vc) -> {
-					for (int i = 0; i < (c.far ? 3 : 6); i++) {
-						float h = FlameMesh.hash(i * 19 + 5);
-						Vector3f q = new Vector3f(p).add((h - 0.5F) * R * 0.8F, R * (0.2F + 0.35F * i) * (0.4F + 0.6F * sk), (FlameMesh.hash(i * 7) - 0.5F) * R * 0.6F);
-						FlameMesh.glow(vc, ps, q, R * (0.7F + 0.15F * i) * (0.6F + 0.4F * sk), FlameMesh.argb(0.5F * sf, 0x6A6460), c.camRot, i * 0.9F + t * 0.01F);
-					}
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) -> {
+					FlameMesh.ring(vc, ps, new Vector3f(p).add(0, -0.3F, 0), up, R * 1.7F * sk, R * (1.7F * sk + 0.45F), FlameMesh.argb(0.9F * sf, 0xFFFFFF), 56, 0.0F, 0.03F, t);
+					Vector3f tilt = new Vector3f(0.35F, 1.0F, 0.2F).normalize();
+					FlameMesh.ring(vc, ps, p, tilt, R * 1.2F * sk, R * (1.2F * sk + 0.32F), FlameMesh.argb(0.7F * sf, 0xFFFFFF), 48, t * 0.03F, 0.03F, t);
 				});
+			}
+			// 4) l'oiseau de feu se disperse : langues de feu claires qui montent en gerbe (pas de fumée)
+			if (age > 3.0F && age < 24.0F) {
+				float sf = 1.0F - sm((age - 8.0F) / 16.0F);
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME_BRIGHT), (ps, vc) ->
+						PhoenixFlames.burst(vc, ps, new Vector3f(p).add(0, age * 0.04F, 0), R * 0.55F, c.far ? 8 : 16, R * 0.9F * sf, R * 0.3F * sf, t, 0.9F * sf,
+								53, up));
 			}
 			// 5) braises jaunes et orangées projetées
 			c.col.submitCustomGeometry(c.ps, FlameMesh.type(FlameMesh.GLOW), (ps, vc) ->
@@ -798,8 +842,8 @@ public final class PhoenixFx {
 								FlameMesh.argb(0.5F * a, 0x9CEEFF), 4);
 					}
 				});
-				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK), (ps, vc) ->
-						FlameMesh.ring(vc, ps, front, d, 1.1F, 1.8F, FlameMesh.argb(0.25F * a, 0x9CEEFF), 40, t * 0.12F, 0.1F, t));
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) ->
+						FlameMesh.ring(vc, ps, front, d, 1.2F, 1.8F, FlameMesh.argb(0.3F * a, 0xFFFFFF), 40, t * 0.12F, 0.05F, t));
 				return;
 			}
 			Vector3f p = c.rel(center(e, c.partial));
@@ -833,8 +877,8 @@ public final class PhoenixFx {
 					FlameMesh.shell(vc, ps, p, r, FlameMesh.argb(0.32F * a, 0x6FD2FF), c.far ? 10 : 16, c.far ? 7 : 11, t * 2.0F, 0.08F, 0.16F));
 			// anneau de choc à l'avant : l'air fendu par la chute
 			Vector3f front = new Vector3f(d).mul(0.6F * r).add(p);
-			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.RING), (ps, vc) ->
-					FlameMesh.ring(vc, ps, front, d, 0.55F * r, 1.4F * r, FlameMesh.argb(0.6F * a, 0x9CEEFF), 36, t * 0.12F, 0.12F, t));
+			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) ->
+					FlameMesh.ring(vc, ps, front, d, 0.7F * r, 1.4F * r, FlameMesh.argb(0.75F * a, 0xFFFFFF), 36, t * 0.12F, 0.06F, t));
 			// lueurs : halo bleu, point chaud à l'avant
 			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.GLOW), (ps, vc) -> {
 				PhoenixFlames.glow(vc, ps, p, 3.4F * r, 0.45F * a, 0x4FB8FF, c.camRot, t * 0.05F);
@@ -847,11 +891,14 @@ public final class PhoenixFx {
 	static final class MeteorImpact extends Fx {
 		final Vec3 pos;
 		final float radius;
+		/** Orientation du lanceur à l'impact (degrés) : sens de l'empreinte de serre. */
+		final float yaw;
 
-		MeteorImpact(double born, Vec3 pos, float radius) {
-			super(born, 28);
+		MeteorImpact(double born, Vec3 pos, float radius, float yaw) {
+			super(born, 40);
 			this.pos = pos;
 			this.radius = radius;
+			this.yaw = yaw;
 		}
 
 		@Override
@@ -882,14 +929,34 @@ public final class PhoenixFx {
 
 		@Override
 		void render(Ctx c, float age, double now) {
-			float k = age / life;
+			float k = Math.min(1.0F, age / 28.0F);
 			float al = 1.0F - sm(k);
 			Vector3f g = c.rel(pos).add(0, 0.06F, 0);
 			Vector3f up = new Vector3f(0, 1, 0);
 			// onde de choc qui file au ras du sol, bien au-delà de la zone de dégâts
 			float big = radius * (0.3F + 1.9F * sm(Math.min(1.0F, k * 1.8F)));
-			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK), (ps, vc) ->
-					FlameMesh.ring(vc, ps, g, up, big * 0.8F, big, FlameMesh.argb(0.85F * al, 0xFFFFFF), 64, age * 0.02F, 0.06F, age));
+			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) ->
+					FlameMesh.ring(vc, ps, g, up, big * 0.78F, big, FlameMesh.argb(0.95F * al, 0xFFFFFF), 64, age * 0.02F, 0.03F, age));
+			// empreinte de serre (comme dans l'anime) : trois griffes vers l'avant et l'ergot, gravées en feu sur le sol, qui
+			// se tracent d'un coup puis s'éteignent lentement
+			float imprint = 1.0F - sm((age - 14.0F) / 14.0F);
+			if (imprint > 0.01F) {
+				float draw = sm(age / 2.5F);
+				Vector3f fwd = new Vector3f(Mth.sin(-yaw * Mth.DEG_TO_RAD), 0, Mth.cos(-yaw * Mth.DEG_TO_RAD));
+				Vector3f ground = new Vector3f(g).add(0, 0.02F, 0);
+				float L = radius * 0.95F;
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.CLAW), (ps, vc) -> {
+					for (int i = -1; i <= 1; i++) {
+						float ang = i * 0.42F;
+						Vector3f dir = new Vector3f(fwd).rotateY(ang);
+						Vector3f a = new Vector3f(dir).mul(0.25F * L).add(ground), b = new Vector3f(dir).mul(L * (i == 0 ? 1.15F : 1.0F)).add(ground);
+						Vector3f side = new Vector3f(dir).cross(up).normalize();
+						PhoenixFlames.stroke(vc, ps, a, b, side, 0.12F * L * i, up, 0.32F * L, draw, FlameMesh.argb(0.95F * imprint, 0xFFFFFF));
+					}
+					Vector3f a = new Vector3f(fwd).mul(-0.2F * L).add(ground), b = new Vector3f(fwd).mul(-0.75F * L).add(ground);
+					PhoenixFlames.stroke(vc, ps, a, b, new Vector3f(fwd).cross(up).normalize(), 0, up, 0.26F * L, draw, FlameMesh.argb(0.9F * imprint, 0xFFFFFF));
+				});
+			}
 			// colonne de flammes qui jaillit du cratère puis retombe
 			float col = 1.0F - sm(k * 1.6F);
 			if (col > 0.01F) {
@@ -1015,10 +1082,11 @@ public final class PhoenixFx {
 				dirs.add(new Vector3f((float) -f[1].x, (float) -f[1].y, (float) -f[1].z).normalize());
 			}
 			if (!mats.isEmpty()) {
-				c.col.submitCustomGeometry(c.ps, RenderTypes.armorCutoutNoCull(PhoenixModels.ATLAS), (ps, vc) -> {
-					for (int i = 0; i < mats.size(); i++) m.emitBone(vc, ps, kinds.get(i), mats.get(i), 0xFFFFFFFF, 0xF000F0);
+				// plumes de Marco (cyan pâle cernées, flamme dorée) : texture de la forme hybride, lumineuses des deux côtés
+				c.col.submitCustomGeometry(c.ps, RenderTypes.entityCutoutCull(PhoenixModels.HYBRID_ATLAS), (ps, vc) -> {
+					for (int i = 0; i < mats.size(); i++) m.emitBoneFlat(vc, ps, kinds.get(i), mats.get(i), 0xFFFFFFFF);
 				});
-				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME), (ps, vc) -> {
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME_BRIGHT), (ps, vc) -> {
 					for (int i = 0; i < tails.size(); i++) {
 						FlameMesh.tongue(vc, ps, tails.get(i), dirs.get(i), 0.75F * fsc, 0.22F * fsc, age * 3.0F, i * 0.71F, 0.2F,
 								FlameMesh.argb(0.85F, 0xFFFFFF), c.far ? 2 : 3);
@@ -1032,12 +1100,185 @@ public final class PhoenixFx {
 				Vector3f g = c.rel(target).add(0, 0.1F, 0);
 				Vector3f up = new Vector3f(0, 1, 0);
 				float r = radius * (0.6F + 0.5F * sm(k));
-				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.RING), (ps, vc) ->
-						FlameMesh.ring(vc, ps, g, up, r * 0.5F, r * 1.1F, FlameMesh.argb(0.8F * al, 0xFFFFFF), 48, age * 0.04F, 0.14F, age));
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) ->
+						FlameMesh.ring(vc, ps, g, up, r * 0.62F, r * 1.1F, FlameMesh.argb(0.9F * al, 0xFFFFFF), 48, age * 0.04F, 0.05F, age));
 				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME), (ps, vc) ->
 						PhoenixFlames.burst(vc, ps, g, radius * 0.5F, c.far ? 8 : 18, 1.2F * al, 0.45F * al, age, 0.9F * al, 63, up));
 				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.GLOW), (ps, vc) ->
 						PhoenixFlames.glow(vc, ps, g, radius * 2.0F, 0.5F * al, 0xFFFFFF, c.camRot, age * 0.03F));
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ Ongle (griffe de grue)
+
+	/**
+	 * Ruée d'Ongle : la serre tendue du lanceur brûle (lueur, langues de feu vers l'arrière) et trace trois sillages
+	 * parallèles cyan et dorés (les trois griffes) tant que dure la ruée.
+	 */
+	static final class OngleTrail extends Fx {
+		final int entity;
+		final float size;
+		Vec3 pos = Vec3.ZERO;
+		Vec3 dir = new Vec3(0, 0, 1);
+		float speed;
+		double endAt = -1;
+
+		OngleTrail(double born, int entity, float size, float life) {
+			super(born, life + 8);
+			this.entity = entity;
+			this.size = size;
+		}
+
+		@Override
+		Vec3 at(double now) {
+			return pos;
+		}
+
+		/** Serre tendue : devant et un peu sous le corps, dans le sens de la ruée. */
+		Vec3 talon(Entity e, float partial) {
+			Vec3 feet = new Vec3(Mth.lerp(partial, e.xo, e.getX()), Mth.lerp(partial, e.yo, e.getY()), Mth.lerp(partial, e.zo, e.getZ()));
+			return feet.add(0, 0.55 * size, 0).add(dir.scale(0.7 * size));
+		}
+
+		@Override
+		void tick(ClientLevel level, float age) {
+			double now = level.getGameTime();
+			Entity e = level.getEntity(entity);
+			if (e == null || !e.isAlive()) {
+				dead = true;
+				return;
+			}
+			PhoenixState s = e.getAttached(ModAttachments.PHOENIX);
+			Vec3 v = e.position().subtract(e.xo, e.yo, e.zo);
+			speed = (float) v.length();
+			if (speed > 0.08F) dir = dir.add(v.normalize().subtract(dir).scale(0.7)).normalize();
+			pos = talon(e, 1.0F);
+			if (endAt < 0 && age > 2 && (s == null || s.anim() != PhoenixAnim.ANIM_ONGLE || speed < 0.25F && age > 5)) endAt = now;
+			if (endAt >= 0 && now - endAt > 6) {
+				dead = true;
+				return;
+			}
+			if (endAt >= 0 || e == Minecraft.getInstance().getCameraEntity()) return;
+			RandomSource r = level.getRandom();
+			level.addParticle(ModParticles.PHOENIX_SPARK, pos.x, pos.y, pos.z, (r.nextDouble() - 0.5) * 0.15, 0.04, (r.nextDouble() - 0.5) * 0.15);
+			level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, pos.x, pos.y, pos.z, -dir.x * 0.1, 0.02, -dir.z * 0.1);
+		}
+
+		@Override
+		void render(Ctx c, float age, double now) {
+			Minecraft mc = Minecraft.getInstance();
+			Entity e = mc.level == null ? null : mc.level.getEntity(entity);
+			if (e == null) return;
+			float a = sm(age / 2.0F) * (endAt < 0 ? 1.0F : Mth.clamp(1.0F - (float) ((now - endAt) / 6.0), 0.0F, 1.0F));
+			if (a <= 0.01F) return;
+			boolean firstPerson = e == mc.getCameraEntity() && mc.options.getCameraType() == CameraType.FIRST_PERSON;
+			Vector3f p = c.rel(talon(e, c.partial));
+			Vector3f back = new Vector3f((float) -dir.x, (float) -dir.y, (float) -dir.z);
+			Vector3f side = new Vector3f(back).cross(0, 1, 0);
+			if (side.lengthSquared() < 1.0E-4F) side.set(1, 0, 0);
+			side.normalize();
+			float len = Math.min(6.5F * size, 0.6F + speed * age * 0.9F);
+			float t = age;
+			if (!firstPerson) {
+				// trois sillages de griffes (cyan, cœur doré au milieu)
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.TRAIL), (ps, vc) -> {
+					for (int i = -1; i <= 1; i += 2) {
+						Vector3f h = new Vector3f(side).mul(i * 0.22F * size).add(p);
+						FlameMesh.trail(vc, ps, h, back, len, 0.32F * size, t, FlameMesh.argb(0.8F * a, 0xFFFFFF), c.far ? 5 : 9, i * 2.1F);
+					}
+				});
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.TRAIL_GOLD), (ps, vc) ->
+						FlameMesh.trail(vc, ps, p, back, len * 1.1F, 0.3F * size, t * 1.2F, FlameMesh.argb(0.85F * a, 0xFFFFFF), c.far ? 5 : 9, 0.7F));
+			}
+			// la serre brûle : langues de feu qui filent vers l'arrière, lueur
+			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME_BRIGHT), (ps, vc) -> {
+				for (int i = 0; i < 6; i++) {
+					float h = FlameMesh.hash(i * 37 + 5);
+					Vector3f off = new Vector3f(side).mul((h - 0.5F) * 0.5F * size).add(0, (FlameMesh.hash(i * 17) - 0.5F) * 0.4F * size, 0);
+					FlameMesh.tongue(vc, ps, new Vector3f(p).add(off), back, (0.9F + 0.8F * h) * size, 0.28F * size, t * 3.0F, i * 1.3F, 0.22F,
+							FlameMesh.argb(0.9F * a, 0xFFFFFF), 4);
+				}
+			});
+			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.GLOW), (ps, vc) ->
+					PhoenixFlames.glow(vc, ps, p, 1.4F * size, 0.6F * a, 0xFFFFFF, c.camRot, t * 0.05F));
+		}
+	}
+
+	/**
+	 * Lacération d'Ongle : trois griffures de flamme (cœur blanc, corps cyan, liseré doré) qui se tracent l'une après l'autre
+	 * en travers de la cible, onde de choc nette dans le sens de la ruée, éclair, gerbe de flammes et d'étincelles.
+	 */
+	static final class OngleSlash extends Fx {
+		final Vec3 pos;
+		final Vector3f dir;
+		final float size;
+		final boolean hit;
+
+		OngleSlash(double born, Vec3 pos, Vec3 dir, float size, boolean hit) {
+			super(born, 26);
+			this.pos = pos;
+			Vector3f d = new Vector3f((float) dir.x, (float) dir.y, (float) dir.z);
+			this.dir = d.lengthSquared() < 1.0E-6F ? new Vector3f(0, 0, 1) : d.normalize();
+			this.size = size;
+			this.hit = hit;
+		}
+
+		@Override
+		Vec3 at(double now) {
+			return pos;
+		}
+
+		@Override
+		void tick(ClientLevel level, float age) {
+			if (age < 1.0F) {
+				RandomSource r = level.getRandom();
+				for (int i = 0; i < (hit ? 10 : 6); i++) {
+					level.addParticle(ModParticles.PHOENIX_SPARK, pos.x, pos.y, pos.z, dir.x * 0.3 + (r.nextDouble() - 0.5) * 0.5,
+							0.1 + r.nextDouble() * 0.25, dir.z * 0.3 + (r.nextDouble() - 0.5) * 0.5);
+				}
+				for (int i = 0; i < 3; i++) {
+					level.addParticle(ModParticles.PHOENIX_FEATHER, pos.x, pos.y, pos.z, (r.nextDouble() - 0.5) * 0.4, 0.15 + r.nextDouble() * 0.2,
+							(r.nextDouble() - 0.5) * 0.4);
+				}
+			}
+		}
+
+		@Override
+		void render(Ctx c, float age, double now) {
+			Vector3f d = dir;
+			// les griffures se tracent DEVANT la cible, face au lanceur (jamais cachées dans le corps de la créature)
+			Vector3f p = c.rel(pos).sub(new Vector3f(d).mul(0.9F * size));
+			Vector3f s = new Vector3f(d).cross(0, 1, 0);
+			if (s.lengthSquared() < 1.0E-4F) s.set(1, 0, 0);
+			s.normalize();
+			Vector3f u = new Vector3f(s).cross(d).normalize();
+			// griffures en diagonale (du haut d'un côté vers le bas de l'autre), décalées en parallèle
+			Vector3f along = new Vector3f(s).mul(0.72F).add(new Vector3f(u).mul(-0.69F)).normalize();
+			Vector3f across = new Vector3f(s).mul(0.69F).add(new Vector3f(u).mul(0.72F)).normalize();
+			float R = 1.6F * size;
+			c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.CLAW), (ps, vc) -> {
+				for (int i = 0; i < 3; i++) {
+					float k = age - i * 1.2F;
+					if (k <= 0.0F) continue;
+					float draw = sm(k / 2.0F);
+					float fade = 1.0F - sm((k - 6.0F) / 10.0F);
+					if (fade <= 0.01F) continue;
+					Vector3f center = new Vector3f(across).mul((i - 1) * 0.42F * R).add(new Vector3f(d).mul(-0.12F * i * R)).add(p);
+					Vector3f a = new Vector3f(along).mul(-R).add(center), b = new Vector3f(along).mul(R).add(center);
+					PhoenixFlames.stroke(vc, ps, a, b, new Vector3f(d).negate(), 0.28F * R, across, 0.4F * R, draw, FlameMesh.argb(fade, 0xFFFFFF));
+				}
+			});
+			float ring = age / 12.0F;
+			if (ring < 1.0F) {
+				float al = 1.0F - sm(ring);
+				float rr = (0.5F + 2.4F * sm(ring)) * size;
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.SHOCK_CEL), (ps, vc) ->
+						FlameMesh.ring(vc, ps, p, d, rr * 0.72F, rr, FlameMesh.argb(0.95F * al, 0xFFFFFF), 40, age * 0.05F, 0.04F, age));
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.FLAME_BRIGHT), (ps, vc) ->
+						PhoenixFlames.burst(vc, ps, p, 0.35F * size, hit ? 14 : 8, 0.9F * size * al, 0.32F * size * al, age, 0.9F * al, 71, new Vector3f(0, 1, 0)));
+				c.col.submitCustomGeometry(c.ps, PhoenixFlames.type(PhoenixFlames.GLOW), (ps, vc) ->
+						PhoenixFlames.glow(vc, ps, p, 2.6F * size * (0.6F + 0.6F * ring), 0.7F * al, 0xFFFFFF, c.camRot, age * 0.03F));
 			}
 		}
 	}

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_marine_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -8.4744, -27.1115], "scale": [3.2734, 3.2734, 3.2734]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -4.2372, -13.5558], "scale": [1.6367, 1.6367, 1.6367]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -7.627, -24.4004], "scale": [2.946, 2.946, 2.946]}
+  }
+}

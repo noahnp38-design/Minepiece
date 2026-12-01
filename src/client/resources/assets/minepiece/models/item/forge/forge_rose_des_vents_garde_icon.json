@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_rose_des_vents_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0.0001, -9.1137, -29.1567], "scale": [3.5203, 3.5203, 3.5203]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -4.5568, -14.5783], "scale": [1.7602, 1.7602, 1.7602]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0.0001, -8.2023, -26.241], "scale": [3.1683, 3.1683, 3.1683]}
+  }
+}

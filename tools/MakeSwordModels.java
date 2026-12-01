@@ -1177,6 +1177,7 @@ public class MakeSwordModels {
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
 	static Path bbmodel(String nom) {
 		String[] s = SWORDS.get(nom);
+		if (s == null && nom.startsWith("forge_")) return ROOT.resolve("tools/forge/custom/" + nom + ".bbmodel");   // MakeForgeCustom
 		return s == null ? null : ROOT.resolve("tools/" + nom + "/" + s[0]);
 	}
 

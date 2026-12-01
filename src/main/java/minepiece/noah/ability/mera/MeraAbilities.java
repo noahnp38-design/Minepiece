@@ -275,7 +275,12 @@ public final class MeraAbilities {
 		Entity src = level.getEntity(owner);
 		DamageSource source = src instanceof ServerPlayer sp ? level.damageSources().playerAttack(sp)
 				: src instanceof LivingEntity le ? level.damageSources().mobAttack(le) : level.damageSources().inFire();
-		target.hurtServer(level, source, (float) (amount * MeraConfig.get().damageMultiplier));
+		double mult = MeraConfig.get().damageMultiplier;
+		// Haki de l'Armement actif : le feu frappe plus fort (sans changer de couleur : pas de feu noir)
+		if (src != null && minepiece.noah.haki.HakiData.has(src, minepiece.noah.haki.HakiData.F_ARM)) {
+			mult *= MeraConfig.get().hakiMultiplier;
+		}
+		target.hurtServer(level, source, (float) (amount * mult));
 		if (burnSeconds > 0) {
 			target.igniteForSeconds(burnSeconds);
 		}

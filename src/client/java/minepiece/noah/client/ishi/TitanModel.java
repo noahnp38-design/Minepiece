@@ -99,21 +99,25 @@ public class TitanModel extends Model<TitanModel.State> {
 		}
 		float rad = (float) (Math.PI / 180.0);
 		// ---- marche lourde : grandes foulées lentes, corps qui se balance
-		float amp = Math.min(1.0F, s.walkSpeed * 1.4F);
-		float ph = s.walkPos * 0.42F;
+		// foulée à la taille du géant (IshiAnim.TITAN_STRIDE : un pied posé tous les ~5 blocs) ; à chaque pied posé
+		// (|cos| = 1, jambes écartées) le corps s'affaisse sous son poids, il se redresse au milieu du pas
+		float amp = Math.min(1.0F, s.walkSpeed * 2.2F);
+		float ph = s.walkPos * IshiAnim.TITAN_STRIDE;
 		float c = (float) Math.cos(ph);
 		float sn = (float) Math.sin(ph);
-		rightLeg.xRot += c * 0.55F * amp;
-		leftLeg.xRot -= c * 0.55F * amp;
-		rightShin.xRot += Math.max(0.0F, -sn) * 0.7F * amp;
-		leftShin.xRot += Math.max(0.0F, sn) * 0.7F * amp;
-		rightArm.xRot -= c * 0.32F * amp;
-		leftArm.xRot += c * 0.32F * amp;
-		body.zRot += sn * 0.05F * amp;
-		body.yRot += c * 0.06F * amp;
-		hips.zRot += sn * 0.04F * amp;
-		body.y += Math.abs(sn) * 1.2F * amp;
-		hips.y += Math.abs(sn) * 1.2F * amp;
+		float plant = 1.0F - Math.abs(sn);
+		rightLeg.xRot += c * 0.7F * amp;
+		leftLeg.xRot -= c * 0.7F * amp;
+		rightShin.xRot += Math.max(0.0F, -sn) * 0.9F * amp;
+		leftShin.xRot += Math.max(0.0F, sn) * 0.9F * amp;
+		rightArm.xRot -= c * 0.38F * amp;
+		leftArm.xRot += c * 0.38F * amp;
+		body.zRot += sn * 0.09F * amp;
+		body.yRot += c * 0.08F * amp;
+		body.xRot += (0.06F + 0.05F * plant) * amp;
+		hips.zRot += sn * 0.06F * amp;
+		body.y += plant * plant * 1.8F * amp;
+		hips.y += plant * plant * 1.8F * amp;
 		// respiration
 		float br = (float) Math.sin(s.age * 0.06F);
 		body.xRot += br * 0.012F;

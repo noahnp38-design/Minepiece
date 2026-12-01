@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_sakura_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0.0001, -10.4735, -34.4956], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.2368, -17.2478], "scale": [2.0764, 2.0764, 2.0764]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0.0001, -9.4262, -31.046], "scale": [3.7374, 3.7374, 3.7374]}
+  }
+}

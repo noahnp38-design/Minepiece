@@ -70,7 +70,16 @@ public final class ZushiConfig {
 	/** Échelle du modèle 3D (1 = environ 1,6 bloc de diamètre) : niveau 1 ~ 11 blocs, niveau 3 ~ 26 blocs. */
 	public double[] meteorScale = {7.0, 11.0, 16.0};
 
-	public int configVersion = 4;
+	// ---- Attaque 4 : Lévitation gravitationnelle
+	public double levitateRadius = 14.0;
+	/** Hauteur de suspension des créatures soulevées (blocs au-dessus du sol). */
+	public double levitateHeight = 7.0;
+	/** Dégâts à l'impact quand la gravité revient. */
+	public double levitateDamage = 18.0;
+	/** Nombre de morceaux de sol soulevés (copies visuelles, le terrain n'est pas modifié). */
+	public int levitateChunks = 26;
+
+	public int configVersion = 5;
 
 	private static ZushiConfig instance = new ZushiConfig();
 
@@ -142,6 +151,14 @@ public final class ZushiConfig {
 			if (maxFlyingDebris == 24) maxFlyingDebris = 40;
 			configVersion = 4;
 		}
+		if (configVersion < 5) {
+			// v5 : 4e attaque (Lévitation) ; ses réglages prennent leurs valeurs par défaut s'ils manquent
+			if (levitateRadius <= 0) levitateRadius = 14.0;
+			if (levitateHeight <= 0) levitateHeight = 7.0;
+			if (levitateDamage <= 0) levitateDamage = 18.0;
+			if (levitateChunks <= 0) levitateChunks = 26;
+			configVersion = 5;
+		}
 	}
 
 	private static double[] upgrade(double[] current, double[] oldDefault, double[] newDefault) {
@@ -184,6 +201,10 @@ public final class ZushiConfig {
 		meteorDamage = fix3(meteorDamage, new double[] {28.0, 45.0, 70.0}, 0.0, 1000.0);
 		meteorRadius = fix3(meteorRadius, new double[] {10.0, 15.0, 22.0}, 1.0, 40.0);
 		meteorCraterRadius = fix3(meteorCraterRadius, new double[] {7.0, 10.0, 15.0}, 0.0, 24.0);
+		levitateRadius = Math.max(4.0, Math.min(32.0, levitateRadius));
+		levitateHeight = Math.max(2.0, Math.min(30.0, levitateHeight));
+		levitateDamage = Math.max(0.0, levitateDamage);
+		levitateChunks = Math.max(0, Math.min(60, levitateChunks));
 		meteorScale = fix3(meteorScale, new double[] {7.0, 11.0, 16.0}, 0.3, 24.0);
 	}
 }

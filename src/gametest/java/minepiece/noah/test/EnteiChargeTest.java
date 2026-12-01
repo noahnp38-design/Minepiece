@@ -53,7 +53,7 @@ public class EnteiChargeTest implements FabricClientGameTest {
 			// caméra à la 3e personne reculée : le soleil entier (et la spirale au sol) dans le champ
 			server.runCommand("attribute @p minecraft:camera_distance base set 17");
 			charge(ctx, server, DevilFruit.MERA_MERA_NO_MI, 3, "en_entei");
-			if (WITH_RAIGO) charge(ctx, server, DevilFruit.GORO_GORO_NO_MI, 2, "en_raigo");
+			if (WITH_RAIGO) charge(ctx, server, DevilFruit.GORO_GORO_NO_MI, 3, "en_raigo");
 		}
 	}
 

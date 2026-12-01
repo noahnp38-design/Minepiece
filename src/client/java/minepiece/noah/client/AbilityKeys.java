@@ -15,12 +15,13 @@ public final class AbilityKeys {
 	private static final KeyMapping[] KEYS = new KeyMapping[3];
 	/** Etat précédent de chaque touche (pour détecter appui / relâchement). */
 	private static final boolean[] DOWN = new boolean[3];
-	/** Ushi Ushi no Mi : V = forme suivante (humain, hybride, girafe), B = retour à la forme humaine. */
+	/** V = 4e technique (tous les fruits) ; B = forme suivante des Zoan (Phénix, Ushi Ushi no Mi). */
 	private static KeyMapping formNext;
 	private static KeyMapping formHuman;
-	/** V enfoncée (pour envoyer son relâchement). */
+	/** V enfoncée (pour envoyer son relâchement) et numéro envoyé à l'appui. */
 	private static boolean formDown;
-	/** Page des techniques (fruits à 6 techniques, ex. Bara Bara no Mi) : R par défaut. */
+	private static int formWire = GiraffeAbilities.SLOT_CYCLE;
+	/** R : page 2 des techniques (fruits à plus de 4 techniques) ou changement de kit (Soru). */
 	private static KeyMapping pageKey;
 	private static int page;
 
@@ -40,29 +41,33 @@ public final class AbilityKeys {
 				java.util.Arrays.fill(DOWN, false);
 				return;
 			}
-			while (formNext.consumeClick()) {
-				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_CYCLE, true));
-				formDown = true;
-			}
-			// Relâchement de V : sert aux techniques maintenues sur V (Dai Enkai : Entei du Mera Mera no Mi). Les autres
-			// usages de V (changement de forme, 4e technique du Gura) ignorent les relâchements.
-			if (formDown && !formNext.isDown()) {
-				formDown = false;
-				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_CYCLE, false));
-			}
-			while (formHuman.consumeClick()) {
-				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_HUMAN, true));
-			}
 			minepiece.noah.data.DevilFruit fruit = client.player.getAttached(minepiece.noah.data.ModAttachments.FRUIT);
 			int pages = fruit == null ? 1 : fruit.pages();
 			while (pageKey.consumeClick()) {
 				if (pages > 1) {
 					page = (page + 1) % pages;
 					client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§6Techniques : page " + (page + 1) + " / " + pages));
+				} else {
+					// une seule page : R sert au changement de kit (Soru Soru no Mi), le serveur ignore pour les autres fruits
+					ClientPlayNetworking.send(new UseAbilityPayload(minepiece.noah.network.ModNetworking.SLOT_PAGE, true));
 				}
 			}
 			if (page >= pages) {
 				page = 0;
+			}
+			// V = 4e technique de la page (page 2 : slot 23). Le relâchement sert aux techniques maintenues (Entei, Raigo).
+			while (formNext.consumeClick()) {
+				formWire = page == 0 ? GiraffeAbilities.SLOT_CYCLE : minepiece.noah.network.ModNetworking.PAGE2_BASE + 3;
+				ClientPlayNetworking.send(new UseAbilityPayload(formWire, true));
+				formDown = true;
+			}
+			if (formDown && !formNext.isDown()) {
+				formDown = false;
+				ClientPlayNetworking.send(new UseAbilityPayload(formWire, false));
+			}
+			// B = transformation des Zoan (forme suivante)
+			while (formHuman.consumeClick()) {
+				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_HUMAN, true));
 			}
 			for (int slot = 0; slot < KEYS.length; slot++) {
 				boolean tapped = false;
@@ -108,6 +113,11 @@ public final class AbilityKeys {
 	/** Nom de la touche de changement de forme (pour la HUD). */
 	public static String formLabel() {
 		return formNext == null ? "?" : formNext.getTranslatedKeyMessage().getString();
+	}
+
+	/** Nom de la touche B (forme humaine de l'Ushi, forme suivante du Phénix). */
+	public static String formHumanLabel() {
+		return formHuman == null ? "?" : formHuman.getTranslatedKeyMessage().getString();
 	}
 
 	private static KeyMapping register(String translationKey, int keyCode) {

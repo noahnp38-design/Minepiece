@@ -78,6 +78,7 @@ public class ForgeTest implements FabricClientGameTest {
 				int i = 9;
 				for (ForgePartItem.Part part : ForgePartItem.Part.values()) {
 					for (ForgeSword sword : ForgeSword.values()) {
+						if (sword.ordinal() > ForgeSword.YORU.ordinal()) break;   // les 15 pièces des sabres d.origine (SwordBenchTest : les autres)
 						p.getInventory().setItem(i++, new ItemStack(ModItems.FORGE_PARTS[part.ordinal()][sword.ordinal()]));
 					}
 				}
@@ -230,6 +231,7 @@ public class ForgeTest implements FabricClientGameTest {
 				int i = 9;
 				for (ForgePartItem.Part part : ForgePartItem.Part.values()) {
 					for (ForgeSword sword : ForgeSword.values()) {
+						if (sword.ordinal() > ForgeSword.YORU.ordinal()) break;   // les 15 pièces des sabres d.origine (SwordBenchTest : les autres)
 						p.getInventory().setItem(i++, new ItemStack(ModItems.FORGE_PARTS[part.ordinal()][sword.ordinal()]));
 					}
 				}

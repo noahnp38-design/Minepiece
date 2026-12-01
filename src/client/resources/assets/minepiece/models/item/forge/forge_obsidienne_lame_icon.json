@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_obsidienne_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.0694, -2.8263, 0], "scale": [0.7339, 0.7339, 0.7339]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.0347, -1.4132, 0], "scale": [0.3669, 0.3669, 0.3669]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-1.8624, -2.5437, 0], "scale": [0.6605, 0.6605, 0.6605]}
+  }
+}

@@ -86,7 +86,12 @@ public final class Bb {
 				if (t >= a.time() && t <= b.time()) {
 					double f = (t - a.time()) / Math.max(1e-9, b.time() - a.time());
 					if ("catmullrom".equals(b.interp()) || "catmullrom".equals(a.interp())) {
-						Key p0 = ks.get(Math.max(0, i - 1)), p3 = ks.get(Math.min(ks.size() - 1, i + 2));
+						int n = ks.size();
+						// boucle fermée (première image = dernière) : les voisins se prennent de l'autre côté du raccord,
+						// la vitesse est continue d'un cycle à l'autre (pas d'à-coup)
+						boolean cyc = "loop".equals(loop) && n >= 3 && ks.get(0).time() <= 1e-4 && Math.abs(ks.get(n - 1).time() - length) < 1e-3;
+						Key p0 = i > 0 ? ks.get(i - 1) : cyc ? ks.get(n - 2) : ks.get(0);
+						Key p3 = i + 2 < n ? ks.get(i + 2) : cyc ? ks.get(1) : ks.get(n - 1);
 						return new double[] {cr(p0.x(), a.x(), b.x(), p3.x(), f), cr(p0.y(), a.y(), b.y(), p3.y(), f), cr(p0.z(), a.z(), b.z(), p3.z(), f)};
 					}
 					return new double[] {a.x() + (b.x() - a.x()) * f, a.y() + (b.y() - a.y()) * f, a.z() + (b.z() - a.z()) * f};

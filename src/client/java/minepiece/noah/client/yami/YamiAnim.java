@@ -82,9 +82,85 @@ public final class YamiAnim {
 					m.leftLeg.xRot += Mth.lerp(k, -0.26F, 0.24F);
 				}
 			}
+			case YamiPose.BLACK_SUN -> {
+				// Soleil Noir : jambes écartées, corps redressé, bras droit levé, paume vers le ciel, sous la sphère ;
+				// plus la charge monte, plus le bras vibre et le torse se tend (sans à-coups : tout dépend du temps)
+				float k = sm(t / YamiPose.SUN_RAISE);
+				float tension = Mth.clamp(t / 100.0F, 0.0F, 1.0F);
+				float vib = Mth.sin(t * 2.7F) * 0.045F * tension + Mth.sin(t * 1.3F) * 0.02F * tension;
+				m.rightLeg.zRot += 0.17F * k;
+				m.leftLeg.zRot -= 0.17F * k;
+				m.body.xRot = Mth.lerp(k, m.body.xRot, -0.05F - 0.06F * tension);
+				set(m.rightArm, -2.95F + vib, -0.08F, 0.14F + vib * 0.5F, k);
+				set(m.leftArm, 0.15F - 0.1F * tension, 0.1F, -0.32F - 0.12F * tension, k);
+				m.head.xRot = Mth.lerp(k * 0.5F, m.head.xRot, -0.45F);
+			}
+			case YamiPose.BLACK_SUN_THROW -> {
+				// lancer : le bras droit s'abat vers l'avant, le buste bascule, puis retour à la posture normale
+				float swing = out(t / YamiPose.SUN_RELEASE);
+				float back = sm((t - YamiPose.SUN_RELEASE - 4) / (YamiPose.SUN_THROW - YamiPose.SUN_RELEASE - 4));
+				float k = 1.0F - back;
+				set(m.rightArm, Mth.lerp(swing, -2.95F, m.head.xRot - 1.45F), -0.08F, 0.1F, k);
+				set(m.leftArm, -0.4F * swing, 0.1F, -0.3F, k);
+				m.body.xRot = Mth.lerp(k, m.body.xRot, 0.38F * swing);
+				m.rightLeg.xRot += -0.3F * swing * k;
+				m.leftLeg.xRot += 0.25F * swing * k;
+			}
+			case YamiPose.BLACK_HOLE -> blackHolePose(m, out(t / YamiPose.BLACK_HOLE_WIND), t);
+			case YamiPose.BLACK_HOLE_END -> blackHolePose(m, 1.0F - sm(t / YamiPose.BLACK_HOLE_RISE), t);
+			case YamiPose.TORNADO -> {
+				// jambes écartées, torse redressé ; les bras se lèvent au-dessus de la tête, puis poussent vers le vortex
+				float k = sm(t / 6.0F);
+				float raise = sm(t / YamiPose.TORNADO_RAISE);
+				float push = sm((t - YamiPose.TORNADO_RAISE) / 6.0F);
+				float pump = t > YamiPose.TORNADO_RAISE ? Mth.sin(t * 0.5F) * 0.12F : 0.0F;
+				m.rightLeg.zRot += 0.22F * k;
+				m.leftLeg.zRot -= 0.22F * k;
+				m.body.xRot = Mth.lerp(k, m.body.xRot, -0.08F);
+				m.head.xRot = Mth.lerp(k, m.head.xRot, Math.min(m.head.xRot, -0.15F));
+				float ax = Mth.lerp(push, -2.7F * raise, -1.75F + pump);
+				float az = Mth.lerp(push, 0.55F * raise, 0.18F);
+				set(m.rightArm, ax, -0.1F, az, k);
+				set(m.leftArm, ax, 0.1F, -az, k);
+			}
 			default -> {
 			}
 		}
+	}
+
+	/** Abaissement du corps pour que la main touche le sol (pixels du modèle) ; les pieds s'enfoncent, cachés par le terrain. */
+	private static final float BH_DROP = 5.0F;
+
+	/**
+	 * Black Hole : le joueur se penche, fléchit les jambes (fente : genou droit en avant, jambe gauche en arrière) et pose
+	 * la main droite à plat sur le sol devant lui ; la gauche s'appuie sur le genou, le regard vers la main.
+	 * Le vrai accroupi vanilla est demandé en plus (voir AvatarRendererMixin). k : 0 debout .. 1 main au sol.
+	 */
+	private static void blackHolePose(HumanoidModel<?> m, float k, float t) {
+		if (k <= 0.0F) {
+			return;
+		}
+		float press = t > YamiPose.BLACK_HOLE_WIND ? Mth.sin(t * 0.35F) * 0.03F * k : 0.0F;
+		float d = BH_DROP * k;
+		m.body.y += d;
+		m.head.y += d;
+		m.rightArm.y += d;
+		m.leftArm.y += d;
+		m.rightLeg.y += d;
+		m.leftLeg.y += d;
+		m.body.xRot = Mth.lerp(k, m.body.xRot, 0.62F);
+		m.rightLeg.xRot = Mth.lerp(k, m.rightLeg.xRot, -1.05F);
+		m.leftLeg.xRot = Mth.lerp(k, m.leftLeg.xRot, 0.75F);
+		m.rightLeg.zRot = Mth.lerp(k, m.rightLeg.zRot, 0.08F);
+		// bras droit tendu vers le sol, paume à plat (le bras appuie légèrement)
+		set(m.rightArm, -0.42F + press, -0.12F, 0.06F, k);
+		set(m.leftArm, -0.95F, 0.4F, -0.12F, k);
+		m.head.xRot = Mth.lerp(k, m.head.xRot, 0.55F);
+	}
+
+	/** Le joueur est-il accroupi (rendu) pour cette pose à cet instant ? */
+	public static boolean blackHoleCrouch(int pose, float t) {
+		return pose == YamiPose.BLACK_HOLE || pose == YamiPose.BLACK_HOLE_END && t < YamiPose.BLACK_HOLE_RISE * 0.6F;
 	}
 
 	/** Bras gauche tendu dans la direction du regard (k : avancement 0..1), léger tremblement. */
@@ -101,6 +177,11 @@ public final class YamiAnim {
 	private static final MokuAnim.Arm READY = arm(0.44F, -0.70F, -0.62F, 0.1F, 0.66F, -0.5F);
 	/** Main tendue vers le centre de l'écran, paume vers la cible (bras gauche une fois inversé). */
 	private static final MokuAnim.Arm REACH = arm(0.30F, -0.58F, -0.86F, -0.26F, 0.46F, -1.0F);
+
+	/** Soleil Noir : bras levé vers le ciel, la main en haut à droite de l'écran. */
+	private static final MokuAnim.Arm RAISED = arm(0.46F, -0.5F, -0.62F, -0.05F, 0.95F, -0.32F);
+	/** Black Hole : bras tendu vers le sol, la main sort par le bas de l'écran. */
+	private static final MokuAnim.Arm GROUND = arm(0.42F, -0.42F, -0.5F, -0.12F, -0.8F, -0.55F);
 
 	private static MokuAnim.Arm arm(float sx, float sy, float sz, float dx, float dy, float dz) {
 		return new MokuAnim.Arm(new Vector3f(sx, sy, sz), new Vector3f(dx, dy, dz).normalize());
@@ -121,6 +202,45 @@ public final class YamiAnim {
 		float t = YamiPose.elapsed(player, partial);
 		if (pose == YamiPose.NONE || t < 0.0F) {
 			return null;
+		}
+		if (pose == YamiPose.BLACK_HOLE || pose == YamiPose.BLACK_HOLE_END) {
+			if (!primary) {
+				return null;
+			}
+			// la main droite descend se plaquer au sol, en bas de l'écran, y reste, puis remonte
+			float k = pose == YamiPose.BLACK_HOLE ? out(t / YamiPose.BLACK_HOLE_WIND) : 1.0F - sm(t / YamiPose.BLACK_HOLE_RISE);
+			if (k <= 0.0F) {
+				return null;
+			}
+			float push = pose == YamiPose.BLACK_HOLE && t > YamiPose.BLACK_HOLE_WIND ? Mth.sin(t * 0.35F) * 0.02F : 0.0F;
+			return new MokuAnim.Arm(new Vector3f(REST.s()).lerp(GROUND.s(), k),
+					new Vector3f(REST.d()).lerp(GROUND.d(), k).add(push, 0.0F, 0.0F).normalize());
+		}
+		if (pose == YamiPose.BLACK_SUN || pose == YamiPose.BLACK_SUN_THROW) {
+			if (!primary) {
+				return null;
+			}
+			if (pose == YamiPose.BLACK_SUN) {
+				// la main droite se lève, paume vers le ciel, en haut à droite de l'écran (les ténèbres se forment au-dessus)
+				float k = sm(t / YamiPose.SUN_RAISE);
+				float tension = Mth.clamp(t / 100.0F, 0.0F, 1.0F);
+				float vib = Mth.sin(t * 2.7F) * 0.025F * tension;
+				return new MokuAnim.Arm(new Vector3f(REST.s()).lerp(RAISED.s(), k),
+						new Vector3f(REST.d()).lerp(RAISED.d(), k).add(vib, vib * 0.5F, 0.0F).normalize());
+			}
+			// lancer : la main s'abat vers l'avant, puis revient
+			float swing = out(t / YamiPose.SUN_RELEASE);
+			float back = sm((t - YamiPose.SUN_RELEASE - 4) / (YamiPose.SUN_THROW - YamiPose.SUN_RELEASE - 4));
+			MokuAnim.Arm from = new MokuAnim.Arm(new Vector3f(RAISED.s()).lerp(PUNCH.s(), swing),
+					new Vector3f(RAISED.d()).lerp(PUNCH.d(), swing).normalize());
+			return new MokuAnim.Arm(new Vector3f(from.s()).lerp(REST.s(), back), new Vector3f(from.d()).lerp(REST.d(), back).normalize());
+		}
+		if (pose == YamiPose.TORNADO) {
+			// les deux mains se lèvent puis se tendent vers le vortex
+			float k = sm(t / YamiPose.TORNADO_RAISE);
+			float pump = t > YamiPose.TORNADO_RAISE ? Mth.sin(t * 0.5F) * 0.03F : 0.0F;
+			return new MokuAnim.Arm(new Vector3f(REST.s()).lerp(REACH.s(), k),
+					new Vector3f(REST.d()).lerp(REACH.d(), k).add(0.0F, pump, 0.0F).normalize());
 		}
 		int impact = YamiPose.PUNCH_WIND + YamiPose.PUNCH_HIT;
 		Key[] keys = switch (pose) {

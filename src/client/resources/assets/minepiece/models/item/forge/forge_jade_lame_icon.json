@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_jade_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-1.9129, -2.6379, 0], "scale": [0.7604, 0.7604, 0.7604]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-0.9564, -1.3189, 0], "scale": [0.3802, 0.3802, 0.3802]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-1.7216, -2.3741, 0], "scale": [0.6844, 0.6844, 0.6844]}
+  }
+}

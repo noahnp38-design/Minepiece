@@ -34,19 +34,8 @@ final class FireExplosion {
 		level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS,
 				(float) Math.min(8.0, 2.0 + radius * 0.4), (float) Math.max(0.5, 1.1 - radius * 0.03));
 
-		if (vfx) {
-			// Effets visuels (quelques gros paquets plutôt que beaucoup de petits : bon pour les performances).
-			level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-			if (radius >= 8.0) {
-				level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 4, radius * 0.3, radius * 0.2, radius * 0.3, 0);
-			}
-			level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, (int) Math.min(300, 40 + radius * 15),
-					radius * 0.35, radius * 0.3, radius * 0.35, 0.12);
-			level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, (int) Math.min(120, 20 + radius * 6),
-					radius * 0.4, radius * 0.35, radius * 0.4, 0.05);
-			level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, (int) Math.min(60, radius * 3),
-					radius * 0.3, radius * 0.2, radius * 0.3, 0);
-		}
+		// Refonte toon : plus aucune particule vanilla, toute l'explosion est dessinée par le client (MeraFx.Explosion :
+		// éclat, boule de bouffées, ondes de choc, étincelles, fumée, trace brûlée, brasier).
 
 		// Dégâts de zone : plein pot au centre, décroissants vers le bord ; la chaleur enflamme au-delà.
 		AABB box = new AABB(c, c).inflate(radius * 2.0);
@@ -65,9 +54,6 @@ final class FireExplosion {
 			}
 		}
 
-		if (vfx && MeraAbilities.canSchedule()) {
-			MeraAbilities.schedule(new Shockwave(level, c, radius));
-		}
 		// Hiken / Dai Enkai (grosses explosions) : le sol prend feu tout autour et un brasier reste sur la zone.
 		if (radius >= 3.0) {
 			if (cfg.setFires) {
@@ -76,10 +62,6 @@ final class FireExplosion {
 			if (cfg.blazeTicks > 0 && MeraAbilities.canSchedule()) {
 				MeraAbilities.schedule(new Blaze(level, owner, c, radius * 1.5, cfg.blazeTicks));
 			}
-			// Colonne de flammes au centre.
-			level.sendParticles(ParticleTypes.FLAME, c.x, c.y + radius * 0.5, c.z, (int) Math.min(200, radius * 12),
-					radius * 0.25, radius * 0.6, radius * 0.25, 0.08);
-			level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, (int) Math.min(40, radius * 3), radius * 0.4, 0.3, radius * 0.4, 0);
 		}
 		if (cfg.destroyBlocks) {
 			BlockDestruction destruction = BlockDestruction.create(level, c, radius);
@@ -144,23 +126,7 @@ final class FireExplosion {
 		@Override
 		public boolean tick(MinecraftServer server) {
 			age++;
-			RandomSource random = level.getRandom();
-			double fade = 1.0 - age / (double) duration;
-			int count = (int) Math.max(4, Math.min(40, radius * 3 * fade));
-			for (int i = 0; i < count; i++) {
-				double a = random.nextDouble() * Math.PI * 2.0;
-				double r = Math.sqrt(random.nextDouble()) * radius;
-				double x = center.x + Math.cos(a) * r;
-				double z = center.z + Math.sin(a) * r;
-				double y = center.y - 0.5 + random.nextDouble() * 1.5;
-				level.sendParticles(ParticleTypes.FLAME, x, y, z, 1, 0.2, 0.3, 0.2, 0.03);
-				if (i % 3 == 0) {
-					level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y + 1.0, z, 1, 0.2, 0.3, 0.2, 0.02);
-				}
-				if (i % 5 == 0) {
-					level.sendParticles(ParticleTypes.LAVA, x, y, z, 1, 0.1, 0.1, 0.1, 0.0);
-				}
-			}
+			// (refonte toon : le brasier est dessiné par le client, MeraFx.Explosion ; plus de particules vanilla)
 			if (age % 10 == 0) {
 				int burn = MeraConfig.get().burnSeconds;
 				AABB box = new AABB(center, center).inflate(radius, 3.0, radius);
@@ -289,10 +255,6 @@ final class FireExplosion {
 				// Bloc de l'extérieur de la sphère : on prévient les voisins (torches, sable...). L'intérieur : pas besoin.
 				boolean outer = pos.distSqr(center) > radiusSq * 0.45;
 				level.setBlock(pos, Blocks.AIR.defaultBlockState(), outer ? 3 : 2);
-				if (index % 40 == 0) {
-					level.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-							3, 0.3, 0.3, 0.3, 0.02);
-				}
 			}
 			if (index < blocks.size()) {
 				return true;

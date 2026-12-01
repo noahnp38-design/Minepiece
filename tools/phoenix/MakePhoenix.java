@@ -38,7 +38,10 @@ public class MakePhoenix {
 		if (all || only.contains("hybrid") || only.contains("full") || only.contains("extras")) {
 			Atlas.write(ASSETS);
 		}
-		if (all || only.contains("hybrid")) Hybrid.run();
+		if (all || only.contains("hybrid")) {
+			HybridAtlas.write(ASSETS);
+			Hybrid.run();
+		}
 		if (all || only.contains("full")) {
 			FullAtlas.write(ASSETS);
 			Full.run();

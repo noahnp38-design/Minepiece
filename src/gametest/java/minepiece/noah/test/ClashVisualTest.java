@@ -85,7 +85,7 @@ public class ClashVisualTest implements FabricClientGameTest {
 				ServerPlayer p = s.getPlayerList().getPlayers().get(0);
 				FruitAbilities.resetCooldowns(p);
 				p.teleportTo((ServerLevel) p.level(), cx, cy, cz, java.util.Set.of(), 0.0F, -8.0F, true);
-				FruitAbilities.use(p, 2);
+				FruitAbilities.use(p, 3);
 			});
 			ctx.waitTicks(60);
 			ctx.takeScreenshot("raigo_charge_mi");
@@ -95,7 +95,7 @@ public class ClashVisualTest implements FabricClientGameTest {
 			ctx.waitTicks(2);
 			ctx.takeScreenshot("raigo_charge_3e_personne");
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
-			server.runOnServer(s -> FruitAbilities.release(s.getPlayerList().getPlayers().get(0), 2));
+			server.runOnServer(s -> FruitAbilities.release(s.getPlayerList().getPlayers().get(0), 3));
 			ctx.waitTicks(20);
 		}
 	}
@@ -105,10 +105,10 @@ public class ClashVisualTest implements FabricClientGameTest {
 		server.runOnServer(s -> {
 			ServerPlayer p = s.getPlayerList().getPlayers().get(0);
 			p.teleportTo((ServerLevel) p.level(), cx, cy, cz, java.util.Set.of(), 0.0F, -8.0F, true);
-			FruitAbilities.use(p, 2);   // Raigo : charge
+			FruitAbilities.use(p, 3);   // Raigo : charge
 		});
 		ctx.waitTicks(35);
-		server.runOnServer(s -> FruitAbilities.release(s.getPlayerList().getPlayers().get(0), 2));
+		server.runOnServer(s -> FruitAbilities.release(s.getPlayerList().getPlayers().get(0), 3));
 		ctx.waitTicks(3);
 		Vec3 mobPos = new Vec3(cx, cy + 1, cz + 62);
 		server.runCommand(String.format(java.util.Locale.ROOT, "summon husk %.1f %.1f %.1f {NoAI:1b,Invulnerable:1b,PersistenceRequired:1b}",

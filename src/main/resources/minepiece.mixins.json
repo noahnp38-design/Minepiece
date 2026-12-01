@@ -16,7 +16,8 @@
 		"SafeZoneCommandsMixin",
 		"FruitSwimMixin",
 		"FruitSwimPlayerMixin",
-		"ProjectileLogiaMixin"
+		"ProjectileLogiaMixin",
+		"DokuImmunityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

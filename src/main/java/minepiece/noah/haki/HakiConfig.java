@@ -85,6 +85,10 @@ public final class HakiConfig {
 	public int kingBoltInterval = 6;
 	public int kingBoltTargets = 3;
 	public double kingHoldRadius = 18.0;
+	/** Intervalle (ticks) entre deux grands éclairs qui tombent du ciel autour du lanceur (effet seul, sans dégâts). */
+	public int kingSkyBoltInterval = 8;
+	/** Le sol se fissure sous le lanceur à l'ouverture (effet seul : aucun bloc n'est cassé, tout se referme ensuite). */
+	public boolean kingGroundCracks = true;
 	/** PV max au-dessous desquels un ennemi frappé par un éclair du Roi s'évanouit (au-dessus : il résiste). */
 	public double kingHoldKoHealth = 100.0;
 	/** Recharge après avoir relâché la touche. */
@@ -169,6 +173,7 @@ public final class HakiConfig {
 		configVersion = 4;
 		kingBoltInterval = Math.max(2, kingBoltInterval);
 		kingBoltTargets = Math.max(1, Math.min(10, kingBoltTargets));
+		kingSkyBoltInterval = Math.max(4, kingSkyBoltInterval);
 		obsRadius = fix(obsRadius, d.obsRadius);
 		dodgeChance = fix(dodgeChance, d.dodgeChance);
 		kingRadius = fix(kingRadius, d.kingRadius);

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_givre_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.4406, 18.1186, 0], "scale": [1.5446, 1.5446, 1.5446]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.7203, 9.0593, 0], "scale": [0.7723, 0.7723, 0.7723]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.6965, 16.3067, 0], "scale": [1.3901, 1.3901, 1.3901]}
+  }
+}

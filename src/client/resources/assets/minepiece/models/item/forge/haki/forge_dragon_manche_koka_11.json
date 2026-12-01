@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_dragon_manche",
+ "textures": {
+  "0": "minepiece:item/haki/forge_dragon_koka_11",
+  "particle": "minepiece:item/haki/forge_dragon_koka_11"
+ }
+}

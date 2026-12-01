@@ -10,7 +10,6 @@ import java.util.UUID;
 import minepiece.noah.ability.zushi.ZushiFx;
 import minepiece.noah.network.MeraFxPayload;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -68,17 +67,15 @@ final class Hibashira {
 			return height * (0.08 + 0.92 * (1 - (1 - k) * (1 - k)));
 		}
 
-		/** Rayon de la colonne à la hauteur y (base large, plus étroite en haut). */
+		/** Rayon de la tornade à la hauteur y (entonnoir : étroit au sol, large en haut ; jamais moins de 0,8 rayon pour toucher au sol). */
 		double r(double y) {
-			return radius * (1.25 - 0.4 * Math.min(1.0, y / height));
+			double u = Math.min(1.0, Math.max(0.0, y / height));
+			return radius * Math.max(0.8, 0.5 + 0.95 * Math.pow(u, 1.25));
 		}
 	}
 
 	/** Pendant la concentration : chaleur au sol et petites flammes autour du lanceur (le reste est rendu côté client). */
 	static void windup(ServerPlayer p, ServerLevel level, int age) {
-		if (age % 3 == 0) {
-			ZushiFx.send(level, ParticleTypes.FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 3, 0.8, 0.05, 0.8, 0.01);
-		}
 		if (age == MeraPose.PILLAR_RELEASE - 6) {
 			level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.4F, 0.5F);
 		}
@@ -118,6 +115,9 @@ final class Hibashira {
 			}
 			boolean damaging = pl.age >= BURST - 1 && pl.age < pl.duration - FADE / 2;
 			double h = pl.h();
+			if (damaging && cfg.hibashiraPull > 0) {
+				pull(pl, h, cfg.hibashiraPull);
+			}
 			if (damaging) {
 				AABB box = new AABB(pl.base.x - pl.radius * 1.3, pl.base.y - 1, pl.base.z - pl.radius * 1.3,
 						pl.base.x + pl.radius * 1.3, pl.base.y + h, pl.base.z + pl.radius * 1.3);
@@ -146,6 +146,31 @@ final class Hibashira {
 			if (pl.age == pl.duration - FADE) {
 				pl.level.playSound(null, pl.base.x, pl.base.y, pl.base.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 2.0F, 0.5F);
 			}
+		}
+	}
+
+	/**
+	 * La tornade aspire l'air : les créatures autour (jusqu'à 4,5 rayons) sont tirées vers la colonne et entraînées dans sa
+	 * rotation (plus fort près d'elle) ; une fois dedans, la colonne les projette (tick).
+	 */
+	private static void pull(Pillar pl, double h, double strength) {
+		double reach = pl.radius * 4.5;
+		AABB box = new AABB(pl.base.x - reach, pl.base.y - 1, pl.base.z - reach, pl.base.x + reach, pl.base.y + Math.max(3.0, h), pl.base.z + reach);
+		for (LivingEntity e : pl.level.getEntitiesOfClass(LivingEntity.class, box, e -> MeraAbilities.target(e, pl.owner))) {
+			if (e instanceof net.minecraft.world.entity.player.Player pp && (pp.isCreative() || pp.isSpectator())) {
+				continue;
+			}
+			double dx = pl.base.x - e.getX(), dz = pl.base.z - e.getZ();
+			double d = Math.sqrt(dx * dx + dz * dz);
+			double inner = pl.r(Math.max(0.0, e.getY() - pl.base.y));
+			if (d < inner * 0.9 || d > reach || d < 1.0E-3) {
+				continue;
+			}
+			double k = strength * (1.0 - (d - inner) / Math.max(0.5, reach - inner));
+			Vec3 in = new Vec3(dx / d, 0, dz / d);
+			Vec3 tan = new Vec3(-in.z, 0, in.x);
+			e.setDeltaMovement(e.getDeltaMovement().add(in.scale(k)).add(tan.scale(-k * 0.6)).add(0, k * 0.15, 0));
+			e.needsSync = true;
 		}
 	}
 

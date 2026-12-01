@@ -20,6 +20,7 @@ public final class IshiHud {
 
 	public static void init() {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, MinePiece.id("ishi_hud"), IshiHud::extract);
+		IshiGait.init();   // marche lourde du Titan de pierre (joueur local)
 	}
 
 	private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {

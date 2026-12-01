@@ -110,6 +110,25 @@ public final class ModAttachments {
 	);
 
 	/**
+	 * Hie Hie no Mi : pose animée du joueur pendant une technique (temps de jeu du début * 8 + pose, voir
+	 * ability/hie/HiePose, client/hie/HieAnim). Non sauvegardé, synchronisé à tous les clients.
+	 */
+	public static final AttachmentType<Long> HIE_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("hie_pose"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Hie Hie no Mi (Logia) : parties du corps changées en glace qui viennent de se briser sous un coup sans Haki (temps,
+	 * partie, point touché, sens du coup, codés par ability/hie/HieAbilities.packShatter ; rendu : client/hie/HieLayer).
+	 * Non sauvegardé, synchronisé à tous.
+	 */
+	public static final AttachmentType<java.util.List<Long>> HIE_SHATTER = AttachmentRegistry.<java.util.List<Long>>create(
+			MinePiece.id("hie_shatter"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(8)), AttachmentSyncPredicate.all())
+	);
+
+	/**
 	 * Zushi Zushi no Mi : vrai pendant que le joueur se tient sur sa Plateforme gravitationnelle. Non sauvegardé,
 	 * synchronisé à tous les clients : le joueur est alors dessiné DEBOUT sur la roche (et non assis comme sur une monture).
 	 */
@@ -160,6 +179,71 @@ public final class ModAttachments {
 	 */
 	public static final AttachmentType<Long> MOKU_LOGIA = AttachmentRegistry.<Long>create(
 			MinePiece.id("moku_logia"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Mochi Mochi no Mi : trous ouverts dans le torse par les coups qui traversent le corps (temps de jeu, position et
+	 * taille de chaque trou, codés par ability/mochi/MochiAbilities.packHole ; rendu : client/mochi/MochiLayer). Non
+	 * sauvegardé, synchronisé à tous.
+	 */
+	public static final AttachmentType<java.util.List<Long>> MOCHI_HOLE = AttachmentRegistry.<java.util.List<Long>>create(
+			MinePiece.id("mochi_hole"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(8)), AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Mera Mera no Mi et Goro Goro no Mi (Logia) : parties du corps devenues flammes ou éclairs là où un coup traverse le
+	 * corps (temps, partie, point touché, sens du coup, élément, codés par ability/LogiaBody.pack ; rendu :
+	 * client/logia/LogiaBodyLayer). Non sauvegardé, synchronisé à tous.
+	 */
+	public static final AttachmentType<java.util.List<Long>> LOGIA_BODY = AttachmentRegistry.<java.util.List<Long>>create(
+			MinePiece.id("logia_body"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(8)), AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Soru Soru no Mi : le joueur est monté sur Zeus devenu géant et vole en le dirigeant (W du kit Zeus, voir
+	 * ability/soru/SoruAbilities ; pilotage : client/soru/SoruRideClient). Non sauvegardé, synchronisé à tous.
+	 */
+	public static final AttachmentType<Boolean> SORU_RIDE = AttachmentRegistry.<Boolean>create(
+			MinePiece.id("soru_ride"),
+			builder -> builder.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Soru Soru no Mi : kit actif (0 = Prometheus, 1 = Zeus ; touche R, voir ability/soru/SoruAbilities). Sauvegardé,
+	 * synchronisé à tous (HUD, homies : client/soru/SoruFx).
+	 */
+	public static final AttachmentType<Integer> SORU_KIT = AttachmentRegistry.<Integer>create(
+			MinePiece.id("soru_kit"),
+			builder -> builder.persistent(com.mojang.serialization.Codec.INT).syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Mochi Mochi no Mi : pose animée du joueur pendant une technique (temps de jeu du début * 8 + pose, voir
+	 * ability/mochi/MochiPose, client/mochi/MochiAnim). Non sauvegardé, synchronisé à tous les clients.
+	 */
+	public static final AttachmentType<Long> MOCHI_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("mochi_pose"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Bomu Bomu no Mi : pose animée du joueur pendant une technique ((temps de jeu du début << 12) | (durée << 4) | pose, voir
+	 * ability/bomu/BomuPose, client/bomu/BomuAnim). Non sauvegardé, synchronisé à tous les clients.
+	 */
+	public static final AttachmentType<Long> BOMU_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("bomu_pose"),
+			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
+	);
+
+	/**
+	 * Supa Supa no Mi : pose animée du joueur et bras-lames pendant une technique ((temps de jeu du début << 12) | (durée << 4)
+	 * | pose, voir ability/supa/SupaPose, client/supa/SupaAnim). Non sauvegardé, synchronisé à tous les clients.
+	 */
+	public static final AttachmentType<Long> SUPA_POSE = AttachmentRegistry.<Long>create(
+			MinePiece.id("supa_pose"),
 			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
 	);
 

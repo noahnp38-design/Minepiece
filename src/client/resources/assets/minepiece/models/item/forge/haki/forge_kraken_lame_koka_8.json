@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_kraken_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_kraken_koka_8",
+  "particle": "minepiece:item/haki/forge_kraken_koka_8"
+ }
+}

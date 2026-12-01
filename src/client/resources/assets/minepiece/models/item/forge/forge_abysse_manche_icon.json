@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_abysse_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [18.0168, 18.6973, 0], "scale": [1.6292, 1.6292, 1.6292]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [9.0084, 9.3486, 0], "scale": [0.8146, 0.8146, 0.8146]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.2151, 16.8276, 0], "scale": [1.4663, 1.4663, 1.4663]}
+  }
+}

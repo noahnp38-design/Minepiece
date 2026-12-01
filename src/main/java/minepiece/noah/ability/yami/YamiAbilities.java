@@ -34,12 +34,15 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Yami Yami no Mi (fruit des Ténèbres, Marshall D. Teach / Barbe Noire) — Logia singulier : point d'entrée.
  *  W  Kurouzu     : vortex de ténèbres qui attire la cible visée jusqu'à la main du joueur, l'étrangle et scelle son fruit ;
- *  X  (vide pour l'instant : la prochaine technique viendra ici) ;
- *  C  Liberation  : relâche d'un coup tout ce que les ténèbres ont englouti (débris projetés devant le joueur) ;
- *  V  Black World : ténèbres géantes ; tout est aspiré vers une singularité qui implose (ultime).
+ *  X  Black Hole  : touche MAINTENUE ; la main au sol, une marée de ténèbres recouvre le terrain en suivant le relief et
+ *                 engloutit pour de vrai végétation, arbres, blocs, objets et créatures ; tout va dans la réserve des
+ *                 ténèbres (YamiReserve, jauge « TÉNÈBRES ABSORBÉES ») ;
+ *  V  Soleil Noir : ULTIME maintenue ; une sphère de ténèbres grossit au-dessus de la main levée, relâcher la projette
+ *                 (explosion gravitationnelle selon la charge)
+ *  C  Tornade des Ténèbres : libère la réserve ; une tornade noire projette les blocs réellement absorbés (DarkTornado).
  * Passif (fidèle au manga) : pas d'intangibilité Logia — les ténèbres attirent tout, même la douleur (painMultiplier) —
  * mais un coup au corps à corps du joueur touche le VRAI corps d'un Logia et scelle le fruit de la cible (YamiSeal).
- * Ce que les ténèbres engloutissent (créatures, projectiles) remplit une réserve, relâchée par Liberation.
+ * Ce que les ténèbres engloutissent (créatures, attaques de fruit) remplit une réserve qui renforce le Soleil Noir.
  * Tout est décidé côté serveur (dégâts, mouvements, particules) : identique pour tous les joueurs.
  * Réglages, recharges et niveaux de déblocage : config/minepiece-yami.json.
  */
@@ -60,13 +63,16 @@ public final class YamiAbilities {
 	public static void init() {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> YamiConfig.load());
 		YamiConfig.load();
+		YamiReserve.init();
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.clientboundPlay().register(YamiDarkPayload.TYPE, YamiDarkPayload.CODEC);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (!server.tickRateManager().runsNormally()) {
 				return;   // /tick freeze : les techniques en cours se figent avec le monde
 			}
 			Kurouzu.tick();
-			Liberation.tick();
-			BlackWorld.tick();
+			BlackHole.tick();
+			BlackSun.tick();
+			DarkTornado.tick();
 			YamiSeal.tick(server);
 			YamiAura.tick(server);
 		});
@@ -97,10 +103,6 @@ public final class YamiAbilities {
 		if (slot < 0 || slot > 3) {
 			return false;
 		}
-		if (slot == 1) {
-			player.sendSystemMessage(Component.literal("§7X : pas encore de technique (à venir)."), true);
-			return false;
-		}
 		int need = c.unlockLevels[slot];
 		if (ModAttachments.level(player).level() < need) {
 			player.sendSystemMessage(Component.literal("§7" + DevilFruit.YAMI_YAMI_NO_MI.abilityName(slot)
@@ -112,18 +114,33 @@ public final class YamiAbilities {
 		try {
 			ok = switch (slot) {
 				case 0 -> Kurouzu.cast(player, level);
-				case 2 -> Liberation.cast(player, level);
-				case 3 -> BlackWorld.cast(player, level);
+				case 1 -> !DarkTornado.active(player.getUUID()) && BlackHole.cast(player, level);
+				case 2 -> !BlackHole.active(player.getUUID()) && DarkTornado.cast(player, level);
+				case 3 -> BlackSun.cast(player, level);
 				default -> false;
 			};
 		} finally {
 			YamiFx.caster(null);
 		}
 		if (ok) {
-			FruitAbilities.startCooldown(player, slot, c.cooldowns[slot]);
-			YamiAura.start(player);   // fumée noire autour du corps et au-dessus
+			if (slot != 1 && slot != 3) {
+				// Black Hole et le Soleil Noir (maintenus) lancent leur recharge quand ils se terminent / partent
+				FruitAbilities.startCooldown(player, slot, c.cooldowns[slot]);
+			}
+			if (slot != 1 && slot != 3) {
+				YamiAura.start(player);   // fumée noire autour du corps et au-dessus (pas pour Black Hole : la main reste visible)
+			}
 		}
 		return ok;
+	}
+
+	/** Touche relâchée : X (Black Hole) se retire. */
+	public static void release(ServerPlayer player, int slot) {
+		if (slot == 1) {
+			BlackHole.release(player);
+		} else if (slot == 3) {
+			BlackSun.release(player);
+		}
 	}
 
 	/** Les recharges viennent de config/minepiece-yami.json : elles sont lancées par cast(), pas par FruitAbilities. */
@@ -140,8 +157,8 @@ public final class YamiAbilities {
 		}
 		Vec3 now = p.position();
 		Vec3 last = LAST_POS.put(p.getUUID(), now);
-		if (!YamiConfig.get().darkAura || p.isInvisible() || p.isSpectator()) {
-			return;
+		if (!YamiConfig.get().darkAura || p.isInvisible() || p.isSpectator() || !attacking(p)) {
+			return;   // pas de ténèbres qui suintent quand aucune technique n'est en cours
 		}
 		boolean moving = last != null && now.distanceToSqr(last) > 0.0064;
 		RandomSource r = level.getRandom();
@@ -153,6 +170,17 @@ public final class YamiAbilities {
 			Vec3 at = now.add(Math.cos(a) * 0.45, 0.05 + r.nextDouble() * 0.3, Math.sin(a) * 0.45);
 			YamiFx.velocity(level, ModParticles.YAMI_DARK, at, new Vec3(0, 0.012, 0), false);
 		}
+	}
+
+	/** Une technique du Yami est en cours (aura d'attaque visible, Kurouzu, Black Hole ou Tornade). */
+	static boolean attacking(ServerPlayer p) {
+		Long aura = p.getAttached(ModAttachments.YAMI_AURA);
+		if (aura != null && aura > p.level().getGameTime()) {
+			return true;
+		}
+		int pose = YamiPose.pose(p);
+		return pose == YamiPose.KUROUZU || pose == YamiPose.KUROUZU_HOLD || pose == YamiPose.KUROUZU_PUNCH
+				|| BlackHole.active(p.getUUID()) || DarkTornado.active(p.getUUID());
 	}
 
 	/**
@@ -289,7 +317,10 @@ public final class YamiAbilities {
 			return;
 		}
 		UUID id = p.getUUID();
-		boolean posed = Kurouzu.forget(id) | BlackWorld.forget(id) | Liberation.forgetCaster(id);
+		BlackHole.forget(id);
+		DarkTornado.forget(id);
+		BlackSun.forget(id);
+		boolean posed = Kurouzu.forget(id);
 		LAST_POS.remove(id);
 		if (posed && p.getAttached(ModAttachments.FRUIT) == DevilFruit.YAMI_YAMI_NO_MI) {
 			GoroPose.clear(p);
@@ -305,8 +336,9 @@ public final class YamiAbilities {
 
 	public static void cleanupAll() {
 		Kurouzu.cleanupAll();
-		Liberation.cleanupAll();
-		BlackWorld.cleanupAll();
+		BlackHole.cleanupAll();
+		BlackSun.cleanupAll();
+		DarkTornado.cleanupAll();
 		YamiSeal.cleanupAll();
 		YamiAura.cleanupAll();
 		STOCK.clear();

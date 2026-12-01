@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_crepuscule_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [30.4435, 31.178, 0], "scale": [3.4544, 3.4544, 3.4544]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [15.2218, 15.589, 0], "scale": [1.7272, 1.7272, 1.7272]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [27.3992, 28.0602, 0], "scale": [3.109, 3.109, 3.109]}
+  }
+}

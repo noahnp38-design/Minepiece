@@ -15,29 +15,32 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
- * HUD des fruits du démon : 3 boutons avec icône, recharge visuelle et temps restant (Suke Suke : Z / X / C ;
+ * HUD des fruits du démon : 3 boutons avec icône, recharge visuelle et temps restant (W / X / C, et V pour les fruits à 4 techniques ;
  * Mera Mera et Hie Hie : R / G / V, ou les touches choisies dans les contrôles).
  * Affichée à gauche de la barre d'inventaire, selon le fruit du joueur.
  * Les recharges viennent du serveur (FruitCooldownPayload) : elles sont donc toujours exactes.
  */
 public final class FruitHud {
-	private static final Identifier[] SUKE_ICONS = {
-			MinePiece.id("textures/gui/suke/vanish.png"),
-			MinePiece.id("textures/gui/suke/strike.png"),
-			MinePiece.id("textures/gui/suke/veil.png")};
+	private static final Identifier[] SUKE_ICONS = icons("suke", 4);
 	private static final Identifier[] MERA_ICONS = icons("mera", 4);
-	private static final Identifier[] HIE_ICONS = icons("hie");
-	private static final Identifier[] BOMU_ICONS = icons("bomu");
-	private static final Identifier[] SUPA_ICONS = icons("supa");
-	private static final Identifier[] USHI_ICONS = icons("ushi");
-	private static final Identifier[] ZUSHI_ICONS = icons("zushi");
-	private static final Identifier[] GORO_ICONS = icons("goro");
-	private static final Identifier[] ISHI_ICONS = icons("ishi");
-	private static final Identifier[] BARA_ICONS = icons("bara", 6);
+	private static final Identifier[] HIE_ICONS = icons("hie", 4);
+	private static final Identifier[] BOMU_ICONS = icons("bomu", 4);
+	private static final Identifier[] SUPA_ICONS = icons("supa", 4);
+	private static final Identifier[] USHI_ICONS = icons("ushi", 4);
+	private static final Identifier[] ZUSHI_ICONS = icons("zushi", 4);
+	private static final Identifier[] GORO_ICONS = icons("goro", 4);
+	private static final Identifier[] ISHI_ICONS = icons("ishi", 4);
+	private static final Identifier[] BARA_ICONS = icons("bara", 4);
 	private static final Identifier[] GURA_ICONS = icons("gura", 4);
-	private static final Identifier[] PHOENIX_ICONS = icons("phoenix");
+	private static final Identifier[] PHOENIX_ICONS = icons("phoenix", 4);
 	private static final Identifier[] MOKU_ICONS = icons("moku", 4);
 	private static final Identifier[] YAMI_ICONS = icons("yami", 4);
+	private static final Identifier[] MOCHI_ICONS = icons("mochi", 4);
+	/** Soru Soru no Mi : 0..3 kit Prometheus, 4..7 kit Zeus. */
+	private static final Identifier[] SORU_ICONS = icons("soru", 8);
+	/** Doku Doku no Mi : logos violets ; pendant le Venom Demon, W / X / C passent en rouge (doku_red_0..2). */
+	private static final Identifier[] DOKU_ICONS = icons("doku", 4);
+	private static final Identifier[] DOKU_RED_ICONS = icons("doku_red", 3);
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -67,6 +70,9 @@ public final class FruitHud {
 			case TORI_TORI_NO_MI_PHOENIX -> PHOENIX_ICONS;
 			case MOKU_MOKU_NO_MI -> MOKU_ICONS;
 			case YAMI_YAMI_NO_MI -> YAMI_ICONS;
+			case MOCHI_MOCHI_NO_MI -> MOCHI_ICONS;
+			case SORU_SORU_NO_MI -> SORU_ICONS;
+			case DOKU_DOKU_NO_MI -> DOKU_ICONS;
 		};
 	}
 
@@ -87,13 +93,16 @@ public final class FruitHud {
 			case TORI_TORI_NO_MI_PHOENIX -> 0xFF5EF2FF;
 			case MOKU_MOKU_NO_MI -> 0xFFDADFE4;
 			case YAMI_YAMI_NO_MI -> 0xFF9B5CFF;
+			case MOCHI_MOCHI_NO_MI -> 0xFFF3E4C8;
+			case SORU_SORU_NO_MI -> 0xFFFF8FD0;
+			case DOKU_DOKU_NO_MI -> 0xFFB45CFF;
 		};
 	}
 	private static final int SIZE = 18;
 	private static final int GAP = 4;
 
 	private static final long[] READY_AT_NS = new long[DevilFruit.MAX_ABILITIES];
-	private static final long[] TOTAL_MS = {1, 1, 1, 1, 1, 1};
+	private static final long[] TOTAL_MS = {1, 1, 1, 1, 1, 1, 1, 1};
 
 	private FruitHud() {}
 
@@ -120,6 +129,18 @@ public final class FruitHud {
 		int x0 = g.guiWidth() / 2 - 91 - 34 - total;
 		int y = g.guiHeight() - 2 - SIZE - 10;
 		int page = fruit.pages() > 1 ? Math.min(AbilityKeys.page(), fruit.pages() - 1) : 0;
+		if (fruit == DevilFruit.SORU_SORU_NO_MI) {
+			// Soru : deux kits de 4 (Prometheus, Zeus), le kit actif est synchronisé par le serveur (touche R)
+			page = minepiece.noah.ability.soru.SoruAbilities.kit(mc.player);
+			zoanBanner(g, mc.font, x0, y - 13, page == 0 ? "Prometheus" : "Zeus", page == 0 ? 0xFFFFB13A : 0xFFC878FF, AbilityKeys.pageLabel());
+		}
+		if (fruit == DevilFruit.DOKU_DOKU_NO_MI) {
+			// Doku : Venom Demon en cours -> bandeau rouge avec le temps restant (V pour revenir)
+			int s = minepiece.noah.client.doku.DokuFx.demonSeconds(mc.player);
+			if (s > 0) {
+				zoanBanner(g, mc.font, x0, y - 13, "Venom Demon " + s + " s", 0xFFFF4A4A, AbilityKeys.formLabel());
+			}
+		}
 		for (int i = 0; i < count && page * count + i < fruit.abilityCount(); i++) {
 			button(g, mc.font, fruit, x0 + i * (SIZE + GAP), y, page * count + i);
 		}
@@ -134,7 +155,8 @@ public final class FruitHud {
 				case minepiece.noah.ability.giraffe.GiraffeAnim.GIRAFFE -> "Girafe";
 				default -> "Humain";
 			};
-			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE8C98A);
+			// Ushi : V = 4e technique (Amane Dachi), la forme suivante est sur B
+			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE8C98A, AbilityKeys.formHumanLabel());
 		}
 		if (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
 			var s = mc.player.getAttached(ModAttachments.PHOENIX);
@@ -144,7 +166,8 @@ public final class FruitHud {
 				case minepiece.noah.ability.phoenix.PhoenixAnim.PHOENIX -> "Phénix";
 				default -> "Humaine";
 			};
-			int w = zoanBanner(g, mc.font, x0, y - 13, form, 0xFF5EF2FF);
+			// Phénix : V = 4e technique (Ongle), la forme suivante est sur B
+			int w = zoanBanner(g, mc.font, x0, y - 13, form, 0xFF5EF2FF, AbilityKeys.formHumanLabel());
 			// endurance de vol : fine jauge discrète sous le bandeau (seulement si elle n est pas pleine ou en vol)
 			Integer st = mc.player.getAttached(ModAttachments.PHOENIX_STAMINA);
 			boolean exhausted = st != null && st >= 2000;
@@ -162,7 +185,11 @@ public final class FruitHud {
 	 * des techniques : fond sombre translucide, liseré de couleur, nom de la forme et touche de changement. Retourne la largeur.
 	 */
 	static int zoanBanner(GuiGraphicsExtractor g, Font font, int x, int y, String form, int accent) {
-		String key = "[" + AbilityKeys.formLabel() + "]";
+		return zoanBanner(g, font, x, y, form, accent, AbilityKeys.formLabel());
+	}
+
+	static int zoanBanner(GuiGraphicsExtractor g, Font font, int x, int y, String form, int accent, String formKey) {
+		String key = "[" + formKey + "]";
 		int w = 6 + font.width(form) + 5 + font.width(key) + 4;
 		g.fill(x, y - 1, x + w, y + 9, 0x8C0A1620);
 		g.fill(x, y - 1, x + 2, y + 9, accent);
@@ -178,9 +205,14 @@ public final class FruitHud {
 
 		if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI || fruit == DevilFruit.GORO_GORO_NO_MI || fruit == DevilFruit.ISHI_ISHI_NO_MI
 				|| fruit == DevilFruit.BARA_BARA_NO_MI || fruit == DevilFruit.GURA_GURA_NO_MI || fruit == DevilFruit.MERA_MERA_NO_MI
-				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX || fruit == DevilFruit.MOKU_MOKU_NO_MI) {
+				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX || fruit == DevilFruit.MOKU_MOKU_NO_MI || fruit == DevilFruit.MOCHI_MOCHI_NO_MI
+				|| fruit == DevilFruit.SUKE_SUKE_NO_MI || fruit == DevilFruit.HIE_HIE_NO_MI || fruit == DevilFruit.BOMU_BOMU_NO_MI || fruit == DevilFruit.USHI_USHI_NO_MI
+				|| fruit == DevilFruit.YAMI_YAMI_NO_MI || fruit == DevilFruit.SORU_SORU_NO_MI || fruit == DevilFruit.DOKU_DOKU_NO_MI) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
-			g.blit(RenderPipelines.GUI_TEXTURED, iconsOf(fruit)[slot], x, y, 0, 0, SIZE, SIZE, 16, 16, 16, 16);
+			// Doku : pendant le Venom Demon, W / X / C passent du violet au rouge
+			Identifier icon = fruit == DevilFruit.DOKU_DOKU_NO_MI && slot < 3 && Minecraft.getInstance().player != null
+					&& minepiece.noah.client.doku.DokuFx.demon(Minecraft.getInstance().player) ? DOKU_RED_ICONS[slot] : iconsOf(fruit)[slot];
+			g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0, 0, SIZE, SIZE, 16, 16, 16, 16);
 		} else {
 			// Fond + cadre (turquoise quand prête).
 			g.fill(x, y, x + SIZE, y + SIZE, 0xCC0A1620);
@@ -188,6 +220,10 @@ public final class FruitHud {
 			g.blit(RenderPipelines.GUI_TEXTURED, iconsOf(fruit)[slot], x + 1, y + 1, 0, 0, 16, 16, 16, 16, 16, 16);
 		}
 
+		// Suke Suke no Mi : Disparition en cours -> fin liseré turquoise autour du logo (réappuyer pour réapparaître)
+		if (fruit == DevilFruit.SUKE_SUKE_NO_MI && slot == 0 && Minecraft.getInstance().player != null && Minecraft.getInstance().player.isInvisible()) {
+			g.outline(x - 1, y - 1, SIZE + 2, SIZE + 2, 0xFF7FF5E8);
+		}
 		// Recharge : voile sombre qui descend à mesure que le temps passe + secondes restantes.
 		if (!ready) {
 			int h = Math.round((SIZE - 2) * fraction);
@@ -198,7 +234,7 @@ public final class FruitHud {
 			g.text(font, t, x + (SIZE - font.width(t)) / 2, y + (SIZE - 8) / 2, 0xFFFFFFFF, true);
 		}
 		// Touche sous l'icône.
-		// (4e case du Gura Gura no Mi : touche V, la même que le changement de forme des autres fruits)
+		// (4e case : touche V, pour tous les fruits)
 		int inPage = slot % fruit.perPage();
 		String key = inPage == 3 ? AbilityKeys.formLabel() : AbilityKeys.label(inPage);
 		g.text(font, key, x + (SIZE - font.width(key)) / 2, y + SIZE + 1, ready ? 0xFFB8FFF6 : 0xFF8A98A4, true);

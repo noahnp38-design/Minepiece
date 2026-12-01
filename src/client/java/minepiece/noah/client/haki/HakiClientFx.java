@@ -2,6 +2,7 @@ package minepiece.noah.client.haki;
 
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.item.ModItems;
+import minepiece.noah.network.HakiBoltPayload;
 import minepiece.noah.network.HakiEventPayload;
 import minepiece.noah.particle.ModParticles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,15 +26,24 @@ import net.minecraft.world.phys.Vec3;
  * mouvements, sans jamais rester figés dans le monde) :
  * - imprégnation des Rois : arcs noirs et rouges autour des deux mains, plus intenses pendant la préparation d'un coup
  *   (barre d'attaque qui se recharge), et le long du sabre tenu ;
+ * - Haki des Rois maintenu : aura de flammes sombres autour du corps, voile d'écran du lanceur, éclairs noirs et
+ *   rouges dessinés à la réception d'un HakiBoltPayload (HakiLightning) ;
  * - Vision du futur (joueur local) : trajectoires des projectiles qui arrivent (points rouges), silhouettes fantômes
  *   à la position probable des ennemis qui bougent ;
  * - effets d'écran reçus du serveur : esquive parfaite (léger ralenti visuel), pression des Rois subie, clash proche.
  */
 public final class HakiClientFx {
 	private static final DustParticleOptions TRAJECTORY = new DustParticleOptions(0xFF2030, 0.6F);
+	/** Durée (ticks) du voile noir cramoisi à l'ouverture du Haki des Rois. */
+	static final int KING_OPEN = 10;
 	static int perfectTicks;
 	static int pressureTicks;
 	static int clashTicks;
+	/** Haki des Rois du joueur local : ticks restants du voile d'ouverture, ticks depuis l'ouverture, voile des bords (0..1). */
+	static int kingOpenTicks;
+	static int kingHoldAge;
+	static float kingVeil;
+	private static boolean kingWasHeld;
 
 	private HakiClientFx() {}
 
@@ -53,6 +63,7 @@ public final class HakiClientFx {
 				}
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(HakiBoltPayload.TYPE, (payload, context) -> HakiLightning.spawn(context.client(), payload));
 		ClientTickEvents.END_CLIENT_TICK.register(HakiClientFx::tick);
 	}
 
@@ -66,6 +77,7 @@ public final class HakiClientFx {
 		if (clashTicks > 0) {
 			clashTicks--;
 		}
+		kingScreen(mc);
 		ClientLevel level = mc.level;
 		if (level == null || mc.player == null || mc.isPaused()) {
 			return;
@@ -78,6 +90,9 @@ public final class HakiClientFx {
 			Integer f = p.getAttached(ModAttachments.HAKI_FLAGS);
 			if (f == null || (f & (8 | 16)) == 0) {
 				continue;   // imprégnation ou Haki des Rois maintenu : éclairs autour des mains
+			}
+			if ((f & 16) != 0) {
+				aura(mc, level, p, r);
 			}
 			float charge = p == mc.player ? 1.0F - p.getAttackStrengthScale(0.0F) : 0.3F;
 			for (boolean right : new boolean[] {true, false}) {
@@ -101,6 +116,60 @@ public final class HakiClientFx {
 			}
 		}
 		future(mc, level, r);
+	}
+
+	/**
+	 * Écran du lanceur du Haki des Rois : voile noir cramoisi bref à l'ouverture (front montant du drapeau), puis bords
+	 * sombres qui crépitent tant que la touche est tenue ; ils s'estompent en douceur au relâchement (dessin : HakiHud).
+	 */
+	private static void kingScreen(Minecraft mc) {
+		Integer f = mc.player == null ? null : mc.player.getAttached(ModAttachments.HAKI_FLAGS);
+		boolean held = f != null && (f & 16) != 0;
+		if (held && !kingWasHeld) {
+			kingOpenTicks = KING_OPEN;
+			kingHoldAge = 0;
+		} else if (held) {
+			kingHoldAge++;
+		}
+		kingWasHeld = held;
+		if (kingOpenTicks > 0) {
+			kingOpenTicks--;
+		}
+		kingVeil += ((held ? 1.0F : 0.0F) - kingVeil) * (held ? 0.35F : 0.14F);
+		if (!held && kingVeil < 0.02F) {
+			kingVeil = 0.0F;
+		}
+	}
+
+	/**
+	 * Haki des Rois maintenu : aura de flammes sombres (cœur noir, liseré rouge) qui montent le long du corps, arcs noirs
+	 * et rouges qui claquent autour du torse, braises sombres aspirées du sol. Créée à la position actuelle du joueur à
+	 * chaque tick : elle le suit. En 1re personne, rien n'est créé sur le corps du joueur local (ce serait collé à sa
+	 * caméra) : il a le voile d'écran à la place.
+	 */
+	private static void aura(Minecraft mc, ClientLevel level, AbstractClientPlayer p, RandomSource r) {
+		boolean self = p == mc.player && mc.options.getCameraType().isFirstPerson();
+		double k = p.getBbHeight() / 1.8;
+		Vec3 v = p.getDeltaMovement();
+		if (!self) {
+			for (int i = 0; i < 5; i++) {
+				double a = r.nextDouble() * Math.PI * 2;
+				double rad = (0.30 + r.nextDouble() * 0.22) * k;
+				// la silhouette brûle des pieds aux épaules : une flamme sur trois naît en haut du corps
+				double h = (r.nextInt(3) == 0 ? 1.05 + r.nextDouble() * 0.7 : r.nextDouble() * 1.15) * k;
+				level.addParticle(ModParticles.HAKI_FLAME, p.getX() + Math.cos(a) * rad, p.getY() + h, p.getZ() + Math.sin(a) * rad,
+						v.x * 0.6 + Math.cos(a) * 0.012, 0.05 + r.nextDouble() * 0.06, v.z * 0.6 + Math.sin(a) * 0.012);
+			}
+			if (r.nextBoolean()) {
+				level.addParticle(ModParticles.HAKI_ARC, p.getX() + (r.nextDouble() - 0.5) * 1.1 * k, p.getY() + (0.3 + r.nextDouble() * 1.7) * k,
+						p.getZ() + (r.nextDouble() - 0.5) * 1.1 * k, 0, 0, 0);
+			}
+		}
+		for (int i = 0; i < 2; i++) {
+			double a = r.nextDouble() * Math.PI * 2, d = 0.7 + r.nextDouble() * 1.6;
+			level.addParticle(ModParticles.HAKI_DARK, p.getX() + Math.cos(a) * d, p.getY() + 0.05 + r.nextDouble() * 0.3, p.getZ() + Math.sin(a) * d,
+					0, 0.07 + r.nextDouble() * 0.07, 0);
+		}
 	}
 
 	/** Vision du futur : ce qui va arriver. */

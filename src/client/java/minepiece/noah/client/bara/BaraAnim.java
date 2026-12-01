@@ -113,91 +113,94 @@ public final class BaraAnim {
 		float age = v.age();
 		switch (v.action()) {
 			case BaraState.ROCKET -> {
-				// le bras se détache, file vers la cible (poing en avant), puis revient se rattacher
+				// armé : le bras recule ; puis il se détache et file vers la cible (poing en avant), reste un instant à l'impact
+				// et revient se rattacher. L'autre bras part en arrière (élan).
 				float rx = -Mth.HALF_PI + v.aimPitch();
 				float ry = v.aimYaw();
+				float L = BaraState.ROCKET_LAUNCH, R = BaraState.ROCKET_REACH, E = BaraState.ROCKET_LENGTH;
+				float far = v.dist() * PX;
 				float d;
-				if (t < BaraState.ROCKET_LAUNCH) d = 3.0F * ease(t / BaraState.ROCKET_LAUNCH);
-				else if (t < BaraState.ROCKET_REACH) d = 3.0F + (v.dist() * PX - 3.0F) * ease((t - BaraState.ROCKET_LAUNCH) / (BaraState.ROCKET_REACH - BaraState.ROCKET_LAUNCH));
-				else d = v.dist() * PX * (1.0F - ease((t - BaraState.ROCKET_REACH) / (BaraState.ROCKET_LENGTH - BaraState.ROCKET_REACH)));
-				float k = window(t, 0, 3, BaraState.ROCKET_LENGTH - 3, BaraState.ROCKET_LENGTH);
+				if (t < L) {
+					d = -3.5F * ease(t / L);
+				} else if (t < R) {
+					float x = (t - L) / (R - L);
+					d = -3.5F + (far + 3.5F) * (1.0F - (1.0F - x) * (1.0F - x) * (1.0F - x));   // départ foudroyant
+				} else if (t < R + 2) {
+					d = far;
+				} else {
+					d = far * (1.0F - ease((t - R - 2) / (E - R - 2)));
+				}
+				float k = window(t, 0, 3, E - 3, E);
 				Vec3 dir = armDir(rx, ry);
 				p.move(RARM, (float) dir.x * d, (float) dir.y * d, (float) dir.z * d);
-				if (k > 0.5F) p.setRot(RARM, rx, ry, 0);
-			}
-			case BaraState.BARRAGE -> {
-				// les deux bras tournent autour du joueur à hauteur de poitrine
-				float k = window(t, 0, 8, 52, 60);
-				float r = v.dist() * PX * k;
-				for (int side = 0; side < 2; side++) {
-					float th = t * 0.55F + side * Mth.PI;
-					float h = 2.0F + Mth.sin(t * 0.3F + side * 2.0F) * 3.0F;
-					int part = side == 0 ? RARM : LARM;
-					p.place(part, Mth.cos(th) * Math.max(r, 5.0F), h, Mth.sin(th) * Math.max(r, 5.0F), k);
-					if (k > 0.05F) p.setRot(part, -Mth.HALF_PI, outwardYaw(th), 0);
-				}
+				if (t < L) p.move(RARM, -1.2F * ease(t / L), -0.8F * ease(t / L), 0);
+				if (k > 0.3F) p.setRot(RARM, rx, ry, 0);
+				float swing = window(t, L - 2, L + 1, R + 2, E);
+				p.rot[LARM][0] += 0.9F * swing;
+				p.rot[LARM][2] -= 0.25F * swing;
+				p.rot[HEAD][0] += 0.12F * swing;
 			}
 			case BaraState.SCATTER, BaraState.REASSEMBLE -> {
 				// morceaux flottants qui bougent chacun de leur côté ; les pieds restent à l'ancre
 				float k = v.action() == BaraState.SCATTER ? ease(t / 10.0F) : 1.0F - ease(t / BaraState.REASSEMBLE_LENGTH);
-				p.move(HEAD, Mth.sin(age * 0.11F) * 1.2F * k, (-5.0F + Mth.sin(age * 0.17F) * 1.3F) * k, 0);
-				p.rot[HEAD][2] += Mth.sin(age * 0.09F) * 0.25F * k;
-				p.move(BODY, 0, (-1.5F + Mth.sin(age * 0.13F + 1.0F) * 0.8F) * k, 0);
-				p.move(RARM, (-4.0F + Mth.sin(age * 0.2F) * 1.0F) * k, (-2.0F + Mth.sin(age * 0.15F + 2.0F) * 1.5F) * k, Mth.cos(age * 0.12F) * 1.5F * k);
-				p.move(LARM, (4.0F + Mth.sin(age * 0.18F + 1.0F) * 1.0F) * k, (-2.0F + Mth.sin(age * 0.16F + 4.0F) * 1.5F) * k, Mth.cos(age * 0.14F + 1.0F) * 1.5F * k);
-				p.rot[RARM][2] += (0.6F + Mth.sin(age * 0.1F) * 0.3F) * k;
-				p.rot[LARM][2] -= (0.6F + Mth.sin(age * 0.11F + 2.0F) * 0.3F) * k;
-				p.rot[RARM][0] += Mth.sin(age * 0.07F) * 0.4F * k;
-				p.rot[LARM][0] += Mth.cos(age * 0.08F) * 0.4F * k;
-				float gap = 1.2F * k;
+				p.move(HEAD, Mth.sin(age * 0.11F) * 1.5F * k, (-8.5F + Mth.sin(age * 0.17F) * 1.8F) * k, Mth.cos(age * 0.09F) * 1.0F * k);
+				p.rot[HEAD][2] += Mth.sin(age * 0.09F) * 0.3F * k;
+				p.rot[HEAD][1] += Mth.sin(age * 0.05F) * 0.35F * k;
+				p.move(BODY, 0, (-3.5F + Mth.sin(age * 0.13F + 1.0F) * 0.8F) * k, 0);
+				p.move(RARM, (-7.0F + Mth.sin(age * 0.2F) * 1.2F) * k, (-3.5F + Mth.sin(age * 0.15F + 2.0F) * 1.8F) * k, Mth.cos(age * 0.12F) * 2.0F * k);
+				p.move(LARM, (7.0F + Mth.sin(age * 0.18F + 1.0F) * 1.2F) * k, (-3.5F + Mth.sin(age * 0.16F + 4.0F) * 1.8F) * k, Mth.cos(age * 0.14F + 1.0F) * 2.0F * k);
+				p.rot[RARM][2] += (0.7F + Mth.sin(age * 0.1F) * 0.35F) * k;
+				p.rot[LARM][2] -= (0.7F + Mth.sin(age * 0.11F + 2.0F) * 0.35F) * k;
+				p.rot[RARM][0] += Mth.sin(age * 0.07F) * 0.5F * k;
+				p.rot[LARM][0] += Mth.cos(age * 0.08F) * 0.5F * k;
+				float gap = 0.0F;   // les jambes restent posées au sol, à l'ancre
 				for (int leg : new int[] {RLEG, LLEG}) {
 					p.move(leg, v.legX(), v.legY() + gap, v.legZ());
 				}
 			}
 			case BaraState.FESTIVAL -> {
-				float k = window(t, 0, 10, 60, 70);
-				float r = Math.max(6.0F, v.dist() * PX) * k;
-				float thH = t * 0.42F;
-				p.place(HEAD, Mth.cos(thH) * r, -8.0F + Mth.sin(t * 0.25F) * 3.0F, Mth.sin(thH) * r, k);
-				p.rot[HEAD][1] += t * 0.35F * k;
+				// 1) rafale : les deux bras tournent vite et près, à hauteur de poitrine, poings vers l'extérieur ;
+				// 2) Festival : la tête et les jambes s'envolent aussi, tout le corps tourbillonne sur une ronde plus large,
+				//    le torse flotte au centre en tournant ; 3) tout revient se rattacher.
+				float kA = window(t, 0, 8, BaraState.FESTIVAL_END, BaraState.FESTIVAL_LENGTH);
+				float kB = window(t, BaraState.FESTIVAL_ALL - 4, BaraState.FESTIVAL_ALL + 6, BaraState.FESTIVAL_END - 2, BaraState.FESTIVAL_LENGTH);
+				float R = Math.max(8.0F, v.dist() * PX);
+				float all = BaraState.FESTIVAL_ALL;
+				float thA = t < all ? t * 0.6F : all * 0.6F + (t - all) * 0.42F;
+				float rA = Mth.lerp(kB, R * 0.72F, R * 1.1F);
 				for (int side = 0; side < 2; side++) {
-					float th = -t * 0.6F + side * Mth.PI + 1.0F;
+					float th = thA + side * Mth.PI;
 					int part = side == 0 ? RARM : LARM;
-					p.place(part, Mth.cos(th) * r * 1.15F, 4.0F + Mth.sin(t * 0.4F + side) * 4.0F, Mth.sin(th) * r * 1.15F, k);
-					if (k > 0.05F) p.setRot(part, -Mth.HALF_PI + Mth.sin(t * 0.5F) * 0.5F, outwardYaw(th), t * 0.6F);
+					float h = Mth.lerp(kB, 3.0F + Mth.sin(t * 0.5F + side * 2.0F) * 2.5F, 1.0F + Mth.sin(t * 0.35F + side) * 6.0F);
+					p.place(part, Mth.cos(th) * Math.max(rA, 5.0F), h, Mth.sin(th) * Math.max(rA, 5.0F), kA);
+					if (kA > 0.05F) p.setRot(part, -Mth.HALF_PI + Mth.sin(t * 0.5F) * 0.4F * kB, outwardYaw(th), t * 0.6F * kB);
 				}
-				p.rot[BODY][1] += t * 0.25F * k;
-				p.move(BODY, 0, -2.0F * k, 0);
-			}
-			case BaraState.CAR -> {
-				// le corps se replie en petite voiture : torse couché, tête à l'avant, bras en pare-chocs, jambes en roues
-				float k = window(t, 0, 8, 48, 60);
-				p.rot[BODY][0] += 1.25F * k;
-				p.move(BODY, 0, 6.0F * k, -2.0F * k);
-				p.move(HEAD, 0, 9.0F * k, -7.0F * k);
-				p.rot[HEAD][0] -= 0.4F * k;
-				p.move(RARM, 1.0F * k, 8.0F * k, -3.0F * k);
-				p.move(LARM, -1.0F * k, 8.0F * k, -3.0F * k);
-				p.rot[RARM][0] -= 1.45F * k;
-				p.rot[LARM][0] -= 1.45F * k;
-				float spin = t * 0.9F;
-				if (k > 0.05F) {
-					p.setRot(RLEG, spin, 0, 0.15F * k);
-					p.setRot(LLEG, spin + Mth.PI, 0, -0.15F * k);
-				}
-				p.move(RLEG, -1.0F * k, -2.0F * k, 0);
-				p.move(LLEG, 1.0F * k, -2.0F * k, 0);
+				float thH = -t * 0.45F + 0.8F;
+				p.place(HEAD, Mth.cos(thH) * R * 0.8F, -11.0F + Mth.sin(t * 0.25F) * 3.0F, Mth.sin(thH) * R * 0.8F, kB);
+				p.rot[HEAD][1] += t * 0.35F * kB;
+				float thL = -t * 0.52F + 2.4F;
+				p.place(RLEG, Mth.cos(thL) * R, 8.0F + Mth.sin(t * 0.3F) * 2.0F, Mth.sin(thL) * R, kB);
+				p.place(LLEG, Mth.cos(thL + Mth.PI) * R, 8.0F + Mth.sin(t * 0.3F + 2.0F) * 2.0F, Mth.sin(thL + Mth.PI) * R, kB);
+				p.rot[RLEG][0] += t * 0.4F * kB;
+				p.rot[LLEG][0] -= t * 0.4F * kB;
+				p.rot[BODY][1] += t * 0.2F * kB;
+				p.move(BODY, 0, -1.0F * kA - 4.0F * kB, 0);
 			}
 			case BaraState.TORNADO -> {
-				// tout le corps tourbillonne en trois anneaux autour du torse, qui flotte au centre
+				// tout le corps est pris dans l'entonnoir : chaque morceau tourne sur la paroi de la tornade, à sa hauteur
+				// (jambes en bas, bras au milieu, tête en haut), en montant et descendant ; le torse flotte au centre
 				float k = window(t, 0, 15, 105, 120);
-				float R = Math.max(10.0F, v.dist() * PX);
-				float thH = t * 0.38F, thA = t * 0.52F, thL = -t * 0.66F;
-				p.place(HEAD, Mth.cos(thH) * R * 0.5F, -16.0F, Mth.sin(thH) * R * 0.5F, k);
-				p.place(RARM, Mth.cos(thA) * R * 0.75F, -2.0F, Mth.sin(thA) * R * 0.75F, k);
-				p.place(LARM, Mth.cos(thA + Mth.PI) * R * 0.75F, -2.0F, Mth.sin(thA + Mth.PI) * R * 0.75F, k);
-				p.place(RLEG, Mth.cos(thL) * R, 10.0F, Mth.sin(thL) * R, k);
-				p.place(LLEG, Mth.cos(thL + Mth.PI) * R, 10.0F, Mth.sin(thL + Mth.PI) * R, k);
+				float rb = Math.max(10.0F, v.dist() * PX) / PX;
+				int[] parts = {HEAD, RARM, LARM, RLEG, LLEG};
+				float[] height = {3.9F, 2.5F, 2.7F, 1.1F, 1.3F};
+				float[] speed = {0.42F, 0.55F, 0.55F, 0.68F, 0.68F};
+				float[] phase = {0.0F, 0.0F, Mth.PI, 1.0F, 1.0F + Mth.PI};
+				for (int i = 0; i < parts.length; i++) {
+					float y = (height[i] + Mth.sin(t * 0.12F + i * 1.3F) * 0.35F) * k;
+					float r = (float) funnel(y / TORNADO_HEIGHT, rb) * k;
+					float th = t * speed[i] + phase[i];
+					p.place(parts[i], Mth.cos(th) * r * PX, 24.0F - y * PX, Mth.sin(th) * r * PX, k);
+				}
 				p.rot[HEAD][1] += t * 0.5F * k;
 				for (int part : new int[] {RARM, LARM, RLEG, LLEG}) {
 					p.rot[part][0] += t * 0.45F * k;
@@ -225,5 +228,65 @@ public final class BaraAnim {
 		float rx = p.setRot[arm] ? p.abs[arm][0] : baseRx + p.rot[arm][0];
 		float ry = p.setRot[arm] ? p.abs[arm][1] : baseRy + p.rot[arm][1];
 		return p.pivot(arm).add(armDir(rx, ry).scale(10.0));
+	}
+
+	/** Hauteur de l'entonnoir de la Tornade (blocs). */
+	public static final float TORNADO_HEIGHT = 5.6F;
+
+	/** Rayon de l'entonnoir de la Tornade (blocs) à la hauteur relative h (0 = sol, 1 = sommet), pour un rayon r (blocs). */
+	public static double funnel(double h, double r) {
+		h = Mth.clamp(h, 0.0, 1.0);
+		return 0.45 + Math.pow(h, 1.6) * r * 1.05 + h * 0.3;
+	}
+
+	/** Point local (px, repère du membre) -> px du modèle, en suivant la rotation animée du membre (ordre de ModelPart). */
+	public static Vec3 local(Pose p, int part, double x, double y, double z) {
+		float rx = p.setRot[part] ? p.abs[part][0] : p.rot[part][0];
+		float ry = p.setRot[part] ? p.abs[part][1] : p.rot[part][1];
+		float rz = p.setRot[part] ? p.abs[part][2] : p.rot[part][2];
+		return p.pivot(part).add(rotate(x, y, z, rx, ry, rz));
+	}
+
+	/** Rotation ZYX de ModelPart (x d'abord, puis y, puis z). */
+	static Vec3 rotate(double x, double y, double z, float rx, float ry, float rz) {
+		double c = Math.cos(rx), s = Math.sin(rx);
+		double y1 = y * c - z * s, z1 = y * s + z * c;
+		c = Math.cos(ry);
+		s = Math.sin(ry);
+		double x2 = x * c + z1 * s, z2 = -x * s + z1 * c;
+		c = Math.cos(rz);
+		s = Math.sin(rz);
+		return new Vec3(x2 * c - y1 * s, x2 * s + y1 * c, z2);
+	}
+
+	/** Coupure côté membre : épaule (face intérieure du bras), cou, haut de la cuisse. */
+	public static Vec3 cutOnPart(Pose p, int part) {
+		return switch (part) {
+			case RARM -> local(p, RARM, 1.0, 0.0, 0.0);
+			case LARM -> local(p, LARM, -1.0, 0.0, 0.0);
+			default -> p.pivot(part);
+		};
+	}
+
+	/** Coupure côté torse (là où le membre devrait être attaché), en suivant le torse animé. */
+	public static Vec3 cutOnBody(Pose p, int part) {
+		return switch (part) {
+			case RARM -> local(p, BODY, -4.0, 2.0, 0.0);
+			case LARM -> local(p, BODY, 4.0, 2.0, 0.0);
+			case RLEG -> local(p, BODY, -1.9, 12.0, 0.0);
+			case LLEG -> local(p, BODY, 1.9, 12.0, 0.0);
+			default -> local(p, BODY, 0.0, 0.0, 0.0);
+		};
+	}
+
+	/** Centre visuel d'un morceau (px du modèle) : poing, milieu de la tête, pied, milieu du torse. */
+	public static Vec3 tip(Pose p, int part) {
+		return switch (part) {
+			case HEAD -> local(p, HEAD, 0.0, -4.0, 0.0);
+			case BODY -> local(p, BODY, 0.0, 6.0, 0.0);
+			case RARM -> local(p, RARM, -1.0, 9.0, 0.0);
+			case LARM -> local(p, LARM, 1.0, 9.0, 0.0);
+			default -> local(p, part, 0.0, 10.0, 0.0);
+		};
 	}
 }

@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_braise_garde",
+ "textures": {
+  "0": "minepiece:item/haki/forge_braise_king",
+  "particle": "minepiece:item/haki/forge_braise_king"
+ }
+}

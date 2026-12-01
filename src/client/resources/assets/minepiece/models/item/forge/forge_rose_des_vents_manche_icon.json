@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_rose_des_vents_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [21.3472, 22.0422, 0], "scale": [2.1184, 2.1184, 2.1184]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [10.6736, 11.0211, 0], "scale": [1.0592, 1.0592, 1.0592]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [19.2125, 19.838, 0], "scale": [1.9065, 1.9065, 1.9065]}
+  }
+}

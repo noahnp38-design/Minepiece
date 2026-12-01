@@ -90,19 +90,20 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 			boolean[] wing = wingMask(model);
 			float solidA = v.wingSolid, heat = v.wingHeat;
 			if (solidA >= 0.999F) {
-				solid.submitCustomGeometry(poseStack, RenderTypes.armorCutoutNoCull(PhoenixModels.ATLAS),
+				solid.submitCustomGeometry(poseStack, RenderTypes.entityCutoutCull(PhoenixModels.HYBRID_ATLAS),
 						(pose, vc) -> model.emit(vc, pose, mats, 0xFFFFFFFF, light, OverlayTexture.NO_OVERLAY, null));
 			} else {
-				// transformation : corps, huppe et serres pleins ; les ailes sont encore (ou de nouveau) du feu translucide
-				solid.submitCustomGeometry(poseStack, RenderTypes.armorCutoutNoCull(PhoenixModels.ATLAS),
+				// transformation : corps et serres pleins ; les ailes sont encore (ou de nouveau) du feu translucide
+				solid.submitCustomGeometry(poseStack, RenderTypes.entityCutoutCull(PhoenixModels.HYBRID_ATLAS),
 						(pose, vc) -> model.emit(vc, pose, mats, 0xFFFFFFFF, light, OverlayTexture.NO_OVERLAY, wing));
 				if (solidA > 0.01F) {
-					flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixModels.ATLAS),
+					flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixModels.HYBRID_ATLAS),
 							(pose, vc) -> model.emitGlow(vc, pose, mats, FlameMesh.argb(solidA, 0xFFFFFF), wing));
 				}
 			}
-			// feu qui coule sur les ailes : surcouche animée (8 images en fondu enchaîné, mêmes UV que l'atlas)
-			float fireA = Mth.clamp(0.65F * solidA + 1.0F * heat, 0.0F, 1.0F);
+			// miroitement de flamme sur les plumes : surcouche animée (8 images en fondu enchaîné, mêmes UV que l'atlas),
+			// discret sur des ailes pleines, intense quand elles naissent du feu ou s'y dissolvent
+			float fireA = Mth.clamp(0.32F * solidA + 1.0F * heat, 0.0F, 1.0F);
 			if (lod < 2 && fireA > 0.01F) {
 				float fr = time * 0.4F;
 				int f0 = Math.floorMod((int) Math.floor(fr), PhoenixModels.FIRE.length), f1 = (f0 + 1) % PhoenixModels.FIRE.length;
@@ -119,10 +120,15 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 			float tongueA = Math.max(solidA, Math.min(1.0F, heat * 1.2F));
 			boolean lying = v.flight != PhoenixAnim.FLY_NONE && v.flight != PhoenixAnim.FLY_HOVER && v.flight != PhoenixAnim.FLY_BRAKE;
 			PhoenixFlames.Style style = lying ? PhoenixFlames.Style.HYBRID_FLIGHT : PhoenixFlames.Style.HYBRID;
-			flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.FLAME), (pose, vc) ->
+			flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.FLAME_BRIGHT), (pose, vc) ->
 					PhoenixFlames.feathers(vc, pose, model, mats, null, time, false, lod, boost, tongueA, style));
 			flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.FLAME_GOLD), (pose, vc) ->
 					PhoenixFlames.feathers(vc, pose, model, mats, null, time, true, lod, boost, tongueA, style));
+			// chaînes d'anneaux dorés qui pendent du bas du dos
+			if (lod < 2) {
+				flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.TAIL_RING), (pose, vc) ->
+						PhoenixFlames.rings(vc, pose, model, mats, PhoenixFlames.camera(pose), 0.95F));
+			}
 			// étincelles qui s'échappent des ailes et montent
 			if (lod == 0) {
 				int sparks = 16 + (int) (30 * heat);
@@ -141,8 +147,8 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 					int i = 0;
 					int n = 0;
 					for (BbModel.Feather f : model.feathers) {
-						if (f.kind() != 'm' || BbModel.tiny(mats[f.bone()])) continue;
-						if (n++ % 2 == 1) continue;     // une masse sur deux : une lueur par section d'aile suffit
+						if (f.kind() != 'e' || BbModel.tiny(mats[f.bone()])) continue;   // une lueur par section d'aile
+						n++;
 						mats[f.bone()].transformPosition(a.set(f.bx(), f.by(), f.bz()));
 						mats[f.bone()].transformPosition(b.set(f.tx(), f.ty(), f.tz()));
 						Vector3f c = a.add(b).mul(0.5F);
@@ -189,9 +195,12 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 				PhoenixFlames.feathers(vc, pose, model, mats, null, time, true, Math.min(lod, 1), boost, 1.0F, style);
 				FlameMesh.flat(false);
 			});
+			// queue : trois longues chaînes d'anneaux dorés (visibles de loin)
+			flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.TAIL_RING), (pose, vc) ->
+					PhoenixFlames.rings(vc, pose, model, mats, PhoenixFlames.camera(pose), 1.0F));
 			if (lod == 0) {
 				flames.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.EMBER), (pose, vc) ->
-						PhoenixFlames.sparks(vc, pose, model, mats, time, 26, 0.9F, 0.12F * Math.max(0.3F, scale), rel(pose, cam)));
+						PhoenixFlames.sparks(vc, pose, model, mats, time, 34, 0.9F, 0.12F * PhoenixModels.FULL_K * Math.max(0.3F, scale), rel(pose, cam)));
 			}
 			// lueur douce autour du corps et sur chaque masse de feu des ailes : visible de nuit, à distance
 			float halo = glowAlpha(light) * 0.6F;
@@ -201,7 +210,7 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 				Vector3f c = mats[bodyId].transformPosition(new Vector3f(0, 21, 0));
 				glows.submitCustomGeometry(poseStack, PhoenixFlames.type(PhoenixFlames.GLOW), (pose, vc) -> {
 					Quaternionf rc = rel(pose, cam);
-					PhoenixFlames.glow(vc, pose, c, 3.4F * scale, halo + 0.05F * Mth.sin(time * 0.2F), 0xFFFFFF, rc, time * 0.01F);
+					PhoenixFlames.glow(vc, pose, c, 3.4F * PhoenixModels.FULL_K * scale, halo + 0.05F * Mth.sin(time * 0.2F), 0xFFFFFF, rc, time * 0.01F);
 					Vector3f a = new Vector3f(), b = new Vector3f();
 					int i = 0;
 					for (BbModel.Feather f : model.feathers) {
@@ -209,7 +218,7 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 						mats[f.bone()].transformPosition(a.set(f.bx(), f.by(), f.bz()));
 						mats[f.bone()].transformPosition(b.set(f.tx(), f.ty(), f.tz()));
 						float flick = 0.85F + 0.15F * Mth.sin(time * 0.35F + i * 1.7F);
-						PhoenixFlames.glow(vc, pose, a.add(b).mul(0.5F), 1.6F * scale, wingHalo * flick, 0xFFFFFF, rc, time * 0.01F + i);
+						PhoenixFlames.glow(vc, pose, a.add(b).mul(0.5F), 1.6F * PhoenixModels.FULL_K * scale, wingHalo * flick, 0xFFFFFF, rc, time * 0.01F + i);
 						i++;
 					}
 				});
@@ -266,7 +275,7 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	/** Centre de la zone qui se régénère (repère du joueur). */
 	private static Vector3f zone(PhoenixView v, PlayerModel parent, Matrix4f bodyM) {
 		if (v.full != null && v.hybrid == null) {
-			return new Vector3f(0.0F, 0.55F, 0.0F);
+			return new Vector3f(0.0F, 1.5F - 0.95F * PhoenixModels.FULL_K, 0.0F);   // milieu du corps du grand oiseau
 		}
 		return switch (v.regenZone) {
 			case PhoenixAnim.ZONE_HEAD -> partMatrix(parent.head).transformPosition(new Vector3f(0, 28, 0));
@@ -361,29 +370,33 @@ public class PhoenixLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		float aura = toFull ? sm(t / 0.9F) * (1.0F - sm((t - 2.4F) / 0.4F)) : pulse(t, 0.0F, 1.8F);
 		float cocoon = toFull ? pulse(t, 0.8F, 1.9F) : pulse(t, 0.6F, 1.7F);
 		float blast = toFull ? (t - 2.15F) / 0.6F : -1.0F;
-		Vector3f c = toFull ? new Vector3f(0, 0.4F, 0) : new Vector3f(center);
+		// le cocon enveloppe le grand oiseau : il part du corps du joueur et grandit jusqu'à la taille de l'oiseau (ou
+		// l'inverse au retour) ; K = rapport à l'ancien oiseau de 0,85
+		float grow = toFull ? sm((t - 0.3F) / 1.2F) : 1.0F - sm((t - 0.6F) / 1.1F);
+		float k = Mth.lerp(grow, 1.0F, PhoenixModels.FULL_K);
+		Vector3f c = new Vector3f(center).lerp(new Vector3f(0, 1.5F - 1.1F * PhoenixModels.FULL_K, 0), grow);
 		if (aura > 0.01F) {
 			flames.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.FLAME), (pose, vc) ->
-					PhoenixFlames.burst(vc, pose, c, 0.45F + 0.3F * aura, 16, 0.7F * aura, 0.32F * aura, time, 0.8F * aura, 5, up));
+					PhoenixFlames.burst(vc, pose, c, (0.45F + 0.3F * aura) * k, 16, 0.7F * aura * k, 0.32F * aura * k, time, 0.8F * aura, 5, up));
 		}
 		if (cocoon > 0.01F) {
 			flames.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.FLAME), (pose, vc) ->
-					PhoenixFlames.burst(vc, pose, c, 0.35F, 28, 1.1F * cocoon, 0.6F * cocoon, time, cocoon, 13, up));
+					PhoenixFlames.burst(vc, pose, c, 0.35F * k, 28, 1.1F * cocoon * k, 0.6F * cocoon * k, time, cocoon, 13, up));
 			flames.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.CORE), (pose, vc) ->
-					FlameMesh.shell(vc, pose, c, 0.95F * cocoon, FlameMesh.argb(0.75F * cocoon, 0xFFFFFF), 12, 8, time * 2.0F, 0.04F, 0.14F));
+					FlameMesh.shell(vc, pose, c, 0.95F * cocoon * k, FlameMesh.argb(0.75F * cocoon, 0xFFFFFF), 12, 8, time * 2.0F, 0.04F, 0.14F));
 			glows.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.GLOW), (pose, vc) ->
-					PhoenixFlames.glow(vc, pose, c, 3.6F * cocoon, 0.7F * cocoon, 0xFFFFFF, rel(pose, cam), time * 0.02F));
+					PhoenixFlames.glow(vc, pose, c, 3.6F * cocoon * k, 0.7F * cocoon, 0xFFFFFF, rel(pose, cam), time * 0.02F));
 		}
 		if (blast > 0.0F && blast < 1.0F) {
 			float al = 1.0F - blast;
-			float r = 0.8F + 5.0F * sm(blast);
+			float r = (0.8F + 5.0F * sm(blast)) * k;
 			Vector3f ground = new Vector3f(0, 1.45F, 0);
 			flames.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.RING), (pose, vc) ->
 					FlameMesh.ring(vc, pose, ground, up, r * 0.6F, r, FlameMesh.argb(0.9F * al, 0xFFFFFF), 48, time * 0.04F, 0.15F, time));
 			flames.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.FLAME), (pose, vc) ->
-					PhoenixFlames.burst(vc, pose, c, 0.6F + 1.4F * blast, 22, 1.6F * al, 0.6F * al, time, 0.95F * al, 41, up));
+					PhoenixFlames.burst(vc, pose, c, (0.6F + 1.4F * blast) * k, 22, 1.6F * al * k, 0.6F * al * k, time, 0.95F * al, 41, up));
 			glows.submitCustomGeometry(ps, PhoenixFlames.type(PhoenixFlames.GLOW_GOLD), (pose, vc) ->
-					PhoenixFlames.glow(vc, pose, c, 5.0F * al, 0.55F * al, 0xFFFFFF, rel(pose, cam), time * 0.02F));
+					PhoenixFlames.glow(vc, pose, c, 5.0F * al * k, 0.55F * al, 0xFFFFFF, rel(pose, cam), time * 0.02F));
 		}
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_tigre_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-3.0458, -2.9453, 0], "scale": [0.6528, 0.6528, 0.6528]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.5229, -1.4726, 0], "scale": [0.3264, 0.3264, 0.3264]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.7412, -2.6508, 0], "scale": [0.5876, 0.5876, 0.5876]}
+  }
+}

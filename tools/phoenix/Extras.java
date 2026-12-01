@@ -59,21 +59,28 @@ public final class Extras implements Pal {
 		return m;
 	}
 
-	/** Trois plumes de la Tempête : longue primaire, couverture courbe, plume dorée à pointe de flamme (plans croisés). */
+	/**
+	 * Trois plumes de la Tempête, au style des ailes de Marco (texture de la forme hybride : plumes cyan pâle cernées, tache
+	 * de flamme dorée) : longue primaire, secondaire, primaire à flamme dorée (plans croisés). Rendues avec
+	 * phoenix_hybrid_atlas.png.
+	 */
 	public static Bb.Model feathers() {
-		Bb.Model m = new Bb.Model("tori_tori_phoenix_feathers", Atlas.W, Atlas.H);
-		m.textures.add(new Bb.Tex("phoenix_atlas.png", Atlas.get()));
+		Bb.Model m = new Bb.Model("tori_tori_phoenix_feathers", HybridAtlas.W, HybridAtlas.H);
+		m.textures.add(new Bb.Tex("phoenix_hybrid_atlas.png", HybridAtlas.get()));
 		String[] names = {"feather_a", "feather_b", "feather_c"};
-		double[] lens = {10, 7, 9};
-		double[] widths = {2.6, 2.2, 2.4};
+		double[] lens = {10.5, 8, 10};
+		double[] widths = {2.4, 2.2, 2.4};
+		int[][] regs = {HybridAtlas.PRIMARY[0], HybridAtlas.SECONDARY[2], HybridAtlas.PRIMARY[1]};
+		int[] rw = {12, 10, 12}, rh = {56, 44, 56};
 		for (int i = 0; i < 3; i++) {
 			Bb.Group g = m.root.group(names[i], 0, 0, 0);
+			int[] r = regs[i];
 			// pointe vers -Z (sens du vol), base en z = +len/2 ; deux plans croisés pour être visible sous tous les angles
 			Bb.Cube a = new Bb.Cube("fstorm_" + i + "_h", new double[] {-widths[i] / 2, 0, -lens[i] / 2}, new double[] {widths[i] / 2, 0, lens[i] / 2});
-			a.face(4, Atlas.STORM[i][0], Atlas.STORM[i][1] + 32, Atlas.STORM[i][0] + 8, Atlas.STORM[i][1], 0);
+			a.face(4, r[0], r[1] + rh[i], r[0] + rw[i], r[1], 0);
 			g.add(a);
 			Bb.Cube b = new Bb.Cube("fstorm_" + i + "_v", new double[] {0, -widths[i] / 2, -lens[i] / 2}, new double[] {0, widths[i] / 2, lens[i] / 2});
-			b.face(1, Atlas.STORM[i][0], Atlas.STORM[i][1] + 32, Atlas.STORM[i][0] + 8, Atlas.STORM[i][1], 0);
+			b.face(1, r[0], r[1] + rh[i], r[0] + rw[i], r[1], 0);
 			g.add(b);
 		}
 		return m;
@@ -81,8 +88,8 @@ public final class Extras implements Pal {
 
 	/** Serres seules (copie des os leg_r / leg_l du modèle hybride). */
 	public static Bb.Model talons() {
-		Bb.Model m = new Bb.Model("tori_tori_phoenix_talons", Atlas.W, Atlas.H);
-		m.textures.add(new Bb.Tex("phoenix_atlas.png", Atlas.get()));
+		Bb.Model m = new Bb.Model("tori_tori_phoenix_talons", HybridAtlas.W, HybridAtlas.H);
+		m.textures.add(new Bb.Tex("phoenix_hybrid_atlas.png", HybridAtlas.get()));
 		Hybrid.leg(m.root, 1);
 		Hybrid.leg(m.root, -1);
 		return m;

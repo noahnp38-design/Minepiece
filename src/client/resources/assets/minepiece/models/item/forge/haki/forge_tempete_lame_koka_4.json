@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_tempete_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_tempete_koka_4",
+  "particle": "minepiece:item/haki/forge_tempete_koka_4"
+ }
+}

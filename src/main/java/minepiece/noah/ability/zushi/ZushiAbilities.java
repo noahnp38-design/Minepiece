@@ -9,10 +9,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Zushi Zushi no Mi (fruit de la Gravité, Fujitora) : point d'entrée des 3 attaques.
+ * Zushi Zushi no Mi (fruit de la Gravité, Fujitora) : point d'entrée des 4 attaques.
  * - attaque 1 : Plateforme gravitationnelle (GravityPlatform) ; la relancer = atterrir ;
  * - attaque 2 : Écrasement gravitationnel (GravityCrush) ;
  * - attaque 3 : Météorite gravitationnelle, touche maintenue = charge sur 3 niveaux (GravityMeteor).
+ * - attaque 4 : Lévitation gravitationnelle (GravityLevitation) ;
  * Tout est calculé côté serveur (dégâts, terrain, modèles 3D, particules) : c'est identique pour tous les joueurs.
  */
 public final class ZushiAbilities {
@@ -23,6 +24,8 @@ public final class ZushiAbilities {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			GravityPlatform.tick(server);
 			GravityCrush.tick();
+			GravityLevitation.tick();
+			GravityLevitation.tickWaves();
 			GravityMeteor.tick(server);
 			GravityMeteor.tickShocks();
 			ZushiFx.tickDebris();
@@ -43,6 +46,7 @@ public final class ZushiAbilities {
 			case 0 -> GravityPlatform.cast(player, level);
 			case 1 -> GravityCrush.cast(player, level);
 			case 2 -> GravityMeteor.start(player, level);
+			case 3 -> GravityLevitation.cast(player, level);
 			default -> false;
 		};
 	}
@@ -67,11 +71,13 @@ public final class ZushiAbilities {
 		GravityPlatform.forget(player, online);
 		GravityMeteor.forget(player);
 		GravityCrush.forget(player);
+		GravityLevitation.forget(player);
 	}
 
 	public static void cleanupAll() {
 		GravityPlatform.cleanupAll();
 		GravityCrush.cleanupAll();
+		GravityLevitation.cleanupAll();
 		GravityMeteor.cleanupAll();
 		ZushiFx.cleanupAll();
 		ZushiTerrain.cleanupAll();

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_obsidienne_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [9.1338, 9.1127, 0], "scale": [1.4442, 1.4442, 1.4442]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [4.5669, 4.5564, 0], "scale": [0.7221, 0.7221, 0.7221]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [8.2204, 8.2015, 0], "scale": [1.2997, 1.2997, 1.2997]}
+  }
+}

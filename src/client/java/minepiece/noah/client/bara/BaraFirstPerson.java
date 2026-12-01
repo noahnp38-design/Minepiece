@@ -17,9 +17,7 @@ public final class BaraFirstPerson {
 		float t = (float) (mc.player.level().getGameTime() - s.start()) + partial;
 		return switch (s.action()) {
 			case BaraState.ROCKET -> hand == InteractionHand.MAIN_HAND ? slide(t, 0, BaraState.ROCKET_LAUNCH, BaraState.ROCKET_REACH + 4, BaraState.ROCKET_LENGTH) : 0.0F;
-			case BaraState.BARRAGE -> slide(t, 0, 8, 52, BaraState.BARRAGE_LENGTH);
-			case BaraState.FESTIVAL -> slide(t, 0, 10, 60, BaraState.FESTIVAL_LENGTH);
-			case BaraState.CAR -> slide(t, 0, 8, 48, BaraState.CAR_LENGTH);
+			case BaraState.FESTIVAL -> slide(t, 0, 8, BaraState.FESTIVAL_END, BaraState.FESTIVAL_LENGTH);
 			case BaraState.TORNADO -> slide(t, 0, 15, 105, BaraState.TORNADO_LENGTH);
 			default -> 0.0F;
 		};

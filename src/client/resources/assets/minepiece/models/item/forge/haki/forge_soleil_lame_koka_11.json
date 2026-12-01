@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_soleil_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_soleil_koka_11",
+  "particle": "minepiece:item/haki/forge_soleil_koka_11"
+ }
+}

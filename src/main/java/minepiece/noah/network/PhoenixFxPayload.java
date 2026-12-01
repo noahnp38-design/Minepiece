@@ -43,6 +43,15 @@ public record PhoenixFxPayload(int kind, int id, double x, double y, double z, f
 	public static final int BLUE_BIRD_CHARGE = 8;
 	/** La boule de feu id, guidée vers sa cible, change de cap : (x, y, z) = position, (vx, vy, vz) = vitesse. */
 	public static final int BLUE_BIRD_MOVE = 9;
+	/**
+	 * Au lanceur seulement : début de la ruée d'Ongle vers (x, y, z), owner = entité visée (-1 = point fixe), a = vitesse
+	 * max. (Même pilotage que le piqué du Hoo-in, fin par HOOIN_REBOUND.)
+	 */
+	public static final int ONGLE_DASH = 10;
+	/** Ongle : le lanceur (owner) file serre en avant (traînée de feu), a = taille, ticks = durée maximale. */
+	public static final int ONGLE_TRAIL = 11;
+	/** Ongle : lacération en (x, y, z), (vx, vy, vz) = direction de la ruée, a = taille, b = 1 si une créature est touchée. */
+	public static final int ONGLE_SLASH = 12;
 
 	public static final Type<PhoenixFxPayload> TYPE = new Type<>(MinePiece.id("phoenix_fx"));
 

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_crepuscule_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -14.5257, -46.4709], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -7.2628, -23.2354], "scale": [2.8054, 2.8054, 2.8054]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -13.0731, -41.8238], "scale": [4, 4, 4]}
+  }
+}

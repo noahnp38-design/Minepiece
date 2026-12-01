@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_tonnerre_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.2478, -2.8602, 0], "scale": [0.7067, 0.7067, 0.7067]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.1239, -1.4301, 0], "scale": [0.3534, 0.3534, 0.3534]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.023, -2.5742, 0], "scale": [0.636, 0.636, 0.636]}
+  }
+}

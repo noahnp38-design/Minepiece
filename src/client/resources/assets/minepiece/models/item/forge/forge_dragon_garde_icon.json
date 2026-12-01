@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_dragon_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [7.3551, 7.3112, 0], "scale": [1.2085, 1.2085, 1.2085]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [3.6776, 3.6556, 0], "scale": [0.6043, 0.6043, 0.6043]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [6.6196, 6.5801, 0], "scale": [1.0877, 1.0877, 1.0877]}
+  }
+}

@@ -10,20 +10,18 @@ import net.minecraft.network.codec.StreamCodec;
  *  dist : distance atteinte par le poing (blocs) ; ax / ay / az : point d'ancrage des pieds (Corps morcelé).
  */
 public record BaraState(int action, long start, float yaw, float pitch, float dist, double ax, double ay, double az) {
-	public static final int ROCKET = 1;      // Poing fusée
-	public static final int BARRAGE = 2;     // Rafale de membres
-	public static final int SCATTER = 3;     // Corps morcelé
-	public static final int FESTIVAL = 4;    // Bara Bara Festival
-	public static final int CAR = 5;         // Bara Bara Car
-	public static final int TORNADO = 6;     // Tornade Bara Bara
+	public static final int ROCKET = 1;      // W : Poing fusée (Bara Bara Hō)
+	public static final int SCATTER = 3;     // C : Corps morcelé
+	public static final int FESTIVAL = 4;    // X : Bara Bara Festival (rafale des bras, puis tout le corps)
+	public static final int TORNADO = 6;     // V : Tornade Bara Bara
 	public static final int SPLIT = 7;       // passif : le corps se sépare sous une lame
 	public static final int REASSEMBLE = 8;  // fin du Corps morcelé : les morceaux se rassemblent
 
 	// ---- durées (ticks) et moments clés
-	public static final int ROCKET_LAUNCH = 6, ROCKET_REACH = 14, ROCKET_LENGTH = 24;
-	public static final int BARRAGE_LENGTH = 60;
-	public static final int FESTIVAL_LENGTH = 70;
-	public static final int CAR_LENGTH = 60;
+	/** Poing fusée : armé (le bras recule) jusqu'à LAUNCH, impact à REACH, retour jusqu'à LENGTH. */
+	public static final int ROCKET_LAUNCH = 7, ROCKET_REACH = 13, ROCKET_LENGTH = 24;
+	/** Festival : séparation, rafale des bras jusqu'à FESTIVAL_ALL, puis tout le corps tourbillonne, rassemblement à la fin. */
+	public static final int FESTIVAL_ALL = 30, FESTIVAL_END = 66, FESTIVAL_LENGTH = 76;
 	public static final int TORNADO_LENGTH = 120;
 	public static final int SPLIT_LENGTH = 10;
 	public static final int REASSEMBLE_LENGTH = 12;
@@ -57,10 +55,8 @@ public record BaraState(int action, long start, float yaw, float pitch, float di
 	public static int length(int action, int scatterTicks) {
 		return switch (action) {
 			case ROCKET -> ROCKET_LENGTH;
-			case BARRAGE -> BARRAGE_LENGTH;
 			case SCATTER -> scatterTicks;
 			case FESTIVAL -> FESTIVAL_LENGTH;
-			case CAR -> CAR_LENGTH;
 			case TORNADO -> TORNADO_LENGTH;
 			case SPLIT -> SPLIT_LENGTH;
 			case REASSEMBLE -> REASSEMBLE_LENGTH;

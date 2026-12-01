@@ -51,6 +51,46 @@ public final class Rig {
 	}
 
 	/**
+	 * Plaque verticale vue de côté (plan Y-Z, face est, dessinée des deux côtés) : base en (x, y, zc), hauteur h vers +Y,
+	 * profondeur d en Z ; texture (pointe en HAUT de la région : u de l'arrière vers l'avant). Rotation autour de la base.
+	 */
+	public static Bb.Cube sidePlate(Bb.Group g, String name, double x, double y, double zc, double d, double h,
+			int[] reg, int tw, int th, double rx, double ry, double rz) {
+		Bb.Cube c = new Bb.Cube(name, new double[] {x, y, zc - d / 2}, new double[] {x, y + h, zc + d / 2});
+		c.rot(rx, ry, rz, new double[] {x, y, zc});
+		c.face(1, reg[0], reg[1], reg[0] + tw, reg[1] + th, 0);
+		g.add(c);
+		return c;
+	}
+
+	/** Plaque verticale vue de face (plan X-Y, face nord) : base en (xc, y, z), largeur w, hauteur h vers +Y ; pointe en haut. */
+	public static Bb.Cube frontPlate(Bb.Group g, String name, double xc, double y, double z, double w, double h,
+			int[] reg, int tw, int th, double rx, double ry, double rz) {
+		Bb.Cube c = new Bb.Cube(name, new double[] {xc - w / 2, y, z}, new double[] {xc + w / 2, y + h, z});
+		c.rot(rx, ry, rz, new double[] {xc, y, z});
+		c.face(0, reg[0], reg[1], reg[0] + tw, reg[1] + th, 0);
+		g.add(c);
+		return c;
+	}
+
+	/**
+	 * Maillons d'une chaîne d'anneaux dorés (queue de Marco) : cube SANS face « fr_* » de (x, y, z) à (x, y, z + len) ;
+	 * l'épaisseur en X (d) donne le diamètre des anneaux que le jeu dessine le long du segment.
+	 */
+	public static Bb.Cube rings(Bb.Group g, String name, double x, double y, double z, double len, double d) {
+		Bb.Cube c = new Bb.Cube("fr_" + name, new double[] {x - d / 2, y, z}, new double[] {x + d / 2, y, z + len});
+		g.add(c);
+		return c;
+	}
+
+	/** Idem, segment vertical (de (x, y, z) vers le bas jusqu'à y - len) : chaînes de la forme hybride. */
+	public static Bb.Cube ringsDown(Bb.Group g, String name, double x, double y, double z, double len, double d) {
+		Bb.Cube c = new Bb.Cube("fr_" + name, new double[] {x - d / 2, y, z}, new double[] {x + d / 2, y - len, z});
+		g.add(c);
+		return c;
+	}
+
+	/**
 	 * Localisateur de flamme : cube SANS face (invisible) ; le jeu fait jaillir une flamme de "from" vers "to"
 	 * (longueur et direction = celles du cube). Préfixe du nom : loc_.
 	 */

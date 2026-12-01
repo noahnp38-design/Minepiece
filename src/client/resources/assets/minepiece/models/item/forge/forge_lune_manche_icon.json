@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_lune_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [18.3527, 19.0346, 0], "scale": [1.6785, 1.6785, 1.6785]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [9.1763, 9.5173, 0], "scale": [0.8393, 0.8393, 0.8393]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.5174, 17.1312, 0], "scale": [1.5107, 1.5107, 1.5107]}
+  }
+}

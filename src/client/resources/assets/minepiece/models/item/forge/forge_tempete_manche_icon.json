@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_tempete_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [21.4641, 22.1596, 0], "scale": [2.1355, 2.1355, 2.1355]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [10.7321, 11.0798, 0], "scale": [1.0678, 1.0678, 1.0678]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [19.3177, 19.9436, 0], "scale": [1.922, 1.922, 1.922]}
+  }
+}

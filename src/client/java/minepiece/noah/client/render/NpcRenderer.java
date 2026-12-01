@@ -66,6 +66,9 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcRenderer.State, NpcRe
 		@Override
 		public void setupAnim(State s) {
 			super.setupAnim(s); // remet la pose de repos
+			// corpulence : épaules plus écartées (le buste élargi en 3D ne mange pas les bras)
+			this.rightArm.x -= this.look.spread();
+			this.leftArm.x += this.look.spread();
 			NpcModels.Style style = this.look.style();
 			this.lookAndWalk(s, 0.6F, this.look.legAmp(), style == NpcModels.Style.NONE ? 0.35F : 0.5F);
 			float breath = Mth.sin(s.ageInTicks * 0.07F);

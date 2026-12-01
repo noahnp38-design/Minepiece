@@ -49,10 +49,13 @@ import net.minecraft.world.phys.Vec3;
  * endurance (dépend du mode de vol et de la maîtrise), eau, malédiction, vitesse maximale. L'anti-« vol interdit » de
  * Minecraft est neutralisé uniquement pendant un vol validé (PhoenixKickMixin).
  *
- * TECHNIQUES : 1 Blue Bird, 2 Hoo-in (chute en météore bleu, depuis le sol ou en vol), 3 Tempête du Phénix (voir PhoenixAttacks). PASSIF : régénération
- * (PhoenixRegen). Réglages : config/minepiece-phoenix.json (PhoenixConfig).
+ * TECHNIQUES : 1 Blue Bird, 2 Hoo-in (chute en météore bleu, depuis le sol ou en vol), 3 Tempête du Phénix, 4 Ongle (ruée
+ * serre tendue puis lacération ; touche V comme les autres fruits à 4 techniques) (voir PhoenixAttacks). FORMES : B = forme
+ * suivante (humain -> hybride -> phénix -> humain). PASSIF : régénération (PhoenixRegen). Réglages :
+ * config/minepiece-phoenix.json (PhoenixConfig).
  */
 public final class PhoenixAbilities {
+
 	private static final Identifier ID_SPEED = MinePiece.id("phoenix_speed");
 	private static final Identifier ID_SLOW = MinePiece.id("phoenix_slow");
 	private static final Identifier ID_HEALTH = MinePiece.id("phoenix_health");
@@ -467,6 +470,7 @@ public final class PhoenixAbilities {
 			case 0 -> PhoenixAttacks.blueBird(player, level, form);
 			case 1 -> PhoenixAttacks.hooin(player, level, form, s.flying());
 			case 2 -> PhoenixAttacks.storm(player, level, form);
+			case 3 -> PhoenixAttacks.ongle(player, level, form);
 			default -> false;
 		};
 		if (ok) {
@@ -474,6 +478,7 @@ public final class PhoenixAbilities {
 			int base = switch (slot) {
 				case 0 -> c.blueBirdCooldown;
 				case 1 -> c.hooinCooldown;
+				case 3 -> c.ongleCooldown;
 				default -> c.stormCooldown + (form == PhoenixAnim.PHOENIX ? 60 : 0);
 			};
 			int cd = (int) Math.round(base * (1.0 - c.masteryCooldownReduction * mastery(player)));

@@ -78,6 +78,13 @@ public final class ModParticles {
 	public static final SimpleParticleType HAKI_DARK = register("haki_dark");
 	/** Silhouette fantôme (traînée d'esquive, Vision du futur). */
 	public static final SimpleParticleType HAKI_GHOST = register("haki_ghost");
+	/** Flamme sombre de l'aura du Haki des Rois (cœur noir, liseré rouge) qui monte le long du corps. */
+	public static final SimpleParticleType HAKI_FLAME = register("haki_flame");
+	/**
+	 * Tronçon d'éclair du Haki des Rois (noir bordé de rouge), orienté le long de l'éclair. Créé côté client par
+	 * HakiLightning à la réception d'un HakiBoltPayload ; envoyé seul, il trace un petit trait le long de sa vitesse.
+	 */
+	public static final SimpleParticleType HAKI_STREAK = register("haki_streak");
 	/** Fumée sombre des cumulonimbus. */
 	public static final SimpleParticleType STORM_SMOKE = register("storm_smoke");
 	/** Poussière des explosions (brun-gris). */

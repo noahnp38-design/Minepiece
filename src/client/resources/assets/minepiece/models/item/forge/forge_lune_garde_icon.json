@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_lune_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [10.8857, 10.7405, 0], "scale": [1.924, 1.924, 1.924]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [5.4428, 5.3702, 0], "scale": [0.962, 0.962, 0.962]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [9.7971, 9.6664, 0], "scale": [1.7316, 1.7316, 1.7316]}
+  }
+}

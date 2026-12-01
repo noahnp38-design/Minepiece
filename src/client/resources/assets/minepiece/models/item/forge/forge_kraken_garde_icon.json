@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_kraken_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [8.2768, 8.278, 0], "scale": [1.2743, 1.2743, 1.2743]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [4.1384, 4.139, 0], "scale": [0.6372, 0.6372, 0.6372]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [7.4491, 7.4502, 0], "scale": [1.1469, 1.1469, 1.1469]}
+  }
+}

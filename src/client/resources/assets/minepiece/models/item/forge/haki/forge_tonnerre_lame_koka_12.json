@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/forge_tonnerre_lame",
+ "textures": {
+  "0": "minepiece:item/haki/forge_tonnerre_koka_12",
+  "particle": "minepiece:item/haki/forge_tonnerre_koka_12"
+ }
+}

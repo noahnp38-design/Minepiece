@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_os_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [8.8642, 8.851, 0], "scale": [1.3893, 1.3893, 1.3893]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [4.4321, 4.4255, 0], "scale": [0.6947, 0.6947, 0.6947]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [7.9778, 7.9659, 0], "scale": [1.2504, 1.2504, 1.2504]}
+  }
+}

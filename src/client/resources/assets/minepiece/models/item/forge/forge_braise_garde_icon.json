@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_braise_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [-0.2039, -10.0289, -32.4327], "scale": [3.9115, 3.9115, 3.9115]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [-0.1019, -5.0145, -16.2163], "scale": [1.9558, 1.9558, 1.9558]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [-0.1835, -9.026, -29.1894], "scale": [3.5204, 3.5204, 3.5204]}
+  }
+}

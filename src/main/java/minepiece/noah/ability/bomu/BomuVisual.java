@@ -14,7 +14,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Bombe 3D (sphère de voxels violet-noir aux fissures orange qui scintillent, avec une mèche dorée) : UNE entité
+ * Bombe 3D (sphère de voxels violet-noir aux fissures orange qui scintillent, avec une mèche dorée ; noire aux fissures rouges avec le Haki de l'Armement : fx/bomu_bomb_haki) : UNE entité
  * item_display vanilla par bombe (modèle fx/bomu_bomb), comme les VFX du Mera. Suit la bombe par setPos (aucune commande
  * après la création), supprimée à l'explosion / à l'arrêt du serveur (tag minepiece_fx). Au-delà de MAX bombes affichées
  * ou si une commande échoue, il ne reste que les particules.
@@ -30,7 +30,7 @@ final class BomuVisual {
 	private boolean removed = false;
 	private final boolean active;
 
-	private BomuVisual(ServerLevel level, Vec3 pos, double scale) {
+	private BomuVisual(ServerLevel level, Vec3 pos, double scale, boolean haki) {
 		this.level = level;
 		if (disabled || ALL.size() >= MAX) {
 			active = false;
@@ -53,8 +53,8 @@ final class BomuVisual {
 				+ "teleport_duration:1,Tags:[\"" + TAG + "\"],UUID:[I;" + uuid + "]}", pos);
 	}
 
-	static BomuVisual create(ServerLevel level, Vec3 pos, double scale) {
-		return new BomuVisual(level, pos, scale);
+	static BomuVisual create(ServerLevel level, Vec3 pos, double scale, boolean haki) {
+		return new BomuVisual(level, pos, scale, haki);
 	}
 
 	/** Suit la bombe. @return false si la bombe n'a pas de modèle 3D (le rendu se limite alors aux particules). */

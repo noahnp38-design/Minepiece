@@ -25,6 +25,8 @@ public final class MeraClient {
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof AvatarRenderer avatarRenderer) {
 				helper.register(new MeraLayer(avatarRenderer));
+				// corps Logia du Mera (et du Goro) : la partie traversée par un coup devient flammes ou éclairs
+				helper.register(new minepiece.noah.client.logia.LogiaBodyLayer(avatarRenderer));
 			}
 		});
 	}

@@ -57,7 +57,7 @@ public final class IshiConfig {
 	public double titanIntegrity = 600.0;
 	/** Nombre minimal de blocs rocheux dans le sol (rayon 4, 6 de profondeur) pour se former. */
 	public int titanMinStone = 70;
-	public double titanSpeedBonus = 0.7;
+	public double titanSpeedBonus = 0.3;
 	public double titanMeleeBonus = 22.0;
 	/** Le titan écrase arbres et feuillages sur son passage (protections respectées). */
 	public boolean titanCrushTrees = true;
@@ -78,7 +78,25 @@ public final class IshiConfig {
 	public double titanFistCrater = 8.5;
 	public double titanFistKnockback = 4.0;
 
-	public int configVersion = 1;
+	// ---- V : Mains de pierre
+	public double handsRange = 28.0;
+	/** Échelle des mains (1 = 2,4 blocs de haut). */
+	public double handsScale = 1.8;
+	/** Rayon de prise entre les mains (blocs, à l'échelle 1,6). */
+	public double handsGrabRadius = 1.9;
+	/** Durée de la prise (ticks) avant le claquement final. */
+	public int handsHoldTicks = 50;
+	public double handsSqueezeDamage = 4.0;
+	public double handsCrushDamage = 20.0;
+	public double handsCrater = 1.0;
+	/** Une cible dotée du Haki de l'Armement brise la prise à mi-parcours. */
+	public boolean handsHakiEscape = true;
+	public double titanHandsRange = 70.0;
+	public double titanHandsScale = 6.5;
+	public double titanHandsSqueezeDamage = 9.0;
+	public double titanHandsCrushDamage = 50.0;
+
+	public int configVersion = 2;
 
 	private static IshiConfig instance = new IshiConfig();
 
@@ -111,6 +129,11 @@ public final class IshiConfig {
 	}
 
 	private void sanitize() {
+		if (configVersion < 2) {
+			// v2 : titan plus lourd (marche par à-coups calée sur ses foulées) : ancien bonus de vitesse trop élevé
+			titanSpeedBonus = Math.min(titanSpeedBonus, 0.3);
+			configVersion = 2;
+		}
 		damageMultiplier = Math.max(0.0, damageMultiplier);
 		stoneSearchDepth = Math.max(1, Math.min(16, stoneSearchDepth));
 		eruptionRange = clamp(eruptionRange, 4, 64);
@@ -136,6 +159,13 @@ public final class IshiConfig {
 		titanEruptionCrater = clamp(titanEruptionCrater, 0, 10);
 		titanFistRadius = clamp(titanFistRadius, 2, 40);
 		titanFistCrater = clamp(titanFistCrater, 0, 20);
+		handsRange = clamp(handsRange, 4, 64);
+		handsScale = clamp(handsScale, 0.5, 6);
+		handsGrabRadius = clamp(handsGrabRadius, 0.5, 8);
+		handsHoldTicks = (int) clamp(handsHoldTicks, 10, 400);
+		handsCrater = clamp(handsCrater, 0, 6);
+		titanHandsRange = clamp(titanHandsRange, 8, 160);
+		titanHandsScale = clamp(titanHandsScale, 1, 16);
 	}
 
 	private static double clamp(double v, double lo, double hi) {

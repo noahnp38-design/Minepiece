@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_givre_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.4513, -3.0811, 0], "scale": [0.6855, 0.6855, 0.6855]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.2257, -1.5405, 0], "scale": [0.3428, 0.3428, 0.3428]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.2062, -2.773, 0], "scale": [0.617, 0.617, 0.617]}
+  }
+}

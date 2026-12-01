@@ -45,3 +45,6 @@ previews/
 tools/captures_*/
 tools/**/captures/
 tools/**/captures_jeu/
+/captures/
+/captures-refonte-npc/
+tools/captures_*.png

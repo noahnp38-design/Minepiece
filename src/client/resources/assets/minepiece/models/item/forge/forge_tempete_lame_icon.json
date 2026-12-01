@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_tempete_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.1116, -2.7407, 0], "scale": [0.7368, 0.7368, 0.7368]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.0558, -1.3703, 0], "scale": [0.3684, 0.3684, 0.3684]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-1.9005, -2.4666, 0], "scale": [0.6631, 0.6631, 0.6631]}
+  }
+}

@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
  * HUD du Haki, à droite de la barre d'inventaire : jauge d'énergie, 3 icônes (Armement / Observation / Rois) avec
  * leur maîtrise (points) et leur touche ; contour lumineux quand le Haki est actif (rouge pour la Vision du futur et
  * l'imprégnation). Effets plein écran : vignette rouge de la Vision du futur, voile de l'esquive parfaite, pression des
- * Rois subie, éclair rouge d'un clash proche.
+ * Rois subie, éclair rouge d'un clash proche, voile noir et rouge du lanceur du Haki des Rois.
  */
 public final class HakiHud {
 	private static final Identifier[] ICONS = {
@@ -22,6 +22,12 @@ public final class HakiHud {
 			MinePiece.id("textures/gui/haki/kenbun.png"),
 			MinePiece.id("textures/gui/haki/haoshoku.png")};
 	private static final Identifier VIGNETTE = MinePiece.id("textures/gui/haki/future_vignette.png");
+	/** Voile du lanceur du Haki des Rois : 4 images (les éclairs des bords changent de place). */
+	private static final Identifier[] KING_VEIL = {
+			MinePiece.id("textures/gui/haki/king_vignette_0.png"),
+			MinePiece.id("textures/gui/haki/king_vignette_1.png"),
+			MinePiece.id("textures/gui/haki/king_vignette_2.png"),
+			MinePiece.id("textures/gui/haki/king_vignette_3.png")};
 	private static final int SIZE = 16;
 	private static final float ENERGY_MAX = 100.0F;
 	private static final int[] MAX = minepiece.noah.haki.HakiData.MAX;
@@ -30,6 +36,28 @@ public final class HakiHud {
 
 	public static void init() {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, MinePiece.id("haki_hud"), HakiHud::extract);
+	}
+
+	/**
+	 * Haki des Rois du joueur local : tant que la touche est tenue, le monde s'assombrit légèrement et les bords de
+	 * l'écran se couvrent de noir et de cramoisi où crépitent des éclairs rouges, plus fort à chaque battement ; à
+	 * l'ouverture, tout l'écran vire un instant au noir cramoisi.
+	 */
+	private static void kingVeil(GuiGraphicsExtractor g, int w, int h) {
+		float veil = HakiClientFx.kingVeil;
+		if (veil > 0.0F) {
+			int age = HakiClientFx.kingHoldAge;
+			float beat = Math.max(0.0F, 1.0F - (age % 20) / 8.0F);
+			int tint = (int) (veil * (24 + 18 * beat));
+			g.fill(0, 0, w, h, (tint << 24) | 0x12000A);
+			int a = (int) (255 * veil * (0.68F + 0.32F * beat));
+			int frame = (int) (((age / 2) * 2654435761L >>> 13) & 3);
+			g.blit(RenderPipelines.GUI_TEXTURED, KING_VEIL[frame], 0, 0, 0, 0, w, h, 256, 256, 256, 256, (a << 24) | 0xFFFFFF);
+		}
+		if (HakiClientFx.kingOpenTicks > 0) {
+			float k = HakiClientFx.kingOpenTicks / (float) HakiClientFx.KING_OPEN;
+			g.fill(0, 0, w, h, ((int) (215 * k * k) << 24) | 0x1C0008);
+		}
 	}
 
 	private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
@@ -57,6 +85,7 @@ public final class HakiHud {
 			int a = HakiClientFx.clashTicks * 7;
 			g.fill(0, 0, w, h, (a << 24) | 0x500008);
 		}
+		kingVeil(g, w, h);
 		// ---- icônes + jauge
 		Integer packed = mc.player.getAttached(ModAttachments.HAKI_MASTERY);
 		int[] mastery = new int[3];

@@ -1,40 +1,26 @@
 package minepiece.noah.client.mera;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import minepiece.noah.MinePiece;
-import minepiece.noah.client.gura.GuraMesh;
 import minepiece.noah.network.MeraFxPayload;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Soleil du Dai Enkai : Entei (Mera Mera no Mi), d'après l'animé (Ace face à Akainu) :
- *  - CHARGE : une spirale d'anneaux de feu s'allume aux pieds du lanceur et s'étend en tournant (des flammes s'en
- *    élèvent) ; le feu monte en tourbillons jusqu'à sa main levée ; au-dessus, le soleil se forme et grossit ;
- *  - SOLEIL : sphère lisse de plasma animé (deux couches qui défilent en sens contraire : feu jaune-orange, filaments
- *    rouge sombre), cœur blanc incandescent face au regard, limbe lumineux et couronne de flammes irrégulières qui
- *    tournent, langues de feu 3D tout autour, braises qui montent, grands halos ; il palpite et vibre à pleine charge ;
- *  - VOL : éclair au lancement, traînée de comète ; l'impact est la grande explosion de MeraFx.
- * Tout est dessiné à pleine luminosité, normales neutres (jamais assombri par l'éclairage des entités, vu de dessous
- * comme de dessus). Le serveur (FireballVisual) envoie l'état toutes les 2 ticks ; ici on interpole.
+ * Soleil du Dai Enkai : Entei (Mera Mera no Mi), refonte « toon » (style des autres fruits : aplats nets, contours) :
+ *  - CHARGE : une spirale de feu en aplats tourne aux pieds du lanceur et s'étend (des flammes s'en élèvent) ; des
+ *    chaînes de flammes montent en tourbillon jusqu'au soleil et de la main levée jusqu'à lui ; le soleil grossit ;
+ *  - SOLEIL : sphère opaque cel-shadée (bandes franches : bord orange, jaune, cœur blanc face au regard) cernée de rouge,
+ *    dont la surface bouillonne ; couronne de flammes animées sur toute sa silhouette, étincelles qui montent, halo
+ *    additif ; il palpite et vibre à pleine charge ;
+ *  - VOL : éclat au lancement, flammes et bouffées en traînée de comète ; l'impact est la grande explosion de MeraFx.
+ * Le serveur (FireballVisual) envoie l'état toutes les 2 ticks ; ici on interpole.
  */
 final class EnteiSun extends MeraFx.Fx {
-	static final Identifier PLASMA = MinePiece.id("textures/fx/mera/enkai_plasma.png");
-	static final Identifier FACE = MinePiece.id("textures/fx/mera/enkai_face.png");
-	static final Identifier RIM = MinePiece.id("textures/fx/mera/enkai_rim.png");
-	static final Identifier GROUND = MinePiece.id("textures/fx/mera/enkai_ground.png");
-	/** Rayon du bord du soleil dans enkai_rim.png (fraction de la demi-taille de l'image). */
-	private static final float RIM_EDGE = 0.725F;
 	/** Sans nouvelles du serveur pendant ce temps : le soleil disparaît. */
 	private static final float TIMEOUT = 40.0F;
 	/** Disparition de la spirale au sol après le lancer. */
@@ -149,25 +135,6 @@ final class EnteiSun extends MeraFx.Fx {
 			feet = e.position();
 			yaw = e instanceof LivingEntity le ? le.yBodyRot : e.getYRot();
 		}
-		if (far) {
-			return;
-		}
-		Vec3 c = at(level.getGameTime());
-		float R = radius;
-		// braises et étincelles vanilla autour du soleil (complètent les braises dessinées)
-		for (int i = 0; i < 2 + (int) (charge * 3); i++) {
-			Vec3 d = new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize();
-			Vec3 p = c.add(d.scale(R * (1.0 + r.nextDouble() * 0.25)));
-			level.addParticle(ParticleTypes.FLAME, p.x, p.y, p.z, d.x * 0.05, 0.06 + r.nextDouble() * 0.06, d.z * 0.05);
-		}
-		if (feet != null && groundFade(level.getGameTime()) > 0.1F) {
-			float G = groundRadius(level.getGameTime());
-			for (int i = 0; i < 3; i++) {
-				double a = r.nextDouble() * Mth.TWO_PI, d = Math.sqrt(r.nextDouble()) * G;
-				level.addParticle(r.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME, feet.x + Math.cos(a) * d, feet.y + 0.1,
-						feet.z + Math.sin(a) * d, 0, 0.05 + r.nextDouble() * 0.08, 0);
-			}
-		}
 	}
 
 	// ------------------------------------------------------------------ chronologie
@@ -196,23 +163,6 @@ final class EnteiSun extends MeraFx.Fx {
 
 	// ------------------------------------------------------------------ rendu
 
-	/**
-	 * Halos, cœur blanc, couronne, spirale au sol : rendu « eyes » (translucide, sans éclairage, n.écrit pas la profondeur) :
-	 * toujours dessinés par-dessus le soleil opaque, jamais cachés par l.ordre de dessin ni assombris.
-	 */
-	private static RenderType glowType(Identifier tex) {
-		return RenderTypes.eyes(tex);
-	}
-
-	/** Sphère de plasma : opaque (passe opaque, dessinée avant tout le translucide). */
-	private static RenderType solidType(Identifier tex) {
-		return RenderTypes.entityCutout(tex);
-	}
-
-	private static RenderType cullType(Identifier tex) {
-		return RenderTypes.entityTranslucentCull(tex);
-	}
-
 	@Override
 	void render(MeraFx.Ctx c, float age, double now) {
 		float time = age;
@@ -235,67 +185,87 @@ final class EnteiSun extends MeraFx.Fx {
 		}
 		float dist = p.length();
 		Vector3f toCam = dist > 1.0E-3F ? new Vector3f(p).negate().div(dist) : new Vector3f(0, 0, 1);
-		boolean inside = dist < R * 1.02F;
+		boolean inside = dist < R * 1.05F;
 		boolean far = c.far;
 		float flash = launchAt >= 0 ? 1.0F - MeraFx.sm((float) (now - launchAt) / 6.0F) : 0.0F;
 		float heat = 0.65F + 0.35F * charge;
-
-		// 1. grands halos (derrière / autour du soleil)
+		MeraToon.Batch t = c.toon;
 		final float Rf = R;
-		c.col.submitCustomGeometry(c.ps, glowType(FlameMesh.GLOW), (pose, vc) -> {
-			FlameMesh.glow(vc, pose, p, Rf * 2.9F, FlameMesh.argb(0.38F * heat, 0xFF6A18), c.camRot, time * 0.01F);
-			FlameMesh.glow(vc, pose, p, Rf * 2.0F, FlameMesh.argb(0.5F * heat, 0xFFB238), c.camRot, -time * 0.013F);
-		});
+
+		// 1. halo additif : rouge sang autour, orange au plus près
+		t.glow(p, Rf * 3.0F, 0xFF300A, 0.5F * heat);
+		t.glow(p, Rf * 1.8F, 0xFF8420, 0.4F * heat + 0.5F * flash);
+		// 2. le soleil : sphère opaque cel-shadée (plasma rouge qui tourbillonne, cœur blanc aveuglant face au regard),
+		//    cernée de presque noir (jamais dessinée quand la caméra est dedans)
 		if (!inside) {
-			// 2. sphère de plasma opaque, texture qui défile (le feu tourne et monte)
-			int sl = far ? 18 : 34, st = far ? 12 : 22;
-			c.col.submitCustomGeometry(c.ps, solidType(PLASMA), (pose, vc) ->
-					sphere(vc, pose, p, Rf, FlameMesh.argb(1.0F, 0xFFFFFF), sl, st, time * 0.0025F, -time * 0.004F, 2.0F, 0.018F, time));
-			// 3. cœur blanc incandescent face au regard (devant la surface bosselée : jamais caché par elle)
-			//    (taille : celle de la silhouette vue à cette distance, angle asin(R / d))
-			float fd = Math.min(Rf * 1.1F, dist - 0.4F);
-			Vector3f front = new Vector3f(toCam).mul(fd).add(p);
-			float half = (dist - fd) * (float) Math.tan(Math.asin(Math.min(0.999F, Rf / dist)));
-			c.col.submitCustomGeometry(c.ps, glowType(FACE), (pose, vc) -> {
-				facing(vc, pose, front, toCam, half * (1.0F + 0.04F * Mth.sin(time * 0.6F)), FlameMesh.argb(Math.min(1.0F, 0.9F * heat + flash), 0xFFFFFF), time * 0.02F);
-				facing(vc, pose, front, toCam, half * 0.62F, FlameMesh.argb(0.55F * heat, 0xFFFFFF), -time * 0.03F);
-			});
+			int sl = far ? 22 : 44, st = far ? 16 : 30;
+			c.solid((pose, vc) -> MeraToon.blob(vc, pose, p, Rf, Rf, Rf, null, MeraToon.RAMP_SUN_DARK, MeraToon.RAMP_DARK_OUTLINE, Rf * 0.018F,
+					time * 0.8F, 0.08F, 0.26F, sl, st));
 		}
-		// 4. limbe et couronne de flammes, posés exactement sur la silhouette vue par la caméra (cercle de tangence : à
-		//    R² / d du centre vers la caméra, rayon R √(1 - R² / d²)) : juste à toute distance, même vu de dessous de près
+		// 3. couronne de flammes posée sur la silhouette vue par la caméra (cercle de tangence : à R² / d du centre vers la
+		//    caméra, rayon R √(1 - R² / d²)) ; leur base, dans la sphère, est cachée par elle : elles sortent du bord
 		if (!inside) {
-			// plan un peu en avant (0,7 R) : le liseré lumineux du bord passe devant la surface ; même taille apparente
-			float off = Math.min(Rf * 0.7F, dist - 0.5F);
-			Vector3f rimC = new Vector3f(toCam).mul(off).add(p);
-			float rho = (dist - off) * (float) Math.tan(Math.asin(Math.min(0.999F, Rf / dist)));
-			c.col.submitCustomGeometry(c.ps, glowType(RIM), (pose, vc) -> {
-				facing(vc, pose, rimC, toCam, rho / RIM_EDGE, FlameMesh.argb(0.95F, 0xFFFFFF), time * 0.012F);
-				facing(vc, pose, rimC, toCam, rho / RIM_EDGE, FlameMesh.argb(0.55F, 0xFFD090), -time * 0.017F + 2.0F);
-			});
-		}
-		// 5. langues de feu 3D tout autour (le soleil « brûle »), traînée en vol
-		int segs = far ? 3 : 5;
-		Vector3f back = new Vector3f((float) -launchDir.x, (float) -launchDir.y, (float) -launchDir.z);
-		c.col.submitCustomGeometry(c.ps, cullType(FlameMesh.FLAME), (pose, vc) -> {
-			FlameMesh.flat(true);
-			rimFlames(vc, pose, p, Rf, toCam, far ? 16 : 40, time, segs);
-			if (flying) {
-				for (int i = 0; i < (far ? 4 : 8); i++) {
-					float a = i * Mth.TWO_PI / 8 + time * 0.2F;
-					Vector3f o = new Vector3f(), b2 = new Vector3f();
-					FlameMesh.basis(back, o, b2);
-					Vector3f base = o.mul(Mth.cos(a) * Rf * 0.7F).add(b2.mul(Mth.sin(a) * Rf * 0.7F)).add(p);
-					FlameMesh.tongue(vc, pose, base, back, Rf * (1.5F + 0.6F * FlameMesh.hash(i * 13 + id)), Rf * 0.7F, time * 2.0F, i * 1.7F + id, 0.12F, FlameMesh.argb(0.9F, 0xFFFFFF), segs);
+			Vector3f a = new Vector3f(), b = new Vector3f();
+			MeraToon.basis(toCam, a, b);
+			float off = Rf * Rf / dist;
+			float rho = Rf * Mth.sqrt(Math.max(0.0F, 1.0F - (Rf * Rf) / (dist * dist)));
+			Vector3f sc = new Vector3f(toCam).mul(off).add(p);
+			int n = far ? 22 : 56;
+			for (int i = 0; i < n; i++) {
+				float h1 = MeraToon.hash(id, i * 3 + 1), h2 = MeraToon.hash(id, i * 3 + 2), h3 = MeraToon.hash(id, i * 3 + 3);
+				float ang = i * Mth.TWO_PI / n + h1 * 0.25F + time * 0.015F;
+				Vector3f outv = new Vector3f(a).mul(Mth.cos(ang)).add(new Vector3f(b).mul(Mth.sin(ang)));
+				boolean bright = i % 3 == 0;
+				Vector3f base = new Vector3f(outv).mul(rho * (bright ? 0.9F : 0.84F)).add(sc);
+				// les flammes montent un peu (le feu monte) : axe entre la normale et la verticale
+				Vector3f axis = new Vector3f(outv).add(0, 0.3F, 0).normalize();
+				// flammes nerveuses : elles claquent vite, longueurs très inégales
+				float life = 0.55F + 0.45F * Mth.sin(time * (0.3F + 0.25F * h2) + h3 * 20.0F);
+				float len = Rf * (bright ? 0.35F + 0.2F * h2 : 0.5F + 0.5F * h2 + 0.2F * charge) * life;
+				t.flame(base, axis, len, len * (bright ? 0.6F : 0.55F), MeraToon.argb(1.0F, 0xFFFFFF), MeraFx.frame(time * 1.5F, i * 3), h3 > 0.5F, !bright);
+			}
+			// étincelles qui montent autour du soleil
+			if (!far) {
+				for (int i = 0; i < 16; i++) {
+					float hh = MeraToon.hash(id, 300 + i);
+					float tt = (time * 0.05F + hh) % 1.0F;
+					float ang = hh * Mth.TWO_PI * 5.0F;
+					Vector3f hd = new Vector3f(Mth.cos(ang) * Rf * 1.1F, -Rf * 0.4F + tt * Rf * 2.4F, Mth.sin(ang) * Rf * 1.1F).add(p);
+					t.spark(new Vector3f(hd).add(0, -Rf * 0.22F, 0), hd, Math.max(0.1F, Rf * 0.035F), MeraToon.argb(1.0F - tt, 0xFF9A3A));
 				}
 			}
-			FlameMesh.flat(false);
-		});
-		// 6. éclat lumineux par-dessus (les braises sont les particules de flamme de tick)
-		Vector3f bloom = new Vector3f(toCam).mul(Rf * 1.05F).add(p);
-		c.col.submitCustomGeometry(c.ps, glowType(FlameMesh.GLOW), (pose, vc) ->
-				FlameMesh.glow(vc, pose, inside ? new Vector3f(toCam).mul(0.5F) : bloom, Rf * 1.35F, FlameMesh.argb(0.22F + 0.6F * flash, 0xFFF4D0), c.camRot, 0));
-
-		// 7. pendant la charge : flammes qui montent de la main jusqu'au soleil
+		}
+		// 4. éclat au lancement
+		if (flash > 0.01F && !inside) {
+			t.star(new Vector3f(toCam).mul(Rf * 1.05F).add(p), Rf * (1.5F + 0.7F * flash), MeraToon.argb(flash, 0xFFFFFF), id * 0.3F);
+			t.ring(new Vector3f(toCam).mul(Rf * 0.5F).add(p), toCam, Rf * (1.1F + 1.3F * (1.0F - flash)), Rf * (1.35F + 1.5F * (1.0F - flash)),
+					MeraToon.argb(flash, 0xFFD0A0), 36, id);
+		}
+		// 5. vol : traînée de comète (flammes et bouffées vers l'arrière)
+		if (flying) {
+			Vector3f back = new Vector3f((float) -launchDir.x, (float) -launchDir.y, (float) -launchDir.z);
+			Vector3f a = new Vector3f(), b = new Vector3f();
+			MeraToon.basis(back, a, b);
+			for (int i = 0; i < (far ? 5 : 10); i++) {
+				float ang = i * Mth.TWO_PI / 10 + time * 0.2F;
+				Vector3f o = new Vector3f(a).mul(Mth.cos(ang)).add(new Vector3f(b).mul(Mth.sin(ang)));
+				Vector3f base = new Vector3f(o).mul(Rf * 0.75F).add(p);
+				float len = Rf * (1.3F + 0.6F * MeraToon.hash(id, 400 + i));
+				t.flame(base, new Vector3f(back).add(new Vector3f(o).mul(0.3F)), len, len * 0.55F, MeraToon.argb(1.0F, 0xFFFFFF), MeraFx.frame(time * 1.5F, i * 7),
+						(i & 1) == 0, (i & 1) == 1);
+			}
+			float flown = (float) ((now - launchAt) * vel.length());
+			for (int j = 0; j < (far ? 4 : 9); j++) {
+				float s = Rf * (1.2F + j * 0.8F);
+				if (s > flown + Rf) {
+					break;
+				}
+				float k = (j + 1.0F) / 10.0F;
+				t.puff(new Vector3f(back).mul(s).add(p).add(0, k * Rf * 0.4F, 0), Rf * (0.85F - 0.4F * k),
+						MeraToon.argb(1.0F, MeraToon.fireDark(0.2F + k * 0.75F)), MeraToon.hash(id, 500 + j) * 6.28F + time * 0.03F, id + j);
+			}
+		}
+		// 6. pendant la charge : chaîne de flammes qui monte de la main jusqu'au soleil
 		Entity e = owner(level);
 		if (!flying && e != null && endAt < 0) {
 			Vec3 o = ownerPos(e, now);
@@ -306,19 +276,18 @@ final class EnteiSun extends MeraFx.Fx {
 			if (len > 0.2F && hand.lengthSquared() > 1.2F) {
 				Vector3f dir = toSun.normalize();
 				float k = MeraFx.sm(age / 8.0F);
-				c.col.submitCustomGeometry(c.ps, cullType(FlameMesh.FLAME), (pose, vc) -> {
-					FlameMesh.flat(true);
-					for (int i = 0; i < 3; i++) {
-						FlameMesh.tongue(vc, pose, hand, dir, len * k * (1.05F + 0.1F * i), 0.55F + 0.25F * charge, time * 2.4F, i * 3.1F + id, 0.08F,
-								FlameMesh.argb(0.9F, 0xFFFFFF), 6);
-					}
-					FlameMesh.flat(false);
-				});
+				int segs = Math.max(2, Math.min(8, (int) (len / 1.2F)));
+				for (int i = 0; i < segs; i++) {
+					float s = len * k * i / segs;
+					Vector3f base = new Vector3f(dir).mul(s).add(hand);
+					float w = 0.45F + 0.25F * charge;
+					t.flame(base, dir, len * k / segs * 1.9F, w, MeraToon.argb(1.0F, 0xFFFFFF), MeraFx.frame(time * 1.5F, i * 5 + id), (i & 1) == 0, true);
+				}
 			}
 		}
 	}
 
-	/** Spirale de feu au sol, flammes qui s'en élèvent, tourbillons de feu qui montent vers le soleil. */
+	/** Spirale de feu au sol, flammes qui s'en élèvent, tourbillons de flammes qui montent vers le soleil. */
 	private void renderGround(MeraFx.Ctx c, double now, float time) {
 		float fade = groundFade(now);
 		if (fade <= 0.01F) {
@@ -327,144 +296,72 @@ final class EnteiSun extends MeraFx.Fx {
 		float G = groundRadius(now);
 		Vector3f f = c.rel(feet).add(0, 0.06F, 0);
 		boolean far = c.far;
-		// disque de spirale (deux couches : la spirale tourne et « avance » vers l'extérieur)
-		c.col.submitCustomGeometry(c.ps, glowType(GROUND), (pose, vc) -> {
-			disk(vc, pose, f, G, -time * 0.05F, FlameMesh.argb(0.95F * fade, 0xFFFFFF));
-			disk(vc, pose, new Vector3f(f).add(0, 0.02F, 0), G * 0.82F, time * 0.035F + 1.3F, FlameMesh.argb(0.45F * fade, 0xFFE0A0));
-		});
-		// flammes animées dressées sur les anneaux
-		int n = far ? 12 : 34;
-		c.col.submitCustomGeometry(c.ps, cullType(FlameMesh.SHEET), (pose, vc) -> {
-			FlameMesh.flat(true);
-			for (int i = 0; i < n; i++) {
-				float h1 = FlameMesh.hash(id * 31 + i * 17), h2 = FlameMesh.hash(id * 13 + i * 29 + 3);
-				float rr = G * (0.18F + 0.78F * h1);
-				float a = h2 * Mth.TWO_PI - time * 0.05F;
-				Vector3f b = new Vector3f(Mth.cos(a) * rr, 0, Mth.sin(a) * rr).add(f);
-				if (b.lengthSquared() < 2.0F) {
-					continue;   // pas de flamme dans la caméra du lanceur
+		MeraToon.Batch t = c.toon;
+		// spirale (deux couches qui tournent en sens contraire) et trace brûlée dessous
+		t.decal(new Vector3f(f).add(0, -0.02F, 0), G * 1.1F, 0.7F, MeraToon.argb(0.95F * fade, 0xFFFFFF), MeraToon.SCORCH);
+		// spirale de feu assombrie (teinte rouge), le sol se fend autour en fissures rougeoyantes qui pulsent
+		t.decal(f, G, -time * 0.06F, MeraToon.argb(0.9F * fade, 0xFF8A5A), MeraToon.SPIRAL);
+		t.decal(new Vector3f(f).add(0, 0.03F, 0), G * 0.95F, 1.9F, MeraToon.argb(fade * (0.55F + 0.25F * Mth.sin(time * 0.35F)), 0xFFB890), MeraToon.CRACKS);
+		// rochers arrachés au sol qui montent en tournoyant vers le soleil
+		if (launchAt < 0 && endAt < 0 && !far) {
+			Vector3f sunR = c.rel(at(now));
+			c.solid((pose, vc) -> {
+				for (int i = 0; i < 9; i++) {
+					float hh = MeraToon.hash(id, 1100 + i);
+					float k = (time * 0.018F + hh) % 1.0F;
+					float a = hh * Mth.TWO_PI * 3.0F + time * 0.05F;
+					float rr = G * (0.5F + 0.4F * MeraToon.hash(id, 1120 + i)) * (1.0F - 0.6F * k);
+					Vector3f q = new Vector3f(Mth.cos(a) * rr, 0.3F, Mth.sin(a) * rr).add(f).lerp(new Vector3f(sunR).add(Mth.cos(a) * radius * 0.6F, -radius * 0.8F,
+							Mth.sin(a) * radius * 0.6F), k * k);
+					float s = (0.25F + 0.3F * hh) * MeraFx.sm(k / 0.08F) * (1.0F - MeraFx.sm((k - 0.85F) / 0.15F)) * fade;
+					Quaternionf rot = new Quaternionf().rotationXYZ(time * 0.2F + i, time * 0.27F, i);
+					MeraToon.blob(vc, pose, q, s, s * 0.75F, s * 0.9F, rot, MeraToon.RAMP_ROCK, MeraToon.RAMP_DARK_OUTLINE, s * 0.1F, i, 0.25F, 6, 4);
 				}
-				float h = (0.7F + 1.3F * FlameMesh.hash(i * 7 + 1)) * (0.6F + 0.7F * charge) * fade;
-				FlameMesh.sprite(vc, pose, b, new Vector3f(0, 1, 0), h, h * 0.62F, FlameMesh.argb(0.9F * fade, 0xFFFFFF), (int) (time * 0.45F) + i * 3, (i & 1) == 0);
+			});
+		}
+		// flammes animées dressées sur la spirale
+		int n = far ? 12 : 30;
+		for (int i = 0; i < n; i++) {
+			float h1 = MeraToon.hash(id, 600 + i * 2), h2 = MeraToon.hash(id, 601 + i * 2);
+			float rr = G * (0.2F + 0.78F * h1);
+			float a = h2 * Mth.TWO_PI - time * 0.06F;
+			Vector3f b = new Vector3f(Mth.cos(a) * rr, 0, Mth.sin(a) * rr).add(f);
+			if (b.lengthSquared() < 2.0F) {
+				continue;   // pas de flamme dans la caméra du lanceur
 			}
-			FlameMesh.flat(false);
-		});
-		// tourbillon de feu : des langues de flammes partent des anneaux, tournent et montent se fondre dans le soleil
+			float h = (0.8F + 1.4F * MeraToon.hash(id, 700 + i)) * (0.6F + 0.7F * charge) * fade;
+			t.flame(b, new Vector3f(0, 1, 0), h, h * 0.58F, MeraToon.argb(fade, 0xFFFFFF), MeraFx.frame(time * 1.4F, i * 3), (i & 1) == 0, true);
+		}
+		// tourbillon : chaînes de flammes qui partent de la spirale, tournent et montent se fondre dans le soleil
 		if (launchAt < 0 && endAt < 0) {
 			float k = MeraFx.sm((chargeAge(now) - 3.0F) / 10.0F);
 			Vector3f sun = c.rel(at(now));
 			Vector3f bottom = new Vector3f(sun).add(0, -radius * 0.7F, 0);
 			if (k > 0.01F && bottom.y - f.y > 1.0F) {
-				int m = far ? 6 : 12;
-				c.col.submitCustomGeometry(c.ps, cullType(FlameMesh.FLAME), (pose, vc) -> {
-					FlameMesh.flat(true);
-					for (int i = 0; i < m; i++) {
-						float h1 = FlameMesh.hash(id * 5 + i * 41);
-						float a = i * Mth.TWO_PI / m + time * 0.07F + h1;
-						float rr = G * (0.6F + 0.3F * h1);
-						Vector3f b = new Vector3f(Mth.cos(a) * rr, 0.0F, Mth.sin(a) * rr).add(f);
-						if (b.lengthSquared() < 2.0F) {
+				int m = far ? 4 : 8;
+				for (int i = 0; i < m; i++) {
+					float h1 = MeraToon.hash(id, 800 + i);
+					float a = i * Mth.TWO_PI / m + time * 0.07F + h1;
+					float rr = G * (0.6F + 0.3F * h1);
+					Vector3f b = new Vector3f(Mth.cos(a) * rr, 0.0F, Mth.sin(a) * rr).add(f);
+					Vector3f side = new Vector3f(Mth.cos(a), 0, Mth.sin(a)).mul(radius * 0.55F);
+					Vector3f to = new Vector3f(bottom).add(side).sub(b);
+					float len = to.length() * k;
+					Vector3f d = to.normalize();
+					int segs = Math.max(2, Math.min(7, (int) (len / 2.0F)));
+					for (int s = 0; s < segs; s++) {
+						// petit décalage tangentiel qui tourne : la chaîne ondule en montant
+						float u = (float) s / segs;
+						Vector3f tang = new Vector3f(-Mth.sin(a), 0, Mth.cos(a)).mul(Mth.sin(u * Mth.PI + time * 0.2F) * rr * 0.12F);
+						Vector3f base = new Vector3f(d).mul(len * u).add(b).add(tang);
+						if (base.lengthSquared() < 2.0F) {
 							continue;
 						}
-						// vers le bas du soleil, en tournant (décalage tangentiel)
-						Vector3f tang = new Vector3f(-Mth.sin(a), 0, Mth.cos(a)).mul(rr * 0.35F);
-						// vise un point du bas du soleil, du même côté (le feu monte presque droit, sans croiser le lanceur)
-						Vector3f side = new Vector3f(Mth.cos(a), 0, Mth.sin(a)).mul(radius * 0.55F);
-						Vector3f to = new Vector3f(bottom).add(side).add(tang).sub(b);
-						float len = to.length() * k * (0.85F + 0.25F * Mth.sin(time * 0.3F + i));
-						FlameMesh.tongue(vc, pose, b, to.normalize(), len, 1.5F + 1.2F * charge, time * 1.8F, h1 * 9.0F + i, 0.24F,
-								FlameMesh.argb(0.85F * fade, 0xFFFFFF), far ? 4 : 8);
+						float w = 0.75F + 0.5F * charge;
+						t.flame(base, d, len / segs * 1.8F, w, MeraToon.argb(fade, 0xFFFFFF), MeraFx.frame(time * 1.4F, i * 9 + s * 3), (s & 1) == 0, true);
 					}
-					FlameMesh.flat(false);
-				});
+				}
 			}
-		}
-	}
-
-	/**
-	 * Flammes du bord : langues de feu réparties sur la sphère, mais seulement là où la surface est vue de côté (le bord
-	 * du disque vu par la caméra) : elles dessinent une silhouette en feu sans salir la face éclatante.
-	 */
-	private void rimFlames(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, float r, Vector3f toCam, int count, float time, int segs) {
-		for (int i = 0; i < count; i++) {
-			float h1 = FlameMesh.hash(id * 7 + i * 31), h2 = FlameMesh.hash(id * 7 + i * 57 + 7), h3 = FlameMesh.hash(id * 7 + i * 91 + 3);
-			float y = 1.0F - 2.0F * (i + 0.5F) / count;
-			float rad = Mth.sqrt(Math.max(0.0F, 1.0F - y * y));
-			float th = i * 2.39996F + time * 0.015F + h1 * 0.4F;
-			Vector3f n = new Vector3f(Mth.cos(th) * rad, y, Mth.sin(th) * rad);
-			float facing = Math.abs(n.dot(toCam));
-			if (facing > 0.32F) {
-				continue;
-			}
-			float edge = 1.0F - facing / 0.32F;
-			Vector3f d = new Vector3f(n).add(0, 0.35F, 0).normalize();
-			float life = 0.6F + 0.4F * Mth.sin(time * (0.16F + 0.1F * h2) + h3 * 20.0F);
-			float len = r * (0.28F + 0.3F * h2 + 0.15F * charge) * life * (0.5F + 0.5F * edge);
-			Vector3f base = new Vector3f(n).mul(r * 0.88F).add(c);
-			FlameMesh.tongue(vc, pose, base, d, len, r * (0.22F + 0.2F * h3), time, h1 * 10 + i, 0.2F, FlameMesh.argb(0.95F, 0xFFFFFF), segs);
-		}
-	}
-
-	// ------------------------------------------------------------------ géométrie (normales neutres : jamais assombrie)
-
-	/** Carré de demi-côté half centré en c, perpendiculaire à axis (vers la caméra), tourné de roll : halos exactement face au regard. */
-	private static void facing(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, Vector3f axis, float half, int color, float roll) {
-		Vector3f a = new Vector3f(), b = new Vector3f();
-		GuraMesh.basis(axis, a, b);
-		float cr = Mth.cos(roll), sr = Mth.sin(roll);
-		Vector3f x = new Vector3f(a).mul(cr).add(new Vector3f(b).mul(sr)).mul(half);
-		Vector3f y = new Vector3f(b).mul(cr).sub(new Vector3f(a).mul(sr)).mul(half);
-		float[][] k = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
-		for (int pass = 0; pass < 1; pass++) {   // rendu sans élimination des faces : une seule face suffit
-			for (int j = 0; j < 4; j++) {
-				float[] q = k[pass == 0 ? j : 3 - j];
-				vert(vc, pose, c.x + x.x * q[0] + y.x * q[1], c.y + x.y * q[0] + y.y * q[1], c.z + x.z * q[0] + y.z * q[1], color, q[2], q[3]);
-			}
-		}
-	}
-
-	/** Sommet déjà placé dans le repère de vue (comme les halos) : pleinement éclairé quelle que soit son orientation. */
-	private static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, int color, float u, float w) {
-		Vector3f t = pose.pose().transformPosition(new Vector3f(x, y, z));
-		GuraMesh.raw(vc, t.x, t.y, t.z, color, u, w);
-	}
-
-	/** Sphère lisse (texture répétée uScale fois autour), surface qui ondule légèrement. */
-	private static void sphere(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, float r, int color, int slices, int stacks, float uOff, float vOff,
-			float uScale, float deform, float time) {
-		for (int j = 0; j < stacks; j++) {
-			float v0 = (float) j / stacks, v1 = (float) (j + 1) / stacks;
-			for (int i = 0; i < slices; i++) {
-				float u0 = (float) i / slices, u1 = (float) (i + 1) / slices;
-				sv(vc, pose, c, r, u0, v0, color, uOff, vOff, uScale, deform, time);
-				sv(vc, pose, c, r, u0, v1, color, uOff, vOff, uScale, deform, time);
-				sv(vc, pose, c, r, u1, v1, color, uOff, vOff, uScale, deform, time);
-				sv(vc, pose, c, r, u1, v0, color, uOff, vOff, uScale, deform, time);
-			}
-		}
-	}
-
-	private static void sv(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, float r, float u, float v, int color, float uOff, float vOff, float uScale,
-			float deform, float time) {
-		float th = u * Mth.TWO_PI, ph = v * Mth.PI;
-		float s = Mth.sin(ph);
-		float nx = s * Mth.cos(th), ny = Mth.cos(ph), nz = s * Mth.sin(th);
-		float k = r * (1.0F + deform * (Mth.sin(nx * 5.0F + time * 0.31F) * Mth.cos(ny * 4.0F - time * 0.23F) + 0.5F * Mth.sin(nz * 6.0F + time * 0.41F)));
-		vert(vc, pose, c.x + nx * k, c.y + ny * k, c.z + nz * k, color, u * uScale + uOff, v + vOff);
-	}
-
-	/** Disque à plat (carré texturé) centré en c, demi-côté g, tourné de ang autour de la verticale. */
-	private static void disk(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, float g, float ang, int color) {
-		float cs = Mth.cos(ang) * g, sn = Mth.sin(ang) * g;
-		float[][] k = {{-1, -1, 0, 0}, {-1, 1, 0, 1}, {1, 1, 1, 1}, {1, -1, 1, 0}};
-		for (float[] q : k) {
-			float x = q[0] * cs - q[1] * sn, z = q[0] * sn + q[1] * cs;
-			vert(vc, pose, c.x + x, c.y, c.z + z, color, q[2], q[3]);
-		}
-		for (int i = 3; i >= 0; i--) {   // les deux faces (vu d'en dessous aussi)
-			float[] q = k[i];
-			float x = q[0] * cs - q[1] * sn, z = q[0] * sn + q[1] * cs;
-			vert(vc, pose, c.x + x, c.y, c.z + z, color, q[2], q[3]);
 		}
 	}
 }

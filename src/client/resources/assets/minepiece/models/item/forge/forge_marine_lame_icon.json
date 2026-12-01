@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_marine_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.2224, -1.6191, 0], "scale": [0.8192, 0.8192, 0.8192]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.1112, -0.8095, 0], "scale": [0.4096, 0.4096, 0.4096]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.0001, -1.4572, 0], "scale": [0.7373, 0.7373, 0.7373]}
+  }
+}

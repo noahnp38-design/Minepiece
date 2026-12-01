@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_obsidienne_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.8458, 18.5256, 0], "scale": [1.6041, 1.6041, 1.6041]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.9229, 9.2628, 0], "scale": [0.802, 0.802, 0.802]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [16.0612, 16.673, 0], "scale": [1.4437, 1.4437, 1.4437]}
+  }
+}

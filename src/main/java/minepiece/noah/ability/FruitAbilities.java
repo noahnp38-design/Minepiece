@@ -45,6 +45,10 @@ public final class FruitAbilities {
 		minepiece.noah.ability.phoenix.PhoenixAbilities.init();
 		minepiece.noah.ability.moku.MokuAbilities.init();
 		minepiece.noah.ability.yami.YamiAbilities.init();
+		minepiece.noah.ability.mochi.MochiAbilities.init();
+		minepiece.noah.ability.soru.SoruAbilities.init();
+		minepiece.noah.ability.doku.DokuAbilities.init();
+		minepiece.noah.ability.hie.HieAbilities.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -53,7 +57,7 @@ public final class FruitAbilities {
 				}
 				DevilFruit fruit = player.getAttached(ModAttachments.FRUIT);
 				if (fruit == DevilFruit.HIE_HIE_NO_MI && player.level() instanceof ServerLevel level) {
-					IceAbilities.tickPassive(player, level);
+					minepiece.noah.ability.hie.HieAbilities.tickPassive(player, level);
 				} else if (fruit == DevilFruit.MERA_MERA_NO_MI) {
 					MeraAbilities.tickPassive(player);
 				} else if (fruit == DevilFruit.MOKU_MOKU_NO_MI) {
@@ -63,7 +67,6 @@ public final class FruitAbilities {
 				}
 			}
 			MeraAbilities.tick(server);
-			IceAbilities.tick(server);
 			// Une fois par seconde : le serveur renvoie le temps de recharge restant, pour que l'affichage (en bas à gauche)
 			// reste toujours exact même si le serveur ralentit (le client compte en temps réel, le serveur en ticks).
 			if (server.getTickCount() % 20 == 0) {
@@ -89,14 +92,10 @@ public final class FruitAbilities {
 			}
 		});
 
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			IceAge.restoreAll(); // le terrain gelé est remis en place avant la sauvegarde
-			PheasantBeak.cleanupAll();
-			IceFx.cleanupAll();
-		});
+		// Hie Hie no Mi : le terrain gelé est remis en place avant la sauvegarde (HieAbilities.init, SERVER_STOPPING)
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			MeraAbilities.forget(handler.getPlayer().getUUID());
-			IceAbilities.forget(handler.getPlayer().getUUID());
+			minepiece.noah.ability.hie.HieAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.zushi.ZushiAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
 			minepiece.noah.ability.goro.GoroAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
 			minepiece.noah.ability.ishi.IshiAbilities.forget(handler.getPlayer().getUUID(), handler.getPlayer());
@@ -104,6 +103,9 @@ public final class FruitAbilities {
 			minepiece.noah.ability.gura.GuraAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.moku.MokuAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.yami.YamiAbilities.disconnect(handler.getPlayer());
+			minepiece.noah.ability.mochi.MochiAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.soru.SoruAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.doku.DokuAbilities.forget(handler.getPlayer());
 		});
 	}
 
@@ -161,7 +163,7 @@ public final class FruitAbilities {
 		}
 
 		boolean cast = switch (fruit) {
-			case HIE_HIE_NO_MI -> IceAbilities.cast(player, level, slot);
+			case HIE_HIE_NO_MI -> minepiece.noah.ability.hie.HieAbilities.cast(player, level, slot);
 			case MERA_MERA_NO_MI -> MeraAbilities.start(player, level, slot);
 			case SUKE_SUKE_NO_MI -> SukeAbilities.cast(player, level, slot);
 			case BOMU_BOMU_NO_MI -> BomuAbilities.cast(player, level, slot);
@@ -175,19 +177,27 @@ public final class FruitAbilities {
 			case TORI_TORI_NO_MI_PHOENIX -> minepiece.noah.ability.phoenix.PhoenixAbilities.cast(player, level, slot);
 			case MOKU_MOKU_NO_MI -> minepiece.noah.ability.moku.MokuAbilities.cast(player, level, slot);
 			case YAMI_YAMI_NO_MI -> minepiece.noah.ability.yami.YamiAbilities.cast(player, level, slot);
+			case MOCHI_MOCHI_NO_MI -> minepiece.noah.ability.mochi.MochiAbilities.cast(player, level, slot);
+			case SORU_SORU_NO_MI -> minepiece.noah.ability.soru.SoruAbilities.cast(player, level, slot);
+			case DOKU_DOKU_NO_MI -> minepiece.noah.ability.doku.DokuAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
-			// Idem pour le Pheasant Beak (recharge à l'envol) et l'Ice Age (attaque 3 du Hie Hie no Mi) : la recharge démarre quand l'onde part (voir IceAge).
+			// Idem pour le Pheasant Beak (recharge à l'envol) et l'Ice Age du Hie Hie no Mi (recharge au départ de l'onde).
 			boolean holdAttack = fruit == DevilFruit.MERA_MERA_NO_MI
-					|| (fruit == DevilFruit.HIE_HIE_NO_MI && (slot == 1 || slot == 2))
+					|| (fruit == DevilFruit.HIE_HIE_NO_MI && minepiece.noah.ability.hie.HieAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI && minepiece.noah.ability.zushi.ZushiAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.GORO_GORO_NO_MI && minepiece.noah.ability.goro.GoroAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.ISHI_ISHI_NO_MI && minepiece.noah.ability.ishi.IshiAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.BARA_BARA_NO_MI && minepiece.noah.ability.bara.BaraAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX && minepiece.noah.ability.phoenix.PhoenixAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.MOKU_MOKU_NO_MI && minepiece.noah.ability.moku.MokuAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.YAMI_YAMI_NO_MI && minepiece.noah.ability.yami.YamiAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.YAMI_YAMI_NO_MI && minepiece.noah.ability.yami.YamiAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.SUKE_SUKE_NO_MI && SukeAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.BOMU_BOMU_NO_MI && BomuAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.SUPA_SUPA_NO_MI && SupaAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.SORU_SORU_NO_MI && minepiece.noah.ability.soru.SoruAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.DOKU_DOKU_NO_MI && minepiece.noah.ability.doku.DokuAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
@@ -212,18 +222,22 @@ public final class FruitAbilities {
 		if (fruit == DevilFruit.MERA_MERA_NO_MI) {
 			MeraAbilities.release(player, slot);
 		} else if (fruit == DevilFruit.HIE_HIE_NO_MI) {
-			IceAbilities.release(player, slot);
+			minepiece.noah.ability.hie.HieAbilities.release(player, slot);
 		} else if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI) {
 			minepiece.noah.ability.zushi.ZushiAbilities.release(player, slot);
 		} else if (fruit == DevilFruit.GORO_GORO_NO_MI) {
 			minepiece.noah.ability.goro.GoroAbilities.release(player, slot);
+		} else if (fruit == DevilFruit.YAMI_YAMI_NO_MI) {
+			minepiece.noah.ability.yami.YamiAbilities.release(player, slot);   // Black Hole (X, maintenu)
+		} else if (fruit == DevilFruit.DOKU_DOKU_NO_MI) {
+			minepiece.noah.ability.doku.DokuAbilities.release(player, slot);   // Hydra (C, maintenue)
 		}
 	}
 
 	/** Coupe proprement toutes les capacités en cours d'un joueur (sans toucher à son fruit ni à ses recharges). */
 	public static void cancelActive(ServerPlayer player) {
 		MeraAbilities.forget(player.getUUID());
-		IceAbilities.forget(player.getUUID());
+		minepiece.noah.ability.hie.HieAbilities.forget(player);
 		SukeAbilities.cancel(player);
 		BomuAbilities.cancel(player);
 		SupaAbilities.cancel(player);
@@ -235,6 +249,9 @@ public final class FruitAbilities {
 		minepiece.noah.ability.phoenix.PhoenixAbilities.cancel(player);
 		minepiece.noah.ability.moku.MokuAbilities.forget(player);
 		minepiece.noah.ability.yami.YamiAbilities.forget(player);
+		minepiece.noah.ability.mochi.MochiAbilities.forget(player);
+		minepiece.noah.ability.soru.SoruAbilities.forget(player);
+		minepiece.noah.ability.doku.DokuAbilities.forget(player);
 	}
 
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */

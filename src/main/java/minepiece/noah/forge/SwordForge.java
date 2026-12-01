@@ -105,7 +105,7 @@ public final class SwordForge {
 			case GARDE -> "§9Dégâts +" + num(sword.guardDamage) + "  §8Durabilité +" + sword.guardDurability;
 			case LAME -> "§9Dégâts +" + num(sword.bladeDamage);
 		};
-		return new ItemLore(List.of(Component.literal("§7Pièce de " + sword.displayName), Component.literal(what),
+		return new ItemLore(List.of(Component.literal("§7Pièce " + sword.ofName()), Component.literal(what),
 				Component.literal("§8À assembler dans une forge à sabre")));
 	}
 

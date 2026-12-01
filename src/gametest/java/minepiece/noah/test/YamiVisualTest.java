@@ -33,7 +33,7 @@ import net.minecraft.world.phys.AABB;
  * Test visuel et fonctionnel du Yami Yami no Mi : loin du village (zone protégée), sur un sol plat, chaque technique est
  * lancée sur des cibles (husks), des captures sont prises aux moments clés et les effets sont vérifiés dans le journal
  * (lignes "[YAMI-TEST]") : traction et saisie du Kurouzu, attaques de fruit englouties, débris de
- * Liberation, aspiration et implosion du Black World ; passif : douleur attirée, sceau des fruits, contact des Logia.
+ * Soleil Noir (charge puis explosion), Tornade des Ténèbres ; passif : douleur attirée, sceau des fruits, contact des Logia.
  *   ./gradlew runClientGameTest     (entrypoint minepiece.noah.test.YamiVisualTest dans src/gametest/resources/fabric.mod.json ;
  *                                    captures : build/run/clientGameTest/screenshots, préfixe yami_)
  */
@@ -121,28 +121,57 @@ public class YamiVisualTest implements FabricClientGameTest {
 			cast(ctx, server, 0, new int[] {4, 12, 24, 31, 34}, "yami_2_W_kurouzu");
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 
-			// W contre des attaques de fruit : le tourbillon engloutit un Hiken, puis un oiseau de glace
+			// W contre une attaque de fruit : le tourbillon engloutit un Hiken (l'oiseau de glace du Hie, refait en HiePheasant,
+			// n'est pas engloutissable pour l'instant)
 			engulfCheck(ctx, server, "Hiken", true);
-			engulfCheck(ctx, server, "Pheasant Beak", false);
 
-			// X : vide pour l'instant (aucune technique ne part, pas de recharge)
+			// X : Black Hole maintenu (la marée engloutit les husks et le terrain), puis relâché ; la réserve se remplit
+			reset(ctx, server);
+			summon(server, "~1 ~ ~4", 40);
+			summon(server, "~-2 ~ ~7", 40);
+			ctx.waitTicks(10);
+			double[] sunk = {99};
 			server.runOnServer(s -> {
-				ServerPlayer p = player(s);
-				FruitAbilities.resetCooldowns(p);
-				int before = minepiece.noah.ability.Engulfable.active().size();
-				FruitAbilities.use(p, 1);
-				log("X vide : aucune technique lancée" + (p.getAttached(ModAttachments.YAMI_AURA) == null
-						|| p.getAttached(ModAttachments.YAMI_AURA) <= p.level().getGameTime() ? " OK" : " ECHEC") + " (" + before + ")");
+				FruitAbilities.resetCooldowns(player(s));
+				FruitAbilities.use(player(s), 1);
+			});
+			for (int i = 1; i <= 150; i++) {
+				ctx.waitTicks(1);
+				if (i == 110) {
+					server.runOnServer(s -> FruitAbilities.release(player(s), 1));
+				}
+				server.runOnServer(s -> {
+					for (Husk h : husks(s)) {
+						sunk[0] = Math.min(sunk[0], h.getY() - cy);
+					}
+				});
+				if (i == 14 || i == 60 || i == 120) {
+					ctx.takeScreenshot("yami_3_X_blackhole_3p_t" + i);
+				}
+			}
+			server.runOnServer(s -> {
+				var r = minepiece.noah.ability.yami.YamiReserve.of(player(s));
+				log("Black Hole : enfoncés de " + String.format("%.2f", -sunk[0]) + " bloc, " + husks(s).size() + " husks restants, réserve "
+						+ r.total() + " blocs, " + r.entities() + " créatures" + (sunk[0] < -0.7 && r.total() > 0 ? " OK" : " ECHEC"));
 			});
 
-			// C : Liberation (relâche la réserve)
+			// V : Soleil Noir (chargé 2 s, puis relâché sur deux cibles)
 			reset(ctx, server);
 			summon(server, "~1 ~ ~8", 40);
 			summon(server, "~-1 ~ ~11", 40);
 			ctx.waitTicks(10);
 			double[] before = new double[1];
-			server.runOnServer(s -> before[0] = YamiAbilities.stock(player(s)));
-			cast(ctx, server, 2, new int[] {5, 12, 20}, "yami_4_C_liberation_3p");
+			server.runOnServer(s -> {
+				before[0] = YamiAbilities.stock(player(s));
+				FruitAbilities.resetCooldowns(player(s));
+				FruitAbilities.use(player(s), 3);
+			});
+			ctx.waitTicks(40);
+			ctx.takeScreenshot("yami_4_V_soleil_noir_charge");
+			server.runOnServer(s -> FruitAbilities.release(player(s), 3));
+			ctx.waitTicks(30);
+			ctx.takeScreenshot("yami_4_V_soleil_noir_impact");
+			ctx.waitTicks(20);
 			server.runOnServer(s -> {
 				StringBuilder b = new StringBuilder();
 				int hurt = 0;
@@ -152,17 +181,17 @@ public class YamiVisualTest implements FabricClientGameTest {
 						hurt++;
 					}
 				}
-				log("Liberation : réserve " + before[0] + " -> " + YamiAbilities.stock(player(s)) + ", vie des cibles" + b
+				log("Soleil Noir : réserve " + before[0] + " -> " + YamiAbilities.stock(player(s)) + ", vie des cibles" + b
 						+ (hurt >= 1 && YamiAbilities.stock(player(s)) == 0.0 ? " OK" : " ECHEC"));
 			});
 
-			// V : Black World
+			// V : Tornade des Ténèbres (libère la réserve remplie par Black Hole)
 			reset(ctx, server);
 			for (String pos : new String[] {"~6 ~ ~5", "~-7 ~ ~3", "~3 ~ ~-7", "~-5 ~ ~-6", "~0 ~ ~9"}) {
 				summon(server, pos, 80);
 			}
 			ctx.waitTicks(10);
-			blackWorld(ctx, server);
+			tornado(ctx, server);
 			ctx.waitTicks(30);
 			ctx.takeScreenshot("yami_6_fin");
 		}
@@ -261,42 +290,29 @@ public class YamiVisualTest implements FabricClientGameTest {
 		});
 	}
 
-	/** Black World : captures + vérification de l'aspiration pendant les ténèbres et de l'implosion finale. */
-	private static void blackWorld(ClientGameTestContext ctx, TestServerContext server) {
+	/** Tornade des Ténèbres : la réserve remplie par Black Hole est projetée ; elle doit se vider et blesser les cibles. */
+	private static void tornado(ClientGameTestContext ctx, TestServerContext server) {
 		double[] hp0 = new double[1];
+		int[] before = new int[1];
 		server.runOnServer(s -> {
 			ServerPlayer p = player(s);
 			hp0[0] = husks(s).stream().mapToDouble(Husk::getHealth).sum();
+			before[0] = minepiece.noah.ability.yami.YamiReserve.of(p).total();
 			FruitAbilities.resetCooldowns(p);
-			FruitAbilities.use(p, 3);
+			FruitAbilities.use(p, 2);
 		});
-		YamiConfig c = YamiConfig.get();
-		int charge = c.blackWorldChargeTicks;
 		int t = 0;
-		for (int shot : new int[] {charge / 2, charge + 20, charge + 50}) {
+		for (int shot : new int[] {12, 40, 70}) {
 			ctx.waitTicks(shot - t);
 			t = shot;
-			ctx.takeScreenshot("yami_5_V_black_world_3p_t" + shot);
+			ctx.takeScreenshot("yami_5_V_tornade_3p_t" + shot);
 		}
-		server.runOnServer(s -> {
-			double meanDist = husks(s).stream().mapToDouble(h -> Math.hypot(h.getX() - cx, h.getZ() - cz)).average().orElse(99);
-			double maxRise = husks(s).stream().mapToDouble(h -> h.getY() - cy).max().orElse(0);
-			log("Black World : aspiration, distance moyenne au centre " + String.format("%.1f", meanDist) + ", hauteur max "
-					+ String.format("%.1f", maxRise) + (meanDist < 4.0 ? " OK" : " ECHEC"));
-		});
-		int blast = charge + c.blackWorldTicks + 6;
-		ctx.waitTicks(blast - t);
-		t = blast;
-		ctx.takeScreenshot("yami_5_V_black_world_3p_t" + t);
-		ctx.waitTicks(6);
-		ctx.takeScreenshot("yami_5_V_black_world_3p_t" + (t + 6));
-		ctx.waitTicks(20);
+		ctx.waitTicks(200);
 		server.runOnServer(s -> {
 			double hp = husks(s).stream().mapToDouble(Husk::getHealth).sum();
-			double meanDist = husks(s).stream().mapToDouble(h -> Math.hypot(h.getX() - cx, h.getZ() - cz)).average().orElse(0);
-			log("Black World : implosion, vie totale des cibles " + String.format("%.0f", hp0[0]) + " -> " + String.format("%.0f", hp)
-					+ ", distance moyenne après l'onde " + String.format("%.1f", meanDist) + ", " + husks(s).size() + " cibles en vie"
-					+ (hp < hp0[0] - 20 && meanDist > 4.0 ? " OK" : " ECHEC"));
+			int after = minepiece.noah.ability.yami.YamiReserve.of(player(s)).total();
+			log("Tornade : réserve " + before[0] + " -> " + after + ", vie totale des cibles " + String.format("%.0f", hp0[0]) + " -> "
+					+ String.format("%.0f", hp) + (before[0] > 0 && after == 0 && hp < hp0[0] ? " OK" : " ECHEC"));
 		});
 	}
 
@@ -341,7 +357,7 @@ public class YamiVisualTest implements FabricClientGameTest {
 				+ " {PersistenceRequired:1b,Silent:1b,attributes:[{id:\"minecraft:max_health\",base:" + health + ".0}],Health:" + health + ".0f}");
 	}
 
-	/** Sol plat en herbe, mur de briques droit devant (les débris de Liberation s'y brisent). */
+	/** Sol plat en herbe, mur de briques droit devant (les attaques s'y brisent). */
 	private static void buildScene(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
 		int px = (int) Math.floor(cx), py = (int) Math.floor(cy), pz = (int) Math.floor(cz);

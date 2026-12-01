@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_pirate_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [8.9491, 8.9416, 0], "scale": [1.3927, 1.3927, 1.3927]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [4.4745, 4.4708, 0], "scale": [0.6964, 0.6964, 0.6964]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [8.0542, 8.0475, 0], "scale": [1.2534, 1.2534, 1.2534]}
+  }
+}

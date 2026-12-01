@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/forge_crepuscule_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [0.7834, 0.3671, 0], "scale": [1.1982, 1.1982, 1.1982]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [0.3917, 0.1835, 0], "scale": [0.5991, 0.5991, 0.5991]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [0.7051, 0.3304, 0], "scale": [1.0783, 1.0783, 1.0783]}
+  }
+}

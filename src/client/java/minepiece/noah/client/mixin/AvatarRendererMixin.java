@@ -94,15 +94,53 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		}
 		// Yami Yami no Mi : pose animée (main gauche du Kurouzu, coup de poing)
 		Long yami = entity.getAttached(ModAttachments.YAMI_POSE);
-		state.setData(RaceRenderData.YAMI_POSE, yami == null ? 0 : (int) (yami & 7L));
+		state.setData(RaceRenderData.YAMI_POSE, yami == null ? 0 : minepiece.noah.ability.yami.YamiPose.poseOf(yami));
 		if (yami != null) {
-			state.setData(RaceRenderData.YAMI_TIME, (float) (entity.level().getGameTime() - (yami >> 3)) + partialTicks);
+			float yamiT = (float) (entity.level().getGameTime() - minepiece.noah.ability.yami.YamiPose.startOf(yami)) + partialTicks;
+			state.setData(RaceRenderData.YAMI_TIME, yamiT);
+			if (minepiece.noah.client.yami.YamiAnim.blackHoleCrouch(minepiece.noah.ability.yami.YamiPose.poseOf(yami), yamiT)) {
+				state.isCrouching = true;   // Black Hole : accroupi, la paume au sol
+			}
 		}
 		// effet Logia : parties du corps changées en fumée (coup traversé, bras ou jambes devenus fumée)
 		Long logia = entity.getAttached(ModAttachments.MOKU_LOGIA);
 		state.setData(RaceRenderData.MOKU_HIDE, minepiece.noah.client.moku.MokuAnim.hideMask(mokuPose, mokuTime,
 				logia == null ? 0 : (int) (logia & 3L),
 				logia == null ? -1.0F : (float) (entity.level().getGameTime() - (logia >> 2)) + partialTicks));
+		// Mochi Mochi no Mi : un coup traverse le corps -> la partie touchée (tête, torse, bras, jambe) est redessinée avec sa
+		// peau, percée là où le coup passe, le bord du trou en mochi (MochiLayer)
+		float[] mochiHoles = minepiece.noah.client.mochi.MochiLayer.active(entity.getAttached(ModAttachments.MOCHI_HOLE), entity.level().getGameTime(),
+				partialTicks, minepiece.noah.client.mochi.MochiFx.hidesArm(entity.getId(), partialTicks));
+		state.setData(minepiece.noah.client.mochi.MochiLayer.HOLES, mochiHoles);
+		if (mochiHoles != null) {
+			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
+			state.setData(RaceRenderData.MOKU_HIDE, (hide == null ? 0 : hide) | minepiece.noah.client.mochi.MochiLayer.hideMask(mochiHoles));
+		}
+		// Mochi Mochi no Mi : pose des techniques (coup de poing, bras vers le sol, rotation de Buzz Cut, fusillade)
+		state.setData(minepiece.noah.client.mochi.MochiAnim.KEY, minepiece.noah.client.mochi.MochiAnim.extract(entity, state, partialTicks));
+		// Hie Hie no Mi : un coup traverse le corps de glace -> la partie touchée éclate en morceaux qui se ressoudent
+		// (HieLayer) ; pose des techniques (lances, Ice Time, accroupi main au sol pour l'Ice Age)
+		float[] hieShatter = minepiece.noah.client.hie.HieLayer.active(entity.getAttached(ModAttachments.HIE_SHATTER), entity.level().getGameTime(),
+				partialTicks);
+		state.setData(minepiece.noah.client.hie.HieLayer.SHATTER, hieShatter);
+		if (hieShatter != null) {
+			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
+			state.setData(RaceRenderData.MOKU_HIDE, (hide == null ? 0 : hide) | minepiece.noah.client.hie.HieLayer.hideMask(hieShatter));
+		}
+		// Mera Mera no Mi / Goro Goro no Mi : un coup traverse le corps -> la partie touchée devient flammes ou éclairs
+		// bleu-blanc, puis se reforme (LogiaBodyLayer)
+		float[] logiaBody = minepiece.noah.client.logia.LogiaBodyLayer.active(entity.getAttached(ModAttachments.LOGIA_BODY),
+				entity.level().getGameTime(), partialTicks);
+		state.setData(minepiece.noah.client.logia.LogiaBodyLayer.OPEN, logiaBody);
+		if (logiaBody != null) {
+			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
+			state.setData(RaceRenderData.MOKU_HIDE, (hide == null ? 0 : hide) | minepiece.noah.client.logia.LogiaBodyLayer.hideMask(logiaBody));
+		}
+		state.setData(minepiece.noah.client.hie.HieAnim.KEY,minepiece.noah.client.hie.HieAnim.extract(entity, state, partialTicks));
+		// Bomu Bomu no Mi : pose des techniques (poses, penché, tremblement, fissures incandescentes : BomuLayer)
+		state.setData(minepiece.noah.client.bomu.BomuAnim.KEY, minepiece.noah.client.bomu.BomuAnim.extract(entity, state, partialTicks));
+		// Supa Supa no Mi : pose des techniques et bras-lames (SupaLayer)
+		state.setData(minepiece.noah.client.supa.SupaAnim.KEY, minepiece.noah.client.supa.SupaAnim.extract(entity, state, partialTicks));
 
 		// Ishi Ishi no Mi : bras de pierre, Titan de pierre (le titan remplace le corps du joueur, comme la girafe)
 		minepiece.noah.client.ishi.IshiView ishi = minepiece.noah.client.ishi.IshiView.of(entity, partialTicks, ishiRealInvisible);
@@ -213,6 +251,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
 		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
+		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.rightArm, true);
 	}
 
 	/** Hommes-Poissons : main palmée, avant-bras et nageoire sur les bras vus à la 1re personne. */
@@ -245,6 +284,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
 		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
+		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.leftArm, false);
 	}
 
 	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
@@ -267,6 +307,33 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		boolean slim = mc.player.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
 		minepiece.noah.client.haki.HakiLayer.submitFirstPerson(poseStack, collector, light, right ? model.rightArm : model.leftArm, right,
 				mc.player, slim, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+	}
+
+	/** Buzz Cut Mochi : le corps reste face à l'avant de l'attaque (seul le mochi tourne), même si la caméra bouge. */
+	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+			at = @At("TAIL"))
+	private void minepiece$mochiTurn(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
+			CallbackInfo ci) {
+		float turn = minepiece.noah.client.mochi.MochiAnim.turn(state.getData(minepiece.noah.client.mochi.MochiAnim.KEY));
+		if (turn != 0.0F) {
+			poseStack.rotateDegrees(com.mojang.math.Axis.YP, -turn);
+		}
+		// Buzz Cut : le corps se penche en arrière pendant la rotation, se plie en avant en abattant le bras (autour des hanches)
+		float lean = minepiece.noah.client.mochi.MochiAnim.lean(state.getData(minepiece.noah.client.mochi.MochiAnim.KEY));
+		if (lean != 0.0F) {
+			poseStack.translate(0.0F, 0.9F, 0.0F);
+			poseStack.rotateDegrees(com.mojang.math.Axis.XP, -lean);
+			poseStack.translate(0.0F, -0.9F, 0.0F);
+		}
+	}
+
+	/** Bomu Bomu no Mi : le corps se cambre / se penche (souffle, course, coup de pied) et tremble pendant la charge du Kibaku. */
+	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+			at = @At("TAIL"))
+	private void minepiece$bomuBody(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
+			CallbackInfo ci) {
+		minepiece.noah.client.bomu.BomuAnim.body(state.getData(minepiece.noah.client.bomu.BomuAnim.KEY), poseStack);
+		minepiece.noah.client.supa.SupaAnim.body(state.getData(minepiece.noah.client.supa.SupaAnim.KEY), poseStack);
 	}
 
 	/** Haki : le corps entier se décale pendant les esquives (pas de côté, recul, se baisser). */
@@ -374,21 +441,89 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 			return;
 		}
 		float now = entity.level().getGameTime() + partialTicks;
-		float wH = GiraffeAnim.weight(gs, GiraffeAnim.HYBRID, now);
-		float wG = GiraffeAnim.weight(gs, GiraffeAnim.GIRAFFE, now);
-		float animTime = GiraffeAnim.animTime(gs, now);
-		int anim = animTime < 0.0F ? GiraffeAnim.ANIM_NONE : gs.anim();
-		float scale = entity.getScale();
+		minepiece.noah.client.giraffe.GiraffeVis vis = minepiece.noah.client.giraffe.GiraffeVis.of(gs, now);
 		boolean realInvisible = state.isInvisible;
-		state.setData(GiraffeRenderData.VIEW, new GiraffeRenderData.View(wH, wG, animTime, anim, scale, realInvisible,
-				GiraffeAnim.transition(gs, now)));
-		if (wG > 0.35F && !realInvisible) {
+		float spin = vis.anim() == GiraffeAnim.ANIM_AMANE ? GiraffeAnim.amaneSpin(vis.animTime()) : 0.0F;
+		state.setData(GiraffeRenderData.VIEW, new GiraffeRenderData.View(vis, entity.getScale(), realInvisible,
+				minepiece.noah.client.giraffe.GiraffeFx.hakiOf(entity, partialTicks), spin));
+		if (!vis.showPlayer() && !realInvisible) {
 			state.isInvisible = true;
 			state.isInvisibleToPlayer = true;    // vrai = pas de fantôme translucide du joueur (faux le dessine en transparence)
 		}
-		// Kirin Roundabout : tout le corps tourne sur lui-même (les couches, y compris la girafe, suivent la rotation du corps).
-		if (anim == GiraffeAnim.ANIM_KIRIN) {
-			state.bodyRot += GiraffeAnim.kirinAngle(animTime);
+		// Pendant une attaque, le corps reste tourné vers la visée (et tourne sur lui-même pour Amane Dachi) : le cou dessiné
+		// par GiraffeFx et les coups du serveur utilisent le même lacet.
+		if (vis.animTime() >= 0.0F) {
+			float old = state.bodyRot;
+			float body = gs.yaw() + spin;
+			state.bodyRot = body;
+			state.yRot = net.minecraft.util.Mth.wrapDegrees(state.yRot + old - body);
 		}
+	}
+
+	/**
+	 * Ushi Ushi no Mi : poses du corps entier de l'hybride (mêmes nombres que GiraffeAnim.hybridBase, pour que le cou reste
+	 * attaché au torse) : à quatre pattes (Kirin Hōdai, début de la transformation en girafe) en pivotant vers l'avant autour
+	 * des hanches ; en équilibre sur la main droite (Amane Dachi) en basculant sur le côté droit autour du milieu du corps.
+	 */
+	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
+			at = @At("TAIL"))
+	private void minepiece$giraffeBody(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
+			CallbackInfo ci) {
+		GiraffeRenderData.View v = state.getData(GiraffeRenderData.VIEW);
+		if (v == null || !v.vis().showPlayer()) {
+			return;
+		}
+		float k4 = v.vis().k4();
+		float kh = v.vis().kh();
+		if (kh > 0.0F) {
+			poseStack.translate(0.293F * kh, 1.0F - 0.008F * kh, 0.0F);
+			poseStack.rotateDegrees(com.mojang.math.Axis.ZP, -180.0F * kh);
+			poseStack.translate(0.0F, -1.0F, 0.0F);
+		} else if (k4 > 0.0F) {
+			float hip = (float) (12.0 * GiraffeAnim.PX);
+			poseStack.translate(0.0F, hip, 0.0F);
+			poseStack.rotateDegrees(com.mojang.math.Axis.XP, -90.0F * k4);
+			poseStack.translate(0.0F, -hip, 0.0F);
+		}
+	}
+
+	/** Ushi Ushi no Mi, première personne : bras droit tacheté et sabot carré de l'hybride. */
+	@Inject(method = "renderRightHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$giraffeRightHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		minepiece$giraffeHand(poseStack, collector, light, true);
+	}
+
+	/** Ushi Ushi no Mi, première personne : bras gauche tacheté et sabot carré de l'hybride. */
+	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
+			at = @At("TAIL"))
+	private void minepiece$giraffeLeftHand(com.mojang.blaze3d.vertex.PoseStack poseStack,
+			net.minecraft.client.renderer.SubmitNodeCollector collector, int light, net.minecraft.resources.Identifier skin,
+			boolean sleeve, CallbackInfo ci) {
+		minepiece$giraffeHand(poseStack, collector, light, false);
+	}
+
+	@org.spongepowered.asm.mixin.Unique
+	private void minepiece$giraffeHand(com.mojang.blaze3d.vertex.PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector collector,
+			int light, boolean right) {
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player == null) {
+			return;
+		}
+		GiraffeState gs = mc.player.getAttached(ModAttachments.GIRAFFE);
+		if (gs == null || (gs.form() == GiraffeAnim.HUMAN && gs.prev() == GiraffeAnim.HUMAN)) {
+			return;
+		}
+		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		minepiece.noah.client.giraffe.GiraffeVis vis = minepiece.noah.client.giraffe.GiraffeVis.of(gs, mc.player.level().getGameTime() + partial);
+		if (!vis.showPlayer()) {
+			return;
+		}
+		net.minecraft.client.model.player.PlayerModel model =
+				(net.minecraft.client.model.player.PlayerModel) ((AvatarRenderer<?>) (Object) this).getModel();
+		minepiece.noah.client.render.GiraffeLayer.submitFirstPerson(poseStack, collector, light, right ? model.rightArm : model.leftArm, right,
+				vis.growH(), minepiece.noah.client.giraffe.GiraffeFx.hakiOf(mc.player, partial));
 	}
 }

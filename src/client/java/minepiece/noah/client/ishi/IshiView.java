@@ -34,6 +34,7 @@ public record IshiView(int action, float actionTime, int actionMat, int titanPha
 				case IshiAnim.FIST -> IshiAnim.FIST_TOTAL;
 				case IshiAnim.TITAN_ERUPT -> IshiAnim.TITAN_ERUPT_TOTAL;
 				case IshiAnim.TITAN_PUNCH -> IshiAnim.TITAN_PUNCH_TOTAL;
+				case IshiAnim.HANDS -> 600;   // retirée par le serveur à la fin de la prise
 				default -> 0;
 			};
 			if (at > total || at < 0) {
