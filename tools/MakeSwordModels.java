@@ -1362,88 +1362,143 @@ public class MakeSwordModels {
 	}
 
 	/**
-	 * Kiribachi, la grande scie d'Arlong, d'après l'anime : longue barre droite gris acier à rivets, six grandes dents en
-	 * crochet (cœur noir, tranchant argent sur le bord bombé) pointées vers le bout ; pas de tsuba, bague dorée ; longue
-	 * poignée rouge à losanges dorés, embout doré. Les dents sont des plaques fines (contour par transparence) bordées de
-	 * murets argentés qui donnent leur vraie silhouette vue de côté.
+	 * Kiribachi, la grande scie d'Arlong, d'après le modèle 3D de référence : longue barre d'acier légèrement courbe
+	 * (comme un sabre : la pointe remonte côté dos), pastilles rondes sur le dessus ; six grands crocs plus hauts que larges
+	 * le long du côté tranchant, en acier gris foncé : bord côté poignée court et presque droit avec un biseau argent, long
+	 * bord côté bout qui descend en biais jusqu'à la pointe ; pas de tsuba, collier de trois bagues dorées ; longue poignée
+	 * rouge en segments, un losange doré en relief sur chaque segment ; gros pommeau de trois anneaux dorés.
+	 * Les crocs sont des plaques fines (contour par transparence) bordées de murets qui donnent leur silhouette vue de côté.
 	 */
 	void kiribachi() {
-		final double L = 70, BZ = 0.42;
+		final double L = 66, SORI = 3.0, HW = 0.68, BZ = 0.55;
 		group = "Lame";
-		// barre : acier gris, plus clair sur le dessus, rivets sur les deux faces
-		Paint steel = (u, v, w, h) -> grain(mix(hex(0x4E545D), hex(0x8D949E), 0.3 + 0.7 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)))),
-				u * 0.4, v * 0.2, 0.1, 30);
-		box("Lame - barre", -1.1, -0.6, -BZ, 0.05, L, BZ).allShared("kiri_barre", steel);
-		box("Lame - bout de la barre", -1.0, L - 0.1, -BZ + 0.08, -0.05, L + 0.5, BZ - 0.08).all(steel);
-		for (int i = 0; i < 13; i++) {
-			double y = 2.5 + i * 5.3;
-			for (int side = 0; side < 2; side++) {
-				boolean f = side == 0;
-				double z = f ? BZ : -BZ;
-				box(String.format(Locale.ROOT, "Lame - rivet %d%s", i + 1, f ? " (avant)" : " (arrière)"), -0.82, y - 0.3, z, -0.22, y + 0.3,
-						z + (f ? 0.14 : -0.14)).face(f ? "south" : "north", setting(hex(0xC9CED6), hex(0x8A919B), hex(0x3E444C)));
-			}
+		Paint steel = (u, v, w, h) -> {
+			double m = noise(u * 2.2, v * 0.9, 30) * 0.6 + noise(u * 7, v * 3, 38) * 0.4;
+			int c = mix(hex(0x5C6168), hex(0x9CA2A9), 0.25 + 0.6 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w))));
+			return grain(mix(c, hex(0x484C52), smooth(0.55, 0.85, m) * 0.5), u * 0.4, v * 0.2, 0.08, 39);
+		};
+		// barre en tranches qui suivent la courbe : axe en x = -HW - SORI * t^1.7
+		final int NS = 18;
+		java.util.function.DoubleUnaryOperator xc = t -> -HW - SORI * Math.pow(Math.max(0, t), 1.7);
+		for (int i = 0; i < NS; i++) {
+			double t0 = i / (double) NS, t1 = (i + 1) / (double) NS;
+			double ax = xc.applyAsDouble(t0), ay = t0 * L, bx = xc.applyAsDouble(t1), by = t1 * L;
+			double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+			cbox(String.format(Locale.ROOT, "Lame - barre %02d", i + 1), (ax + bx) / 2, (ay + by) / 2, 0, HW, len / 2 + (i == 0 ? 0.6 : 0.06), BZ)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared("kiri_barre", steel);
 		}
-		// dents : contour (bord bombé côté poignée jusqu'à la pointe, bord creusé côté bout), plaque et murets
-		final double LB = 9.4, H = 6.6, TZ = 0.2;
+		// crocs : repère local (a le long de la barre vers le bout, b vers l'extérieur du tranchant)
+		final double LB = 8.6, H = 13.0, TZ = 0.24;
 		for (int k = 0; k < 6; k++) {
-			double y0 = 7.5 + k * 10.0;
-			// crochet tourné vers la poignée : bord court presque droit côté poignée (A -> P), long bord creusé côté bout
-			// (P -> B), qui porte le tranchant argent
-			double[] A = {0, y0}, P = {H, y0 - 1.2}, B = {0, y0 + LB};
-			double[] C1 = {H * 0.5, y0 - 0.25}, C2 = {H * 0.36, y0 + LB * 0.36};
+			double a0 = 6.5 + k * 9.9, tm = (a0 + LB / 2) / L;
+			double eps = 1e-3;
+			double tx = (xc.applyAsDouble(tm + eps) - xc.applyAsDouble(tm - eps)) / (2 * eps * L), ty = 1;
+			double tl = Math.hypot(tx, ty);
+			final double TX = tx / tl, TY = ty / tl, NX = TY, NY = -TX;      // tangente (vers le bout), normale (vers le tranchant)
+			final double OX = xc.applyAsDouble(tm) + HW * NX, OY = tm * L + HW * NY;   // milieu de la base, sur la face tranchant
+			java.util.function.BiFunction<Double, Double, double[]> world = (a, b) ->
+					new double[] {OX + TX * (a - LB / 2) + NX * b, OY + TY * (a - LB / 2) + NY * b};
+			// contour local : bord côté poignée court et presque droit (0,0) -> pointe, long bord côté bout (LB,0) -> pointe
+			double[] Pt = {LB * 0.24, H};
+			double[] C2 = {LB * 0.5, H * 0.42};
 			int n = 14;
-			double[] outer = new double[2 * (n + 1)], inner = new double[2 * (n + 1)];
+			double[] back = new double[2 * (n + 1)], front = new double[2 * (n + 1)];
 			for (int i = 0; i <= n; i++) {
-				double[] o = bez(A, C1, P, i / (double) n), q = bez(P, C2, B, i / (double) n);
-				outer[2 * i] = o[0]; outer[2 * i + 1] = o[1];
-				inner[2 * i] = q[0]; inner[2 * i + 1] = q[1];
+				double s = i / (double) n;
+				back[2 * i] = Pt[0] * s; back[2 * i + 1] = Pt[1] * s;                          // (0,0) -> pointe
+				double[] q = bez(new double[] {LB, 0}, C2, Pt, s);                             // (LB,0) -> pointe
+				front[2 * i] = q[0]; front[2 * i + 1] = q[1];
 			}
 			double[] poly = new double[2 * (2 * n + 1)];
-			System.arraycopy(outer, 0, poly, 0, 2 * (n + 1));
-			System.arraycopy(inner, 2, poly, 2 * (n + 1), 2 * n);
-			final double fy0 = y0;
-			final double x1 = H + 0.4, yTop = y0 + LB + 0.4;
+			System.arraycopy(back, 0, poly, 0, 2 * (n + 1));
+			for (int i = n - 1; i >= 0; i--) {                                                // retour par le long bord
+				poly[2 * (n + 1) + 2 * (n - 1 - i)] = front[2 * i];
+				poly[2 * (n + 1) + 2 * (n - 1 - i) + 1] = front[2 * i + 1];
+			}
+			// plaque : repère local x = b (vers le tranchant), y = a (vers le bout)
+			final double aMin = -0.3, aMax = LB + 0.3, bMax = H + 0.3;
 			Paint plate = (u, v, w, h) -> {
-				double x = u, y = yTop - v;
-				if (x < 0.02 || !inside(poly, x, y)) return CLEAR;
-				double dOut = dist(outer, x, y), dIn = dist(inner, x, y);
-				if (dIn < 0.85) {
-					// tranchant argent sur le bord creusé (côté bout), plus clair vers le fil
-					int c = mix(hex(0xEDF0F4), hex(0x9AA2AD), dIn / 0.85);
-					return dIn > 0.72 ? mix(c, hex(0x3C4249), 0.7) : grain(c, x * 0.5, y * 0.5, 0.05, 31);
-				}
-				if (dOut < 0.18) return mix(hex(0x8E959F), hex(0x4A5058), dOut / 0.18);
-				return grain(hex(0x16171A), x * 0.4, y * 0.4, 0.18, 32);
+				double b = u, a = aMax - v;
+				if (b < 0.02 || !inside(poly, a, b)) return CLEAR;
+				double dBack = dist(back, a, b), dFront = dist(front, a, b);
+				double bevel = 1.05 - 0.55 * (b / H);                    // biseau argent côté poignée, plus fin vers la pointe
+				double m = noise(a * 1.6, b * 1.6, 40) * 0.6 + noise(a * 5, b * 5, 41) * 0.4;
+				if (dBack < bevel) return grain(mix(hex(0xE3E7EC), hex(0xA6ADB6), dBack / bevel), a * 0.6, b * 0.6, 0.06, 42);
+				if (dFront < 0.42 && b > H * 0.45) return grain(mix(hex(0xD4D9DF), hex(0x98A0AA), dFront / 0.42), a, b, 0.06, 43);
+				if (dFront < 0.12) return hex(0x8A9099);
+				int c = mix(hex(0x3F4349), hex(0x63686F), 0.3 + 0.5 * m);
+				return grain(c, a * 0.5, b * 0.5, 0.1, 44);
 			};
-			box(String.format(Locale.ROOT, "Lame - dent %d", k + 1), 0, fy0 - 1.6, -TZ, x1, yTop, TZ).ns(plate);
-			// murets le long du contour (sauf la base, collée à la barre)
-			double[] edge = Arrays.copyOf(poly, poly.length);
-			for (int i = 0; i + 3 < edge.length; i += 2) {
-				double ax = edge[i], ay = edge[i + 1], bx = edge[i + 2], by = edge[i + 3];
-				double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+			double[] cc = world.apply((aMin + aMax) / 2, bMax / 2);
+			cbox(String.format(Locale.ROOT, "Lame - croc %d", k + 1), cc[0], cc[1], 0, bMax / 2, (aMax - aMin) / 2, TZ)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(TX, TY))).ns(plate);
+			// murets le long du contour, sauf la base (collée à la barre)
+			for (int i = 0; i + 3 < poly.length; i += 2) {
+				double[] pa = world.apply(poly[i], poly[i + 1]), pb = world.apply(poly[i + 2], poly[i + 3]);
+				double dx = pb[0] - pa[0], dy = pb[1] - pa[1], len = Math.hypot(dx, dy);
 				if (len < 1e-6) continue;
-				Box wall = cbox(String.format(Locale.ROOT, "Lame - dent %d - bord %02d", k + 1, i / 2 + 1), (ax + bx) / 2, (ay + by) / 2, 0,
-						0.07, len / 2 + 0.03, TZ + 0.01);
-				wall.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
-				wall.allShared("kiri_bord", (u, v, w, h) -> grain(hex(0xBFC6CF), u, v, 0.08, 33));
+				boolean backEdge = i / 2 < n;
+				cbox(String.format(Locale.ROOT, "Lame - croc %d - bord %02d", k + 1, i / 2 + 1), (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, 0,
+						0.07, len / 2 + 0.03, TZ + 0.01)
+						.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)))
+						.allShared(backEdge ? "kiri_bord_argent" : "kiri_bord", backEdge
+								? (u, v, w, h) -> grain(hex(0xD5DAE0), u, v, 0.06, 45)
+								: (u, v, w, h) -> grain(hex(0x777D85), u, v, 0.08, 46));
+			}
+			// pastille ronde sur le dessus de la barre (côté dos), au-dessus du croc
+			double[] st = {xc.applyAsDouble(tm) - (HW + 0.06) * NX, tm * L - (HW + 0.06) * NY};
+			cbox(String.format(Locale.ROOT, "Lame - pastille %d", k + 1), st[0], st[1], 0, 0.08, 0.62, 0.42)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(TX, TY)))
+					.face("west", setting(hex(0xC3C8CF), hex(0x878E97), hex(0x3E434A)));
+		}
+		box("Lame - bout de la barre", xc.applyAsDouble(1) - HW + 0.08, L - 0.2, -BZ + 0.08, xc.applyAsDouble(1) + HW - 0.08, L + 0.45, BZ - 0.08)
+				.all(steel);
+
+		// poignée (dans l'axe du départ de la barre) : collier de trois bagues, segments rouges à losanges dorés, pommeau
+		group = "Poignée";
+		final double CX = -HW;
+		Paint brass = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, v / h)));
+			return grain(mix(hex(0x9A7414), hex(0xF5CF3C), 0.25 + 0.75 * t), u, v, 0.06, 47);
+		};
+		for (int i = 0; i < 3; i++) {
+			double y1 = -0.15 - i * 0.72, y0 = y1 - 0.62;
+			box("Collier doré " + (i + 1), CX - 1.36, y0, -0.94, CX + 1.36, y1, 0.94).allShared("kiri_or", brass);
+			box("Collier doré " + (i + 1) + " (arrondi)", CX - 1.1, y0, -1.18, CX + 1.1, y1, 1.18).allShared("kiri_or", brass);
+		}
+		final double G0 = -2.35, G1 = -28.2, SEG = 1.72;
+		Paint wrap = (u, v, w, h) -> {
+			double f = (v % SEG) / SEG;
+			double shade = 0.75 + 0.25 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			double weave = (((int) Math.floor(u * 6) + (int) Math.floor(v * 6)) % 2 == 0) ? 1.0 : 0.88;
+			int c = mul(mix(hex(0x6A1820), hex(0x9C2A31), 0.5 + 0.5 * Math.sin(Math.PI * f)), shade * weave);
+			if (f < 0.07 || f > 0.93) c = mix(c, hex(0x2A0A0D), 0.7);
+			return grain(c, u * 2, v * 2, 0.1, 48);
+		};
+		box("Poignée rouge", CX - 1.24, G1, -0.8, CX + 1.24, G0, 0.8).sharedFaces("kiri_rouge", wrap, "north", "south", "east", "west");
+		box("Poignée rouge (arrondi)", CX - 0.98, G1, -1.04, CX + 0.98, G0, 1.04).sharedFaces("kiri_rouge", wrap, "north", "south", "east", "west");
+		Paint diamond = (u, v, w, h) -> {
+			int c = mix(hex(0xFFE27A), hex(0xC99A1C), (u + v) / (w + h));
+			if (Math.min(Math.min(u, w - u), Math.min(v, h - v)) < 0.06) c = hex(0x8A6610);
+			return c;
+		};
+		int nseg = (int) Math.floor((G0 - G1) / SEG);
+		for (int i = 0; i < nseg; i++) {
+			double yc = G0 - (i + 0.5) * SEG;
+			for (int side = 0; side < 2; side++) {
+				boolean f = side == 0;
+				double z = f ? 1.04 : -1.04, dh = 0.34;
+				box(String.format(Locale.ROOT, "Losange doré %d%s", i + 1, f ? " (avant)" : " (arrière)"), CX - dh, yc - dh, z, CX + dh, yc + dh, z + (f ? 0.14 : -0.14))
+						.rot(0, 0, 45).origin(CX, yc, z).face(f ? "south" : "north", diamond)
+						.sharedFaces("kiri_losange_bord", (u, v, w, h) -> hex(0xB5870F), "east", "west", "up", "down");
 			}
 		}
-
-		// poignée : bague dorée, tressage rouge à losanges dorés, embout doré
-		group = "Poignée";
-		Paint brass = gold(K_GOLD, 0.06);
-		box("Bague dorée", -1.38, -1.9, -0.9, 0.5, 0.2, 0.9).allShared("kiri_bague", brass);
-		box("Bague dorée (arrondi)", -1.15, -1.9, -1.08, 0.27, 0.2, 1.08).allShared("kiri_bague", brass);
-		Paint red = hishigami(hex(0xA3141C), hex(0xD0383E), hex(0xE4B53A), hex(0xFFE08A), 1.3);
-		Paint redSide = itoOnly(hex(0xA3141C), hex(0xD0383E));
-		box("Poignée tressée", -1.28, -29.5, -0.78, 0.38, -1.9, 0.78).sharedFaces("kiri_tsuka", red, "north", "south")
-				.sharedFaces("kiri_tsuka_cote", redSide, "east", "west");
-		box("Poignée tressée (arrondi)", -1.05, -29.5, -1.0, 0.15, -1.9, 1.0).sharedFaces("kiri_tsuka", red, "north", "south")
-				.sharedFaces("kiri_tsuka_cote", redSide, "east", "west");
-		box("Embout doré", -1.36, -31.0, -0.88, 0.46, -29.4, 0.88).allShared("kiri_embout", brass);
-		box("Embout doré (arrondi)", -1.13, -31.0, -1.05, 0.23, -29.4, 1.05).allShared("kiri_embout", brass);
-		box("Embout doré (bout)", -1.0, -31.35, -0.7, 0.1, -30.9, 0.7).all(brass);
+		double[][] knobs = {{-28.2, -29.15, 1.45}, {-29.25, -30.3, 1.62}, {-30.4, -31.6, 1.72}, {-31.6, -32.15, 1.25}};
+		for (int i = 0; i < knobs.length; i++) {
+			double y1 = knobs[i][0], y0 = knobs[i][1], r = knobs[i][2];
+			box("Pommeau doré " + (i + 1), CX - r, y0, -r * 0.72, CX + r, y1, r * 0.72).allShared("kiri_or", brass);
+			box("Pommeau doré " + (i + 1) + " (arrondi)", CX - r * 0.8, y0, -r * 0.88, CX + r * 0.8, y1, r * 0.88).allShared("kiri_or", brass);
+		}
 	}
 
 	// ---------------------------------------------------------------------------------------------- Kikoku
