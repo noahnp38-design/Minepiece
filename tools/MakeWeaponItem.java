@@ -36,6 +36,7 @@ public class MakeWeaponItem {
 		double length;         // longueur voulue dans le modèle d'objet (unités)
 		double handScale = 1.0;   // taille en main par rapport au Kitetsu
 		double shiftX = 0;        // décalage supplémentaire vers la pointe (pièces larges près du bout : pommeau en boule)
+		double[] fpShift = {0, 0, 0};   // décalage en 1re personne (pixels) : la poignée remonte dans le champ de vision
 		if (nom.equals("ace")) {
 			src = ROOT.resolve("tools/ace/ACE_Roger_Lame_Sabre.bbmodel");
 			G = MakeAce.rotZYX(0, 0, 0);                       // lame déjà vers +x
@@ -49,14 +50,15 @@ public class MakeWeaponItem {
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
 			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.68, -15.3, 0} : funk ? new double[] {0, -11.0, 0}
-					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0} : cloud ? new double[] {0, -3.2, 0}
+					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0} : cloud ? new double[] {0, -7.6, 0}
 					: new double[] {0, -13.5, 0};   // milieu de la poignée (Gryphon : poignée courte de sabre ; Mogura : sur la hampe)
 			length = yoru || kiri || kikoku || mogura || cloud ? 47.5 : 45.3;
 			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : cloud ? 1.25 : 1.0;
 			if (cloud) {
-				// pommeau en boule : ses couches (larges en travers) ne doivent pas toucher la limite -16 du modèle d'objet
+				// pommeau en boule : ses couches (larges en travers) ne doivent pas toucher la limite -16 du modèle d'objet ;
+				// prise au milieu de la poignée, la boule juste sous le poing
 				length = 46;
-				shiftX = 1.0;
+				fpShift = new double[] {-3.0, 6.5, 0};
 			}   // grande épée de Mihawk, scie d'Arlong, nodachi de Law
 		} else {
 			src = ROOT.resolve("tools/bisento/Bisento_Barbe_Blanche_Lame_Fidele.bbmodel");
@@ -200,7 +202,7 @@ public class MakeWeaponItem {
 			double[][] Rd = MakeAce.mul(MakeAce.mul(rx(Math.toRadians(rot[0])), ry(Math.toRadians(m * rot[1]))), rz(Math.toRadians(m * rot[2])));
 			double[] d = MakeAce.mulv(Rd, new double[] {delta[0] * sc[0], delta[1] * sc[1], delta[2] * sc[2]});
 			d[0] *= m;
-			for (int i = 0; i < 3; i++) tl[i] = Math.max(-80, Math.min(80, tl[i] - d[i]));
+			for (int i = 0; i < 3; i++) tl[i] = Math.max(-80, Math.min(80, tl[i] - d[i] + (key.startsWith("firstperson") ? fpShift[i] : 0)));
 			if (ds.length() > 0) ds.append(",\n    ");
 			ds.append(String.format(Locale.ROOT, "\"%s\": {\"rotation\": [%s, %s, %s], \"translation\": [%s, %s, %s], \"scale\": [%s, %s, %s]}",
 					key, n(rot[0]), n(rot[1]), n(rot[2]), n(tl[0]), n(tl[1]), n(tl[2]), n(sc[0]), n(sc[1]), n(sc[2])));

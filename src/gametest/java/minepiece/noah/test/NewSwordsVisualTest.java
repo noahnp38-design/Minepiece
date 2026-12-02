@@ -53,6 +53,7 @@ public class NewSwordsVisualTest implements FabricClientGameTest {
 			ctx.waitTicks(5);
 			ctx.setScreen(() -> null);
 			server.runCommand("time set noon");
+			server.runCommand("kill @e[type=minecraft:villager]");   // personne dans le champ des prises de vue
 			// Haki éveillé (sinon l'Armement et les Rois sont coupés aussitôt : HakiManager)
 			server.runCommand("haki set @p armement 3");
 			server.runCommand("haki set @p rois 1");
@@ -165,6 +166,19 @@ public class NewSwordsVisualTest implements FabricClientGameTest {
 		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
 		ctx.waitTicks(10);
 		ctx.takeScreenshot(name + "_dos");
+		// gros plans sur la main (de côté, puis de face) : où tombent la poignée et le pommeau dans le poing
+		ctx.runOnClient(mc -> mc.player.setYBodyRot(mc.player.getYRot()));
+		ctx.waitTicks(2);
+		double[] pp = ctx.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ(), Math.toRadians(mc.player.getYRot())});
+		double fx = -Math.sin(pp[3]), fz = Math.cos(pp[3]), rx = -Math.cos(pp[3]), rz = -Math.sin(pp[3]);
+		double hx = pp[0] + rx * 0.36, hy = pp[1] + 0.62, hz = pp[2] + rz * 0.36;
+		TestCamera.lookAt(hx + rx * 1.5 + fx * 0.3, hy + 0.2, hz + rz * 1.5 + fz * 0.3, hx + fx * 0.2, hy - 0.05, hz + fz * 0.2);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot(name + "_main");
+		TestCamera.lookAt(hx + fx * 1.6 + rx * 0.9, hy + 0.3, hz + fz * 1.6 + rz * 0.9, hx, hy - 0.05, hz);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot(name + "_main_avant");
+		TestCamera.active = false;
 		ctx.getInput().pressMouse(0);
 		ctx.waitTicks(2);
 		ctx.takeScreenshot(name + "_coup");
