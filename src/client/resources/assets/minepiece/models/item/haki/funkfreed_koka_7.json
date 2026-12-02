@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/funkfreed",
+ "textures": {
+  "0": "minepiece:item/haki/funkfreed_koka_7",
+  "particle": "minepiece:item/haki/funkfreed_koka_7"
+ }
+}

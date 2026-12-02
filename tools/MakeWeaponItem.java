@@ -43,10 +43,11 @@ public class MakeWeaponItem {
 		} else if (MakeSwordModels.bbmodel(nom) != null) {
 			// modèles de tools/MakeSwordModels.java (Yoru et les sabres de Zoro) : épée debout (lame +y -> +x), dos côté -x
 			// -> haut, tranchant vers le bas, pointe recourbée vers le haut comme le Kitetsu d'origine
-			boolean yoru = nom.equals("yoru"), kiri = nom.equals("kiribachi"), kikoku = nom.equals("kikoku");
+			boolean yoru = nom.equals("yoru"), kiri = nom.equals("kiribachi"), kikoku = nom.equals("kikoku"), funk = nom.equals("funkfreed");
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
-			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.68, -15.3, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
+			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.68, -15.3, 0} : funk ? new double[] {0, -11.0, 0}
+					: new double[] {0, -13.5, 0};   // milieu de la poignée
 			length = yoru || kiri || kikoku ? 47.5 : 45.3;
 			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : 1.0;   // grande épée de Mihawk, scie d'Arlong, nodachi de Law
 		} else {

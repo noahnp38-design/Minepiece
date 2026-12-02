@@ -384,6 +384,23 @@ public final class ModItems {
 							Component.literal("§7Nodachi de Trafalgar Law"),
 							Component.literal("§8L'un des 21 Ô Wazamono")))));
 
+	/** Matériau de Funkfreed : 2200 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial FUNKFREED_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2200, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Funkfreed, le sabre-éléphant de Spandam (rareté épique) : 10 de dégâts (1 de base + 9), vitesse d'attaque 1,6
+	 * (4 - 2,4). Modèle Blockbench : tools/funkfreed (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et
+	 * des Rois comme les sabres.
+	 */
+	public static final Item FUNKFREED = register("funkfreed", Item::new,
+			new Item.Properties()
+					.sword(FUNKFREED_MATERIAL, 9.0F, -2.4F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre-éléphant de Spandam"),
+							Component.literal("§8A mangé le Zou Zou no Mi")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */

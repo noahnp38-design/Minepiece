@@ -1,8 +1,8 @@
 /*
  * Modèles Blockbench des sabres : Yoru (Dracule Mihawk), les sabres de Roronoa Zoro (Yubashiri, Wado Ichimonji,
  * Shisui, Sandai Kitetsu, Enma), Ame no Habakiri (Kozuki Oden), la Yakuza Kasen (Fujitora) et Shigure (Tashigi), tous
- * construits comme Yubashiri, Kikoku (Trafalgar Law : nodachi, tsuba en fourrure) et Kiribachi (Arlong : barre à dents
- * en crochet), refaits d'après les références (répliques, anime, anciens modèles) :
+ * construits comme Yubashiri, Kikoku (Trafalgar Law : nodachi, tsuba en fourrure), Kiribachi (Arlong : barre à crocs)
+ * et Funkfreed (Spandam : sabre-éléphant, garde en ivoire), refaits d'après les références (répliques, anime, anciens modèles) :
  * cubes au format libre (rotations quelconques, comme ACE et le bisento) et texture peinte ici, intégrée
  * au .bbmodel. Le fichier s'ouvre tel quel dans Blockbench (Fichier > Ouvrir le modèle).
  *
@@ -1570,6 +1570,118 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Funkfreed
+
+	/** Tube (section carrée qui s'amincit) le long d'une courbe de points (x, y) dans le plan z = zc. */
+	void tube(String name, String grp, double[][] pts, double r0, double r1, double zc, String key, Paint p) {
+		group = grp;
+		for (int i = 0; i + 1 < pts.length; i++) {
+			double ax = pts[i][0], ay = pts[i][1], bx = pts[i + 1][0], by = pts[i + 1][1];
+			double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+			double r = r0 + (r1 - r0) * (i + 0.5) / (pts.length - 1);
+			cbox(String.format(Locale.ROOT, "%s %02d", name, i + 1), (ax + bx) / 2, (ay + by) / 2, zc, r, len / 2 + Math.min(0.08, r * 0.3), r)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared(key, p);
+		}
+	}
+
+	/**
+	 * Funkfreed, le sabre-éléphant de Spandam (Zou Zou no Mi), d'après l'anime : lame de sabre très courbée, blanche, à
+	 * bandes lavande en biais et vague grise festonnée le long du bord creux ; garde en ivoire : anneau autour du talon,
+	 * défense recourbée vers l'avant côté creux, coquille en arc côté bombé jusqu'au pommeau ; poignée brun foncé à points
+	 * blancs, viroles et pommeau en ivoire, queue d'éléphant (cordon et pompon blanc) qui pend du pommeau.
+	 */
+	void funkfreed() {
+		katanaBlade(62, 6.5, 2.9, 3.3, MakeSwordModels::funkBlade, hex(0xF2F4F7), hex(0x7C8693), hex(0xE2E6EB));
+		Paint ivory = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			int c = mix(hex(0xC9BF98), hex(0xF1EBCF), 0.3 + 0.7 * t);
+			if (((v / 0.9) % 1.0) < 0.06) c = mix(c, hex(0xA79C72), 0.5);              // stries de l'ivoire
+			return grain(c, u, v, 0.06, 50);
+		};
+		// anneau d'ivoire autour du talon de la lame (comme une tsuba en couronne)
+		group = "Garde";
+		final double R = 2.45, RW = 0.72;
+		int n = 16;
+		for (int i = 0; i < n; i++) {
+			double am = 2 * Math.PI * (i + 0.5) / n, l = 2 * R * Math.sin(Math.PI / n);
+			double mx = (R - RW / 2) * Math.cos(am), mz = (R - RW / 2) * Math.sin(am);
+			cbox(String.format(Locale.ROOT, "Anneau d'ivoire %02d", i + 1), mx, -0.75, mz, l / 2 + 0.05, 0.5, RW / 2)
+					.rot(0, Math.toDegrees(Math.atan2(-Math.cos(am), -Math.sin(am))), 0).allShared("funk_anneau", ivory);
+		}
+		box("Habaki d'ivoire", -1.55, -0.25, -0.58, 1.55, 1.8, 0.58).allShared("funk_ivoire", ivory);
+		box("Croisée d'ivoire", -1.75, -1.35, -1.3, 1.75, -0.2, 1.3).allShared("funk_ivoire", ivory);
+		// défense recourbée vers l'avant, côté creux de la lame (-x), qui s'en écarte
+		double[][] tusk = new double[10][];
+		for (int i = 0; i < 10; i++) {
+			double t = i / 9.0;
+			tusk[i] = new double[] {-1.6 - 2.6 * t - 2.2 * t * t, -0.6 + 12.5 * t - 1.5 * t * t};
+		}
+		tube("Défense", "Garde", tusk, 0.62, 0.12, 0, "funk_defense", ivory);
+		// coquille en arc côté bombé de la lame (+x), de la garde au pommeau
+		double[][] bow = new double[13][];
+		for (int i = 0; i < 13; i++) {
+			double a = Math.PI * i / 12.0;
+			bow[i] = new double[] {1.4 + 4.6 * Math.sin(a), -1.0 - 10.2 * (1 - Math.cos(a))};
+		}
+		tube("Coquille", "Garde", bow, 0.46, 0.46, 0, "funk_coquille", ivory);
+
+		// poignée brun foncé à points blancs, viroles et pommeau en ivoire
+		group = "Poignée";
+		Paint grip = (u, v, w, h) -> {
+			double shade = 0.75 + 0.25 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			int c = mul(grain(mix(hex(0x3B2020), hex(0x5B3331), noise(u * 3, v * 0.6, 51)), u, v, 0.08, 52), shade);
+			double cy = (Math.floor(v / 2.1) + 0.5) * 2.1;
+			if (Math.hypot(u - w / 2, v - cy) < 0.22) c = hex(0xEDE8DA);
+			return c;
+		};
+		box("Poignée", -1.15, -20.3, -0.78, 1.15, -1.35, 0.78).sharedFaces("funk_poignee", grip, "north", "south", "east", "west");
+		box("Poignée (arrondi)", -0.92, -20.3, -1.0, 0.92, -1.35, 1.0).sharedFaces("funk_poignee", grip, "north", "south", "east", "west");
+		box("Virole", -1.3, -2.4, -0.92, 1.3, -1.35, 0.92).allShared("funk_virole", ivory);
+		box("Virole (arrondi)", -1.05, -2.4, -1.14, 1.05, -1.35, 1.14).allShared("funk_virole", ivory);
+		box("Pommeau", -1.35, -22.2, -0.95, 1.35, -20.2, 0.95).allShared("funk_pommeau", ivory);
+		box("Pommeau (arrondi)", -1.1, -22.2, -1.18, 1.1, -20.2, 1.18).allShared("funk_pommeau", ivory);
+		box("Pommeau (bout)", -0.9, -22.7, -0.75, 0.9, -22.1, 0.75).all(ivory);
+		// queue d'éléphant : cordon qui part du pommeau et pompon blanc
+		double[][] tail = new double[10][];
+		for (int i = 0; i < 10; i++) {
+			double t = i / 9.0;
+			tail[i] = new double[] {0.4 + 7.5 * t - 1.5 * t * t, -22.6 - 3.0 * Math.sin(Math.PI * t * 0.9) + 1.0 * t};
+		}
+		tube("Queue", "Poignée", tail, 0.14, 0.14, 0, "funk_cordon", (u, v, w, h) -> grain(hex(0xE6E1D3), u, v, 0.08, 53));
+		double[] end = tail[9];
+		// pompon : deux plaques croisées (contour en flamme par transparence), du cordon vers l'extérieur (+x)
+		java.util.function.BiFunction<Double, Double, Integer> tuft = (t, q) -> {       // t : 0 au cordon, 1 au bout ; q : -1..1 en travers
+			double half = 0.2 + 0.8 * Math.sin(Math.PI * Math.min(1, t * 0.92));
+			if (Math.abs(q) > half || t > 0.98) return CLEAR;
+			int c = mix(hex(0xFFFFFF), hex(0xC9C6BE), noise(t * 9, q * 2.2, 54));
+			if (((q * 3.5 + t * 1.2) % 1.0 + 1) % 1.0 < 0.12) c = mix(c, hex(0xAFAAA0), 0.5);   // mèches
+			return c;
+		};
+		box("Pompon", end[0], end[1] - 1.1, -0.06, end[0] + 3.4, end[1] + 1.1, 0.06)
+				.ns((u, v, w, h) -> tuft.apply(u / w, (v - h / 2) / (h / 2)));
+		box("Pompon (croisé)", end[0], end[1] - 0.06, -1.1, end[0] + 3.4, end[1] + 0.06, 1.1)
+				.face("up", (u, v, w, h) -> tuft.apply(u / w, (v - h / 2) / (h / 2)))
+				.face("down", (u, v, w, h) -> tuft.apply(u / w, (v - h / 2) / (h / 2)));
+	}
+
+	/** Lame de Funkfreed (bord creux côté u = 0) : blanche, bandes lavande en biais, vague grise festonnée le long du bord creux. */
+	static int funkBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u;
+		int c = grain(mix(hex(0xE4E8EE), hex(0xFAFBFD), Math.max(0, Math.min(1, u / w))), s * 0.3, u * 0.3, 0.04, 2);
+		double ph = s + (u / w) * 1.6, k = ph / 7.5, fr = k - Math.floor(k);
+		if (fr < 0.17) c = mix(c, hex(0xB7AEE2), 0.85);                              // reflets lavande en biais
+		// vague festonnée : demi-cercles le long du bord creux (côté u = 0), comme dans l'anime
+		double per = 1.45, f = ((s / per) % 1.0 + 1) % 1.0;
+		double wave = fullW * (0.22 + 0.11 * Math.sqrt(Math.max(0, 1 - Math.pow(2 * f - 1, 2))));
+		if (u < wave) {
+			c = grain(mix(hex(0x8F9BA8), hex(0xB8C1CB), u / wave), s * 0.5, u * 0.5, 0.06, 4);
+			if (wave - u < 0.09) c = hex(0x4E5864);
+		}
+		if (u < 0.08) c = hex(0x9AA3AE);
+		if (e < 0.08) c = hex(0xF7F9FB);
+		return c;
+	}
+
 	// =================================================================================================== écriture
 
 	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
@@ -1763,6 +1875,7 @@ public class MakeSwordModels {
 		SWORDS.put("shigure", new String[] {"Shigure_ShookPiece.bbmodel", "Shigure - Tashigi | ShookPiece"});
 		SWORDS.put("kiribachi", new String[] {"Kiribachi_ShookPiece.bbmodel", "Kiribachi - Arlong | ShookPiece"});
 		SWORDS.put("kikoku", new String[] {"Kikoku_ShookPiece.bbmodel", "Kikoku - Trafalgar Law | ShookPiece"});
+		SWORDS.put("funkfreed", new String[] {"Funkfreed_ShookPiece.bbmodel", "Funkfreed - Spandam | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -1789,6 +1902,7 @@ public class MakeSwordModels {
 			case "shigure" -> m.shigure();
 			case "kiribachi" -> m.kiribachi();
 			case "kikoku" -> m.kikoku();
+			case "funkfreed" -> m.funkfreed();
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);
