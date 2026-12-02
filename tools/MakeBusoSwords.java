@@ -8,7 +8,8 @@ import java.util.*;
 import javax.imageio.ImageIO;
 
 /**
- * Armes recouvertes du Haki de l'Armement : Shisui, Wado Ichimonji, Sandai Kitetsu, Yubashiri, Yoru, ACE et le bisento.
+ * Armes recouvertes du Haki de l'Armement : Shisui, Wado Ichimonji, Sandai Kitetsu, Enma, Ame no Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed, Yubashiri,
+ * Yoru, ACE et le bisento.
  *
  * Comme dans l'anime, TOUTE l'arme prend une teinte noir-violet, mais ses motifs restent lisibles : chaque pixel est
  * recoloré selon sa luminosité d'origine dans un dégradé noir -> violet, avec une petite trace de la couleur d'origine.
@@ -30,7 +31,7 @@ public class MakeBusoSwords {
 	static final String ASSETS = "src/client/resources/assets/minepiece/";
 	static final String TEX = ASSETS + "textures/item/";
 	static final String[] SWORDS = {};   // (anciens masques tools/buso_masks : les sabres viennent maintenant de MakeSwordModels)
-	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "marine_saber"};
+	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "enma", "ame_no_habakiri", "yakuza_kasen", "shigure", "kiribachi", "kikoku", "funkfreed", "gryphon", "mogura", "cloud_sword", "marine_saber"};
 	/** Nombre d'images de la propagation. */
 	public static final int FRAMES = 12;
 	/** Largeur du front de la vague (part de la longueur de la lame). */
@@ -83,7 +84,8 @@ public class MakeBusoSwords {
 	}
 
 	/**
-	 * items/<arme>.json : icône d'inventaire toujours normale ; ailleurs (main, 1re / 3e personne) l'image de propagation
+	 * items/<arme>.json : icône d'inventaire toujours normale (le modèle 3D, ou l'icône dessinée <arme>_icon si elle
+	 * existe) ; ailleurs (main, 1re / 3e personne) l'image de propagation
 	 * choisie par minepiece:buso_coat (0..1 = Armement, 2 = imprégnation des Rois).
 	 */
 	static void itemJson(String s) throws Exception {
@@ -94,8 +96,11 @@ public class MakeBusoSwords {
 		}
 		e.append("     {\"threshold\": 1.5, \"model\": {\"type\": \"minecraft:model\", \"model\": \"minepiece:item/haki/" + s + "_king\"}}\n");
 		String base = "{\"type\": \"minecraft:model\", \"model\": \"minepiece:item/" + s + "\"}";
+		// icône dessinée à part (tools/MakeSwordIcons.java) si elle existe : models/item/<arme>_icon.json
+		String gui = Files.exists(Path.of(ASSETS + "models/item/" + s + "_icon.json"))
+				? "{\"type\": \"minecraft:model\", \"model\": \"minepiece:item/" + s + "_icon\"}" : base;
 		String json = "{\n \"model\": {\n  \"type\": \"minecraft:select\",\n  \"property\": \"minecraft:display_context\",\n"
-				+ "  \"cases\": [{\"when\": \"gui\", \"model\": " + base + "}],\n"
+				+ "  \"cases\": [{\"when\": \"gui\", \"model\": " + gui + "}],\n"
 				+ "  \"fallback\": {\n   \"type\": \"minecraft:range_dispatch\",\n   \"property\": \"minepiece:buso_coat\",\n   \"entries\": [\n" + e
 				+ "   ],\n   \"fallback\": " + base + "\n  }\n }\n}\n";
 		Files.writeString(Path.of(ASSETS + "items/" + s + ".json"), json, StandardCharsets.UTF_8);
@@ -134,7 +139,7 @@ public class MakeBusoSwords {
 	}
 
 	static boolean isBlade(String w, String n) {
-		if (w.equals("bisento")) return n.startsWith("ACIER") || n.startsWith("TRANCH") || n.startsWith("Ondulation");
+		if (w.equals("bisento")) return n.startsWith("Lame ");   // tranches de MakeSwordModels.bisento()
 		if (MakeSwordModels.bbmodel(w) != null) return n.startsWith("Lame ");   // tranches de MakeSwordModels
 		return n.contains("Lame") || n.startsWith("Fil argent") || n.startsWith("Biseau") || n.startsWith("Dos noir") || n.startsWith("Reflet acier")
 				|| n.contains("hamon") || n.contains("kissaki");
@@ -235,9 +240,9 @@ public class MakeBusoSwords {
 					fr.setRGB(x, y, (a << 24) | col);
 				}
 			strip.getGraphics().drawImage(fr, 0, f * H, null);
-			if (w.equals("bisento")) {
+			if (w.equals("bisento") || w.equals("mogura")) {   // armes d'hast dessinées à part en 3e personne (HeldWeapons)
 				new File(ASSETS + "textures/entity/haki").mkdirs();
-				ImageIO.write(fr, "png", new File(ASSETS + "textures/entity/haki/bisento_king_" + f + ".png"));
+				ImageIO.write(fr, "png", new File(ASSETS + "textures/entity/haki/" + w + "_king_" + f + ".png"));
 			}
 		}
 		ImageIO.write(strip, "png", new File(TEX + "haki/" + w + "_king.png"));

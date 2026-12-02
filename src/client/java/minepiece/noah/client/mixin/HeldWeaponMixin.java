@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * ACE et le bisento tenus par un joueur en 3e personne : dessinés comme ceux de Roger et de Barbe Blanche (HeldWeapons)
+ * Bisento et Mogura tenus par un joueur en 3e personne : dessinés comme ceux de Roger et de Barbe Blanche (HeldWeapons)
  * au lieu du modèle d'objet. Les autres objets et la vue à la 1re personne ne changent pas.
  */
 @Mixin(ItemInHandLayer.class)

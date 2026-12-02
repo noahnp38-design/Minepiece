@@ -45,6 +45,9 @@ public class MinePieceClient implements ClientModInitializer {
 		registerNpc(minepiece.noah.entity.ModEntities.SMOKER, minepiece.noah.client.render.NpcModels.SMOKER);
 		registerNpc(minepiece.noah.entity.ModEntities.TASHIGI, minepiece.noah.client.render.NpcModels.TASHIGI);
 		registerNpc(minepiece.noah.entity.ModEntities.MAKINO, minepiece.noah.client.render.NpcModels.MAKINO);
+		registerNpc(minepiece.noah.entity.ModEntities.BUGGY, minepiece.noah.client.render.NpcModels.BUGGY);
+		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.BUGGY_BALL,
+				net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
 		minepiece.noah.client.BossBars.init();
 		minepiece.noah.client.bara.BaraClientFx.init();
 		minepiece.noah.client.gura.GuraClient.init();

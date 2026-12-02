@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/yakuza_kasen",
+ "textures": {
+  "0": "minepiece:item/haki/yakuza_kasen_king",
+  "particle": "minepiece:item/haki/yakuza_kasen_king"
+ }
+}

@@ -22,7 +22,7 @@ import net.minecraft.world.level.Level;
 /**
  * PNJ / boss « skin » d'East Blue (rendu : NpcRenderer, modèles : NpcModels, textures : tools/MakeNpcSkins.java).
  * Trois comportements :
- *  - HOSTILE (pirates : Alvida, Arlong, Don Krieg) : attaquent les joueurs à vue et ripostent ;
+ *  - HOSTILE (pirates : Alvida, Arlong, Don Krieg, Baggy) : attaquent les joueurs à vue et ripostent ;
  *  - MARINE (Smoker, Tashigi) : neutres envers les joueurs (ripostent si on les frappe), chassent les monstres ;
  *  - PASSIVE (Makino) : ne se bat pas, s'enfuit quand on la frappe.
  * Tous sont persistants. Oeufs d'apparition ou /summon minepiece:&lt;nom&gt;.
@@ -61,7 +61,7 @@ public abstract class NpcEntity extends PathfinderMob {
 		if (b == Behavior.MARINE) this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Monster.class, true));
 	}
 
-	static AttributeSupplier.Builder stats(double health, double damage, double armor, double speed, double knockbackResistance) {
+	protected static AttributeSupplier.Builder stats(double health, double damage, double armor, double speed, double knockbackResistance) {
 		return Mob.createMobAttributes()
 				.add(Attributes.MAX_HEALTH, health)
 				.add(Attributes.ATTACK_DAMAGE, damage)

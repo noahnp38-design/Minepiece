@@ -69,6 +69,22 @@ public final class BaraClientFx {
 				LAST.put(p.getId(), new long[] {s.start(), s.action(), t});
 				tick(level, p, s, t);
 			}
+			// Baggy le Clown (PNJ) : mêmes techniques et mêmes effets, sur son modèle à lui
+			for (minepiece.noah.boss.buggy.BuggyEntity b : level.getEntitiesOfClass(minepiece.noah.boss.buggy.BuggyEntity.class, mc.player.getBoundingBox().inflate(96.0))) {
+				BaraState s = b.getAttached(ModAttachments.BARA);
+				if (s == null) {
+					LAST.remove(b.getId());
+					continue;
+				}
+				long[] last = LAST.get(b.getId());
+				int t = (int) (level.getGameTime() - s.start());
+				int from = last == null || last[0] != s.start() || last[1] != s.action() ? Math.max(0, t - 3) : (int) last[2] + 1;
+				for (int k = Math.max(0, from); k <= t; k++) {
+					moment(level, b, s, k, false);
+				}
+				LAST.put(b.getId(), new long[] {s.start(), s.action(), t});
+				tick(level, b, s, t);
+			}
 		});
 		LevelRenderEvents.COLLECT_SUBMITS.register(BaraFx::render);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -77,17 +93,22 @@ public final class BaraClientFx {
 		});
 	}
 
-	private static Vec3 world(Player p, Vec3 model) {
-		return p.position().add(BaraAnim.toWorld(model, p.yBodyRot));
+	/** Pixels de modèle par bloc : joueur, ou Baggy (dessiné à son échelle). */
+	private static float px(LivingEntity p) {
+		return p instanceof minepiece.noah.boss.buggy.BuggyEntity ? 16.0F / minepiece.noah.boss.buggy.BuggyEntity.SCALE : BaraAnim.PX;
 	}
 
-	private static BaraAnim.Pose pose(Player p, BaraState s, float t) {
-		BaraAnim.View v = BaraAnim.view(p, s, 0.0F, p.yBodyRot);
+	private static Vec3 world(LivingEntity p, Vec3 model) {
+		return p.position().add(BaraAnim.toWorld(model, p.yBodyRot, px(p)));
+	}
+
+	private static BaraAnim.Pose pose(LivingEntity p, BaraState s, float t) {
+		BaraAnim.View v = BaraAnim.view(p, s, 0.0F, p.yBodyRot, px(p));
 		return BaraAnim.compute(v.at(t, v.age()));
 	}
 
 	/** Moments clés (une seule fois chacun). */
-	private static void moment(ClientLevel level, Player p, BaraState s, int t, boolean self) {
+	private static void moment(ClientLevel level, LivingEntity p, BaraState s, int t, boolean self) {
 		double now = s.start() + t;
 		Vec3 chest = p.position().add(0, 1.15, 0);
 		switch (s.action()) {
@@ -186,7 +207,7 @@ public final class BaraClientFx {
 	}
 
 	/** Particules continues. */
-	private static void tick(ClientLevel level, Player p, BaraState s, int t) {
+	private static void tick(ClientLevel level, LivingEntity p, BaraState s, int t) {
 		var rnd = level.getRandom();
 		Vec3 feet = p.position();
 		BaraAnim.Pose pose = pose(p, s, t);
@@ -244,7 +265,7 @@ public final class BaraClientFx {
 		level.addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state), at.x, at.y, at.z, vx, vy, vz);
 	}
 
-	private static boolean firstPerson(Player p) {
+	private static boolean firstPerson(LivingEntity p) {
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		return p == mc.player && mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON;
 	}

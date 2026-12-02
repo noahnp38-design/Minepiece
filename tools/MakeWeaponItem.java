@@ -35,6 +35,8 @@ public class MakeWeaponItem {
 		double[] grip;         // point de prise dans le .bbmodel
 		double length;         // longueur voulue dans le modèle d'objet (unités)
 		double handScale = 1.0;   // taille en main par rapport au Kitetsu
+		double shiftX = 0;        // marge aux deux bouts du modèle d'objet (pièces larges tournées : pommeau en boule)
+		double[] fpShift = {0, 0, 0};   // décalage en 1re personne (pixels) : la poignée remonte dans le champ de vision
 		if (nom.equals("ace")) {
 			src = ROOT.resolve("tools/ace/ACE_Roger_Lame_Sabre.bbmodel");
 			G = MakeAce.rotZYX(0, 0, 0);                       // lame déjà vers +x
@@ -43,12 +45,23 @@ public class MakeWeaponItem {
 		} else if (MakeSwordModels.bbmodel(nom) != null) {
 			// modèles de tools/MakeSwordModels.java (Yoru et les sabres de Zoro) : épée debout (lame +y -> +x), dos côté -x
 			// -> haut, tranchant vers le bas, pointe recourbée vers le haut comme le Kitetsu d'origine
-			boolean yoru = nom.equals("yoru");
+			boolean yoru = nom.equals("yoru"), kiri = nom.equals("kiribachi"), kikoku = nom.equals("kikoku"), funk = nom.equals("funkfreed");
+			boolean gryphon = nom.equals("gryphon"), mogura = nom.equals("mogura"), cloud = nom.equals("cloud_sword");
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
-			grip = yoru ? new double[] {0, -13.6, 0} : nom.equals("marine_saber") ? new double[] {0, -9.1, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
-			length = yoru ? 47.5 : 45.3;
-			handScale = yoru ? 1.2 : 1.0;                     // la grande épée de Mihawk
+			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.68, -15.3, 0} : funk ? new double[] {0, -11.0, 0}
+					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0} : cloud ? new double[] {0, -24.8, 0} : nom.equals("marine_saber") ? new double[] {0, -9.1, 0}
+					: new double[] {0, -13.5, 0};   // milieu de la poignée (Gryphon : poignée courte de sabre ; Mogura : sur la hampe)
+			length = yoru || kiri || kikoku || mogura || cloud ? 47.5 : 45.3;
+			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : cloud ? 1.35 : 1.0;
+			if (cloud) {
+				// pommeau en boule : ses couches (larges en travers) ne doivent pas toucher la limite -16 du modèle d'objet ;
+				// le poing (dont le jeu place l'arrière ~4,5 unités au-delà de la prise) commence juste au-dessus de la boule et
+				// de la bague dorée ; devant lui, un bout de manche puis la garde
+				length = 47;
+				shiftX = 0.5;
+				fpShift = new double[] {1.5, 3.5, 0};
+			}   // grande épée de Mihawk, scie d'Arlong, nodachi de Law
 		} else {
 			src = ROOT.resolve("tools/bisento/Bisento_Barbe_Blanche_Lame_Fidele.bbmodel");
 			// hampe +y -> +x, pommeau côté -x ; puis demi-tour autour de la hampe : le tranchant regarde vers l'avant (vers
@@ -109,9 +122,10 @@ public class MakeWeaponItem {
 		double[] off = new double[3];
 		for (int i = 0; i < 3; i++) off[i] = KIT_GRIP[i] - k * gw[i];
 		for (int i = 0; i < 3; i++) {
+			double m = i == 0 ? shiftX : 0;   // marge le long de la lame (pavés tournés de 45° : leurs coins dépassent)
 			double lo = k * min[i] + off[i], hi = k * max[i] + off[i];
-			if (lo < -16) off[i] += -16 - lo;
-			else if (hi > 32) off[i] -= hi - 32;
+			if (lo < -16 + m) off[i] += -16 + m - lo;
+			else if (hi > 32 - m) off[i] -= hi - (32 - m);
 		}
 		double[] newGrip = new double[3];
 		for (int i = 0; i < 3; i++) newGrip[i] = k * gw[i] + off[i];
@@ -128,11 +142,6 @@ public class MakeWeaponItem {
 			double[] cw = (double[]) cb[0], h = (double[]) cb[1];
 			double[][] R = (double[][]) cb[2];
 			Map<?, ?> faces = (Map<?, ?>) cb[3];
-			// tranches de la lame du bisento (acier, ondulation, tranchant) : centaines de petits pavés tournés et
-			// d épaisseurs légèrement différentes ; leurs faces latérales dépassent de la surface de la lame et dessinent
-			// des rayures. On ne garde que l endroit et l envers (nord / sud : la lame est plate selon z).
-			String cname = (String) cb[4];
-			boolean slice = cname.startsWith("ACIER") || cname.startsWith("TRANCH") || cname.startsWith("Ondulation");
 			double[] o = new double[3], f = new double[3], t = new double[3];
 			for (int i = 0; i < 3; i++) {
 				o[i] = k * cw[i] + off[i];
@@ -151,7 +160,6 @@ public class MakeWeaponItem {
 			for (String name : new String[] {"north", "south", "east", "west", "up", "down"}) {
 				Map<?, ?> fc = (Map<?, ?>) faces.get(name);
 				if (fc == null || fc.get("texture") == null || fc.get("uv") == null) continue;
-				if (slice && !name.equals("north") && !name.equals("south")) continue;
 				double[] uv = MakeAce.vec(fc.get("uv"));
 				int uvRot = fc.get("rotation") == null ? 0 : (int) MakeAce.num(fc.get("rotation"));
 				if (fs.length() > 0) fs.append(", ");
@@ -196,7 +204,7 @@ public class MakeWeaponItem {
 			double[][] Rd = MakeAce.mul(MakeAce.mul(rx(Math.toRadians(rot[0])), ry(Math.toRadians(m * rot[1]))), rz(Math.toRadians(m * rot[2])));
 			double[] d = MakeAce.mulv(Rd, new double[] {delta[0] * sc[0], delta[1] * sc[1], delta[2] * sc[2]});
 			d[0] *= m;
-			for (int i = 0; i < 3; i++) tl[i] = Math.max(-80, Math.min(80, tl[i] - d[i]));
+			for (int i = 0; i < 3; i++) tl[i] = Math.max(-80, Math.min(80, tl[i] - d[i] + (key.startsWith("firstperson") ? fpShift[i] : 0)));
 			if (ds.length() > 0) ds.append(",\n    ");
 			ds.append(String.format(Locale.ROOT, "\"%s\": {\"rotation\": [%s, %s, %s], \"translation\": [%s, %s, %s], \"scale\": [%s, %s, %s]}",
 					key, n(rot[0]), n(rot[1]), n(rot[2]), n(tl[0]), n(tl[1]), n(tl[2]), n(sc[0]), n(sc[1]), n(sc[2])));

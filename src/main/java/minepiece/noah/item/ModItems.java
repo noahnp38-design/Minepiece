@@ -179,6 +179,13 @@ public final class ModItems {
 	public static final Item MAKINO_SPAWN_EGG = register("makino_spawn_egg",
 			net.minecraft.world.item.SpawnEggItem::new,
 			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MAKINO));
+	public static final Item BUGGY_SPAWN_EGG = register("buggy_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.BUGGY));
+
+	/** Boulet Baggy : se lance et explose à l'impact sans casser de blocs (lâché par Baggy le Clown). */
+	public static final Item BOULET_BAGGY = register("boulet_baggy", minepiece.noah.boss.buggy.BuggyBallItem::new,
+			new Item.Properties().stacksTo(16));
 
 	/** Pistolet à silex de la Marine (modèle Blockbench : acier, noyer, bleu et or). Arme des Marines tireurs. */
 	public static final Item PISTOLET_SILEX_MARINE = register("pistolet_silex_marine", Item::new,
@@ -335,6 +342,176 @@ public final class ModItems {
 		}
 		return out;
 	}
+
+	/** Matériau d'Enma : 2800 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial ENMA_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Enma, le sabre de Kozuki Oden hérité par Roronoa Zoro (rareté épique) : 12 de dégâts (1 de base + 11), vitesse
+	 * d'attaque 1,6 (4 - 2,4). Modèle Blockbench : tools/enma (tools/MakeSwordModels.java), même prise en main que les
+	 * autres sabres de Zoro ; recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item ENMA = register("enma", Item::new,
+			new Item.Properties()
+					.sword(ENMA_MATERIAL, 11.0F, -2.4F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Kozuki Oden, porté par Roronoa Zoro"),
+							Component.literal("§8L'un des 21 Ô Wazamono")))));
+
+	/** Matériau d'Ame no Habakiri : 2800 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial AME_NO_HABAKIRI_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Ame no Habakiri, l'autre sabre de Kozuki Oden (rareté épique) : 12 de dégâts (1 de base + 11), vitesse d'attaque 1,7
+	 * (4 - 2,3). Modèle Blockbench : tools/ame_no_habakiri (tools/MakeSwordModels.java), même prise en main que les
+	 * sabres de Zoro ; recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item AME_NO_HABAKIRI = register("ame_no_habakiri", Item::new,
+			new Item.Properties()
+					.sword(AME_NO_HABAKIRI_MATERIAL, 11.0F, -2.3F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Kozuki Oden"),
+							Component.literal("§8L'un des 21 Ô Wazamono")))));
+
+	/** Matériau de la Yakuza Kasen : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial YAKUZA_KASEN_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Yakuza Kasen, la canne-épée de l'amiral Fujitora (rareté épique) : 11 de dégâts (1 de base + 10), vitesse d'attaque
+	 * 1,8 (4 - 2,2). Lame droite, pas de tsuba, poignée de canne en bois. Modèle Blockbench : tools/yakuza_kasen
+	 * (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et des Rois comme les autres sabres.
+	 */
+	public static final Item YAKUZA_KASEN = register("yakuza_kasen", Item::new,
+			new Item.Properties()
+					.sword(YAKUZA_KASEN_MATERIAL, 10.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Canne-épée de l'amiral Fujitora"),
+							Component.literal("§8Une lame cachée dans une canne")))));
+
+	/** Matériau de Shigure : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial SHIGURE_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Shigure, le katana de Tashigi (rareté épique) : 10 de dégâts (1 de base + 9), vitesse d'attaque 1,8 (4 - 2,2).
+	 * Modèle Blockbench : tools/shigure (tools/MakeSwordModels.java), même prise en main que les autres katanas ;
+	 * recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item SHIGURE = register("shigure", Item::new,
+			new Item.Properties()
+					.sword(SHIGURE_MATERIAL, 9.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Katana de Tashigi"),
+							Component.literal("§8L'un des 50 Ryô Wazamono")))));
+
+	/** Matériau de Kiribachi : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial KIRIBACHI_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Kiribachi, la scie géante d'Arlong (rareté épique) : arme lourde, 13 de dégâts (1 de base + 12), vitesse d'attaque
+	 * 1,2 (4 - 2,8). Modèle Blockbench : tools/kiribachi (tools/MakeSwordModels.java), tenue plus grande que les katanas ;
+	 * recouvrement du Haki de l'Armement et des Rois comme les sabres.
+	 */
+	public static final Item KIRIBACHI = register("kiribachi", Item::new,
+			new Item.Properties()
+					.sword(KIRIBACHI_MATERIAL, 12.0F, -2.8F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Scie géante d'Arlong"),
+							Component.literal("§8Capitaine des hommes-poissons")))));
+
+	/** Matériau de Kikoku : 2800 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial KIKOKU_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Kikoku, le nodachi de Trafalgar Law (rareté épique) : 12 de dégâts (1 de base + 11), vitesse d'attaque 1,4
+	 * (4 - 2,6). Modèle Blockbench : tools/kikoku (tools/MakeSwordModels.java), tenue plus grande que les katanas ;
+	 * recouvrement du Haki de l'Armement et des Rois comme les sabres.
+	 */
+	public static final Item KIKOKU = register("kikoku", Item::new,
+			new Item.Properties()
+					.sword(KIKOKU_MATERIAL, 11.0F, -2.6F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Nodachi de Trafalgar Law"),
+							Component.literal("§8L'un des 21 Ô Wazamono")))));
+
+	/** Matériau de Funkfreed : 2200 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial FUNKFREED_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2200, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Funkfreed, le sabre-éléphant de Spandam (rareté épique) : 10 de dégâts (1 de base + 9), vitesse d'attaque 1,6
+	 * (4 - 2,4). Modèle Blockbench : tools/funkfreed (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et
+	 * des Rois comme les sabres.
+	 */
+	public static final Item FUNKFREED = register("funkfreed", Item::new,
+			new Item.Properties()
+					.sword(FUNKFREED_MATERIAL, 9.0F, -2.4F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre-éléphant de Spandam"),
+							Component.literal("§8A mangé le Zou Zou no Mi")))));
+
+	/** Matériau de Gryphon : 3000 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial GRYPHON_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Gryphon (Griffon), le sabre de Shanks le Roux (rareté épique) : 13 de dégâts (1 de base + 12), vitesse d'attaque 1,7
+	 * (4 - 2,3). Modèle Blockbench : tools/gryphon (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et
+	 * des Rois comme les sabres.
+	 */
+	public static final Item GRYPHON = register("gryphon", Item::new,
+			new Item.Properties()
+					.sword(GRYPHON_MATERIAL, 12.0F, -2.3F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Shanks le Roux"),
+							Component.literal("§8L'un des quatre Empereurs")))));
+
+	/** Matériau de Mogura : 3000 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial MOGURA_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Mogura, le trident de Charlotte Katakuri (rareté épique) : 14 de dégâts (1 + 13), vitesse d'attaque 1,1 (4 - 2,9).
+	 * Modèle Blockbench : tools/mogura (tools/MakeSwordModels.java) ; tenu en grand en 3e personne comme le bisento
+	 * (HeldWeapons) ; recouvrement du Haki de l'Armement et des Rois comme les sabres.
+	 */
+	public static final Item MOGURA = register("mogura", Item::new,
+			new Item.Properties()
+					.sword(MOGURA_MATERIAL, 13.0F, -2.9F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Trident de Charlotte Katakuri"),
+							Component.literal("§8Commandant suprême de Big Mom")))));
+
+	/** Matériau de la Cloud Sword : 2400 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial CLOUD_SWORD_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2400, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Cloud Sword (Eisen Whip), l'épée d'Ohm (rareté épique) : 11 de dégâts (1 + 10), vitesse d'attaque 1,8 (4 - 2,2).
+	 * Modèle Blockbench : tools/cloud_sword (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et des Rois
+	 * comme les sabres.
+	 */
+	public static final Item CLOUD_SWORD = register("cloud_sword", Item::new,
+			new Item.Properties()
+					.sword(CLOUD_SWORD_MATERIAL, 10.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Eisen Whip d'Ohm, prêtre d'Enel"),
+							Component.literal("§8Lame de nuage de fer née d'un dial")))));
 
 	private ModItems() {}
 

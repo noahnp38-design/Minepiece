@@ -1,0 +1,7 @@
+{
+  "type": "minepiece:arlong_park",
+  "biomes": "#minepiece:has_structure/arlong_park",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

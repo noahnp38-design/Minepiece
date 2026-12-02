@@ -30,5 +30,8 @@ public final class ModWorldgen {
 		minepiece.noah.world.village.SpawnVillage.init();
 		minepiece.noah.world.shells.ShellsTown.init();
 		minepiece.noah.world.baratie.Baratie.init();
+		minepiece.noah.world.arlong.ArlongPark.init();
+		minepiece.noah.world.loguetown.Loguetown.init();
+		minepiece.noah.world.marine.MarineShip.init();
 	}
 }

@@ -91,6 +91,19 @@ public final class ModEntities {
 	/** Makino (x 0,95). */
 	public static final EntityType<NpcEntity.Makino> MAKINO = npc("makino", NpcEntity.Makino::new, MobCategory.CREATURE, 0.6F, 1.85F);
 
+	/** Baggy le Clown (x 1,02), Bara Bara no Mi. */
+	public static final EntityType<minepiece.noah.boss.buggy.BuggyEntity> BUGGY = npc("buggy", minepiece.noah.boss.buggy.BuggyEntity::new,
+			MobCategory.MONSTER, 0.6F, 1.95F);
+
+	/** Boulet Baggy (projectile lancé par Baggy ou par un joueur). */
+	public static final ResourceKey<EntityType<?>> BUGGY_BALL_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MinePiece.id("buggy_ball"));
+	public static final EntityType<minepiece.noah.boss.buggy.BuggyBallEntity> BUGGY_BALL = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+			BUGGY_BALL_KEY, EntityType.Builder.<minepiece.noah.boss.buggy.BuggyBallEntity>of(minepiece.noah.boss.buggy.BuggyBallEntity::new, MobCategory.MISC)
+					.sized(0.35F, 0.35F)
+					.clientTrackingRange(4)
+					.updateInterval(10)
+					.build(BUGGY_BALL_KEY));
+
 	private static <T extends NpcEntity> EntityType<T> npc(String name, EntityType.EntityFactory<T> factory, MobCategory category,
 			float width, float height) {
 		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, MinePiece.id(name));
@@ -117,6 +130,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(SMOKER, NpcEntity.Smoker.createAttributes());
 		FabricDefaultAttributeRegistry.register(TASHIGI, NpcEntity.Tashigi.createAttributes());
 		FabricDefaultAttributeRegistry.register(MAKINO, NpcEntity.Makino.createAttributes());
+		FabricDefaultAttributeRegistry.register(BUGGY, minepiece.noah.boss.buggy.BuggyEntity.createAttributes());
 		SpawnPlacements.register(MARINE_GUNNER, SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
 				MarineEntity::checkSpawnRules);
 

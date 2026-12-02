@@ -8,7 +8,11 @@ public final class BaraPose {
 	private BaraPose() {}
 
 	public static void apply(HumanoidModel<?> m, BaraAnim.Pose p) {
-		ModelPart[] parts = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+		apply(new ModelPart[] {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg}, p);
+	}
+
+	/** Membres dans l'ordre de BaraAnim : tête, corps, bras droit, bras gauche, jambe droite, jambe gauche (PNJ : Baggy). */
+	public static void apply(ModelPart[] parts, BaraAnim.Pose p) {
 		for (int i = 0; i < parts.length; i++) {
 			ModelPart part = parts[i];
 			part.x += p.off[i][0];

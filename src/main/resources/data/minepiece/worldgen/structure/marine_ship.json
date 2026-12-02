@@ -1,0 +1,7 @@
+{
+  "type": "minepiece:marine_ship",
+  "biomes": "#minepiece:has_structure/marine_ship",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}
