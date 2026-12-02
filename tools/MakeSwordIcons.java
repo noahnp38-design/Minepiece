@@ -38,10 +38,10 @@ public class MakeSwordIcons {
 	/** Image 32 x 32 : l'arme part du pommeau (en bas à gauche) vers la pointe (en haut à droite). */
 	static int[] cloudSword() {
 		int[] px = new int[N * N];
-		double ax = 7.0, ay = 25.0;                       // centre de la boule
+		double ax = 6.2, ay = 25.8;                       // centre de la boule
 		double dx = 1 / Math.sqrt(2), dy = -1 / Math.sqrt(2);   // axe vers la pointe
 		double nx = 1 / Math.sqrt(2), ny = 1 / Math.sqrt(2);    // travers (vers le bas à droite)
-		final double R = 5.6;
+		final double R = 4.6;
 		for (int y = 0; y < N; y++)
 			for (int x = 0; x < N; x++) {
 				double px0 = x + 0.5 - ax, py0 = y + 0.5 - ay;
@@ -54,24 +54,24 @@ public class MakeSwordIcons {
 					c = mix(0xFF3A0A1C, 0xFF8A2448, 0.45 + 0.55 * light);
 					if (Math.abs(s) < 1.35) {
 						c = mix(0xFF4A0E24, c, 0.5);
-						for (double tt : new double[] {-3.5, 0.0, 3.5}) {
+						for (double tt : new double[] {-2.9, 0.0, 2.9}) {
 							double dd = Math.hypot(s * 1.1, t - tt);
-							if (dd < 1.5) c = dd < 0.8 ? 0xFFF07428 : 0xFFF4EEE2;
+							if (dd < 1.3) c = dd < 0.7 ? 0xFFF07428 : 0xFFF4EEE2;
 						}
 					}
-					if (Math.abs(Math.abs(s) - 2.9) < 0.42 && d < R - 0.6) c = 0xFFE6D8C0;   // filets crème
-					if (Math.hypot(px0 + 2.2, py0 + 2.2) < 1.3) c = mix(c, 0xFFD87A9C, 0.6);   // reflet
-				} else if (s > 0 && s <= 11.6 && Math.abs(t) <= 0.95 + 1.3 * Math.max(0, (8.2 - s) / 2.6)) {
+					if (Math.abs(Math.abs(s) - 2.4) < 0.4 && d < R - 0.5) c = 0xFFE6D8C0;   // filets crème
+					if (Math.hypot(px0 + 1.8, py0 + 1.8) < 1.1) c = mix(c, 0xFFD87A9C, 0.6);   // reflet
+				} else if (s > 0 && s <= 10.0 && Math.abs(t) <= 0.95 + 1.1 * Math.max(0, (6.8 - s) / 2.2)) {
 					// poignée bordeaux, évasée vers la boule
 					c = mix(0xFF3E0A1E, 0xFF8C2A4E, 0.5 - 0.45 * t);
-				} else if (s > 11.6 && s <= 13.2 && Math.abs(t) <= 2.7) {
+				} else if (s > 10.0 && s <= 11.6 && Math.abs(t) <= 2.8) {
 					c = mix(0xFFB89A3A, 0xFFF6E8A0, 0.55 - 0.3 * t);              // garde dorée
-				} else if (s > 13.2 && s <= 31.0) {
-					double half = s > 27.5 ? 1.25 * (31.0 - s) / 3.5 : 1.25;     // pointe effilée
+				} else if (s > 11.6 && s <= 33.2) {
+					double half = s > 29.2 ? 1.5 * (33.2 - s) / 4.0 : 1.5;       // pointe effilée
 					if (Math.abs(t) <= half + 0.05) {
-						c = mix(0xFFB6C0EE, 0xFFE2E7FB, 1 - Math.abs(t + 0.35) / 1.1);
-						if (Math.abs(t + 0.35) < 0.3) c = 0xFFF8FAFF;                  // reflet
-						if (t > half - 0.55) c = 0xFF4E5CCC;                           // tranchant bleu
+						c = mix(0xFFB6C0EE, 0xFFE2E7FB, 1 - Math.abs(t + 0.4) / 1.3);
+						if (Math.abs(t + 0.4) < 0.35) c = 0xFFF8FAFF;                  // reflet
+						if (t > half - 0.6) c = 0xFF4E5CCC;                            // tranchant bleu
 					}
 				}
 				px[y * N + x] = c;

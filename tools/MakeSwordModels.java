@@ -1786,7 +1786,7 @@ public class MakeSwordModels {
 	 * d'une bande de pastilles blanches à point orange, deux filets crème au-dessus et au-dessous.
 	 */
 	void cloudSword() {
-		katanaBlade(70, 0.7, 1.75, 1.35, MakeSwordModels::cloudBlade, hex(0x4A58C8), hex(0x8E9AD8), hex(0xC8D0F4));
+		katanaBlade(80, 0.8, 2.0, 1.55, MakeSwordModels::cloudBlade, hex(0x4A58C8), hex(0x8E9AD8), hex(0xC8D0F4));
 		int[] g = {hex(0xF4E8A6), hex(0xD2BC62), hex(0x7A6424)};
 		group = "Garde";
 		// petite garde ovale : disque crème et or
@@ -1811,7 +1811,7 @@ public class MakeSwordModels {
 			if (Math.abs(u / w - 0.35) < 0.1) c = mix(c, hex(0x9A3A5C), 0.35);   // reflet
 			return grain(c, u, v * 0.4, 0.04, 82);
 		};
-		double[][] segs = {{-1.3, -9.0, 0.62}, {-9.0, -11.0, 0.72}, {-11.0, -12.4, 0.9}, {-12.4, -13.2, 1.15}};
+		double[][] segs = {{-1.3, -9.0, 0.62}, {-9.0, -11.0, 0.72}, {-11.0, -12.3, 0.88}, {-12.3, -13.1, 1.08}};
 		for (int i = 0; i < segs.length; i++) {
 			double r = segs[i][2], y0 = segs[i][1], y1 = segs[i][0];
 			box("Poignée " + (i + 1), -r, y0, -r * 0.72, r, y1, r * 0.72).sharedFaces("cloud_poignee", grip, "north", "south", "east", "west");
@@ -1819,7 +1819,7 @@ public class MakeSwordModels {
 		}
 		// ---- pommeau : grosse boule (couches octogonales), bande de pastilles blanches à point orange
 		group = "Pommeau";
-		final double C = -16.6, R = 3.7, STEP = 0.62;
+		final double C = -15.9, R = 3.0, STEP = 0.6;
 		int layers = (int) Math.ceil(2 * R / STEP);
 		for (int i = 0; i < layers; i++) {
 			double y0 = C - R + i * STEP, y1 = Math.min(C + R, y0 + STEP), yc = (y0 + y1) / 2;
