@@ -50,7 +50,7 @@ import net.minecraft.world.phys.Vec3;
  *   recul de la cible, très légère secousse de caméra pour l'attaquant ;
  * - résistance limitée aux dégâts physiques reçus ;
  * - Logia : les coups portés avec les poings recouverts touchent le corps réel (LogiaProtection), pour ce coup seulement ;
- * - sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu, Enma, Ame no Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed) : toute l'arme prend une teinte noir-violet qui garde ses
+ * - sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu, Enma, Ame no Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed, Gryphon) : toute l'arme prend une teinte noir-violet qui garde ses
  *   motifs (textures item/haki/*_koka_1..6, tools/MakeBusoSwords.java), la lame par une vague depuis la garde ; les coups
  *   portés avec eux profitent du bonus et touchent les Logia ({@link HakiConfig#armCoatWeapons}, activé par défaut) ;
  *   les autres armes et les projectiles ne sont pas recouverts.
@@ -359,7 +359,7 @@ public final class Busoshoku {
 		return s.is(ModItems.SHISUI) || s.is(ModItems.WADO_ICHIMONJI) || s.is(ModItems.SANDAI_KITETSU) || s.is(ModItems.ACE)
 				|| s.is(ModItems.BISENTO) || s.is(ModItems.YORU) || s.is(ModItems.YUBASHIRI) || s.is(ModItems.ENMA)
 				|| s.is(ModItems.AME_NO_HABAKIRI) || s.is(ModItems.YAKUZA_KASEN) || s.is(ModItems.SHIGURE) || s.is(ModItems.KIRIBACHI)
-				|| s.is(ModItems.KIKOKU) || s.is(ModItems.FUNKFREED);
+				|| s.is(ModItems.KIKOKU) || s.is(ModItems.FUNKFREED) || s.is(ModItems.GRYPHON);
 	}
 
 	/**

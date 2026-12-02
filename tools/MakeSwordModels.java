@@ -1684,6 +1684,99 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Gryphon
+
+	static final int[] GR_GOLD = {hex(0xE6D370), hex(0xB49D3E), hex(0x4E4418)};
+
+	/**
+	 * Gryphon (Griffon), le sabre de Shanks le Roux, d'après les répliques et le manga : sabre à lame courbe (dos gris
+	 * acier sombre, tranchant argent poli), habaki doré ciselé, tsuba ronde à rebord doré et fond bronze sombre, garde en
+	 * D (anse dorée) côté tranchant qui rejoint le pommeau, poignée courte en cordon vert sapin serré, pommeau doré
+	 * arrondi avec un petit ergot côté dos.
+	 */
+	void gryphon() {
+		int[] g = GR_GOLD;
+		katanaBlade(68, 3.2, 2.75, 2.35, MakeSwordModels::gryphonBlade, hex(0xF6F8FA), hex(0x2A2C31), hex(0xE6EAEE));
+		Paint brass = gold(g, 0.08);
+		group = "Habaki et tsuba";
+		// habaki ciselé : petit quadrillage gravé
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			double a = (u / 0.32) % 1.0, b = (v / 0.32) % 1.0;
+			if ((a < 0.25) != (b < 0.25)) c = mix(c, g[2], 0.35);
+			return c;
+		};
+		Box hab = box("Habaki", -1.66, -0.2, -0.58, 1.66, 1.7, 0.58);
+		hab.ns(habaki);
+		hab.sides(brass);
+		// tsuba ronde : rebord doré, fond bronze sombre
+		final double RX = 2.75, RZ = 2.45;
+		double[] oval = new double[2 * 64];
+		for (int i = 0; i < 64; i++) {
+			double a = 2 * Math.PI * (i + 0.5) / 64;
+			oval[2 * i] = RX * Math.cos(a);
+			oval[2 * i + 1] = RZ * Math.sin(a);
+		}
+		tsubaPlate("Tsuba ronde", oval, gold(g, 0.0), (x, z) -> {
+			double d = edgeDist(oval, x, z);
+			if (d < 0.1) return g[2];
+			if (d < 0.5) return grain(mix(g[1], g[0], 0.6 - 0.3 * (x + z) / 3.0), x, z, 0.06, 51);   // rebord doré
+			if (d < 0.6) return mix(g[2], hex(0x2A2414), 0.4);
+			int c = mix(hex(0x3E3520), hex(0x5A4C2A), Math.max(0, 0.6 - Math.hypot(x + 0.9, z + 0.7) / 3.5));
+			return grain(c, x * 0.8, z * 0.8, 0.08, 52);
+		});
+		box("Seppa (poignée)", -1.5, -1.45, -1.05, 1.5, -1.3, 1.05).all(gold(g, 0.04));
+
+		group = "Poignée";
+		// cordon vert sapin enroulé serré (spirale en biais)
+		Paint cord = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			double ph = ((v * 2.6 + u * 1.1) % 1.0 + 1) % 1.0;
+			int c = mix(hex(0x12382C), hex(0x2C6A54), 0.25 + 0.6 * t);
+			if (ph < 0.18) c = mix(c, hex(0x0A221A), 0.7);
+			else if (ph < 0.35) c = mix(c, hex(0x4A8C72), 0.35);
+			return grain(c, u * 2, v * 2, 0.05, 53);
+		};
+		box("Poignée", -1.12, -18.0, -0.8, 1.12, -1.45, 0.8).sharedFaces("gryphon_cordon", cord, "north", "south", "east", "west");
+		box("Poignée (arrondi)", -0.88, -18.0, -1.02, 0.88, -1.45, 1.02).sharedFaces("gryphon_cordon", cord, "north", "south", "east", "west");
+		Paint ring = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(v - h / 2) < 0.05) c = mix(c, g[2], 0.6);
+			return c;
+		};
+		box("Fuchi", -1.28, -2.5, -0.92, 1.28, -1.4, 0.92).allShared("gryphon_fuchi", ring);
+		box("Fuchi (arrondi)", -1.02, -2.5, -1.12, 1.02, -1.4, 1.12).allShared("gryphon_fuchi", ring);
+		// pommeau doré arrondi
+		box("Pommeau", -1.3, -19.6, -0.95, 1.3, -17.9, 0.95).all(brass);
+		box("Pommeau (arrondi)", -1.05, -19.6, -1.18, 1.05, -17.9, 1.18).all(brass);
+		box("Pommeau (bout)", -0.85, -20.1, -0.7, 0.85, -19.5, 0.7).all(brass);
+		// petit ergot côté dos
+		cbox("Ergot", -1.75, -18.3, 0, 0.6, 0.18, 0.18).rot(0, 0, 35).all(brass);
+		// garde en D : anse dorée dans le plan de la lame, côté tranchant, de la tsuba au pommeau
+		int n = 16;
+		double[][] bow = new double[n + 1][];
+		for (int i = 0; i <= n; i++) {
+			double t = i / (double) n;
+			bow[i] = new double[] {2.35 + (1.15 - 2.35) * t + 3.0 * Math.pow(Math.sin(Math.PI * t), 0.85), -0.85 + (-18.7 + 0.85) * t};
+		}
+		Paint rod = (u, v, w, h) -> grain(mix(g[1], g[0], 0.3 + 0.6 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)))), u, v, 0.06, 54);
+		tube("Garde en D", "Garde", bow, 0.3, 0.27, 0, "gryphon_anse", rod);
+	}
+
+	/** Lame de Gryphon (dos côté u = 0) : acier sombre côté dos, tranchant argent poli, limite douce, fil brillant. */
+	static int gryphonBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u, edge = fullW * 0.44;
+		int c;
+		if (e > edge) {
+			c = grain(mix(hex(0x2C2E33), hex(0x4A4E55), Math.max(0, Math.min(1, u / Math.max(0.01, w - edge)))), s * 0.3, u * 0.3, 0.08, 2);
+		} else {
+			c = grain(mix(hex(0xF4F6F8), hex(0xC2C8CF), Math.pow(e / edge, 1.4)), s * 0.3, u * 0.3, 0.03, 3);
+			if (edge - e < 0.07) c = hex(0x8A9098);
+		}
+		if (e < 0.07) c = hex(0xFFFFFF);
+		return c;
+	}
+
 	// ---------------------------------------------------------------------------------------------- Bisento
 
 	/**
@@ -2103,6 +2196,7 @@ public class MakeSwordModels {
 		SWORDS.put("kiribachi", new String[] {"Kiribachi_ShookPiece.bbmodel", "Kiribachi - Arlong | ShookPiece"});
 		SWORDS.put("kikoku", new String[] {"Kikoku_ShookPiece.bbmodel", "Kikoku - Trafalgar Law | ShookPiece"});
 		SWORDS.put("funkfreed", new String[] {"Funkfreed_ShookPiece.bbmodel", "Funkfreed - Spandam | ShookPiece"});
+		SWORDS.put("gryphon", new String[] {"Gryphon_ShookPiece.bbmodel", "Gryphon - Shanks | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -2139,6 +2233,7 @@ public class MakeSwordModels {
 			case "kiribachi" -> m.kiribachi();
 			case "kikoku" -> m.kikoku();
 			case "funkfreed" -> m.funkfreed();
+			case "gryphon" -> m.gryphon();
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);

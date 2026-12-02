@@ -408,6 +408,23 @@ public final class ModItems {
 							Component.literal("§7Sabre-éléphant de Spandam"),
 							Component.literal("§8A mangé le Zou Zou no Mi")))));
 
+	/** Matériau de Gryphon : 3000 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial GRYPHON_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Gryphon (Griffon), le sabre de Shanks le Roux (rareté épique) : 13 de dégâts (1 de base + 12), vitesse d'attaque 1,7
+	 * (4 - 2,3). Modèle Blockbench : tools/gryphon (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et
+	 * des Rois comme les sabres.
+	 */
+	public static final Item GRYPHON = register("gryphon", Item::new,
+			new Item.Properties()
+					.sword(GRYPHON_MATERIAL, 12.0F, -2.3F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Shanks le Roux"),
+							Component.literal("§8L'un des quatre Empereurs")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */
