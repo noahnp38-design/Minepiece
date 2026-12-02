@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 418630275,
+    "separation": 9,
+    "spacing": 26,
+    "exclusion_zone": {
+      "other_set": "minepiece:shells_town",
+      "chunk_count": 10
+    }
+  },
+  "structures": [
+    {
+      "structure": "minepiece:marine_ship",
+      "weight": 1
+    }
+  ]
+}
