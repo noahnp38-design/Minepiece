@@ -1,11 +1,13 @@
 /*
  * Modèles Blockbench des sabres : Yoru (Dracule Mihawk), les sabres de Roronoa Zoro (Yubashiri, Wado Ichimonji,
- * Shisui, Sandai Kitetsu, Enma), Ame no Habakiri (Kozuki Oden) et la Yakuza Kasen (Fujitora), tous construits comme Yubashiri, refaits d'après les références (répliques, anime, anciens modèles) :
+ * Shisui, Sandai Kitetsu, Enma), Ame no Habakiri (Kozuki Oden), la Yakuza Kasen (Fujitora) et Shigure (Tashigi), tous
+ * construits comme Yubashiri, refaits d'après les références (répliques, anime, anciens modèles) :
  * cubes au format libre (rotations quelconques, comme ACE et le bisento) et texture peinte ici, intégrée
  * au .bbmodel. Le fichier s'ouvre tel quel dans Blockbench (Fichier > Ouvrir le modèle).
  *
  *   java tools/MakeSwordModels.java yoru        (depuis la racine du projet ; réutilise MakeAce.java du même dossier)
- *   java tools/MakeSwordModels.java yubashiri   (et wado_ichimonji, shisui, sandai_kitetsu, enma, ame_no_habakiri, yakuza_kasen)
+ *   java tools/MakeSwordModels.java yubashiri   (et wado_ichimonji, shisui, sandai_kitetsu, enma, ame_no_habakiri, yakuza_kasen,
+ *                                                shigure)
  *   java tools/MakeSwordModels.java yoru <aperçu.png>   (écrit aussi des vues de face, de profil et de la garde)
  *
  * Produit tools/<nom>/<Nom>_ShookPiece.bbmodel et tools/<nom>/<nom>_texture.png. Ensuite :
@@ -1280,6 +1282,76 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Shigure
+
+	static final int[] SG_GOLD = {hex(0xF0D57A), hex(0xC9A443), hex(0x5E4612)};
+
+	/**
+	 * Shigure, le katana de Tashigi, d'après l'anime : lame blanche très courbée à reflets bleu clair en bandes, dos bleu
+	 * nuit ; tsuba dorée ovale à quatre lobes échancrés, rebord en relief et deux ajours ; tsuka tressée vert sapin à
+	 * losanges blancs ; fuchi et kashira dorés.
+	 */
+	void shigure() {
+		int[] g = SG_GOLD;
+		katanaBlade(66, 3.8, 2.9, 2.35, MakeSwordModels::shigureBlade, hex(0xF6F9FC), hex(0x1B2136), hex(0xDCE6F2));
+		Paint brass = gold(g, 0.08);
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			double a = (v / 0.34) % 1.0;
+			if (a < 0.22) c = mix(c, g[2], 0.45);
+			return c;
+		};
+		// tsuba : ovale (plus longue côté tranchant / dos), échancrée aux diagonales
+		final double RX = 3.0, RZ = 2.35;
+		double[] oval = new double[2 * 96];
+		for (int i = 0; i < 96; i++) {
+			double a = 2 * Math.PI * (i + 0.5) / 96, dx = Math.cos(a), dz = Math.sin(a);
+			double r = 1 / Math.sqrt(dx * dx / (RX * RX) + dz * dz / (RZ * RZ));
+			r *= 1 - 0.13 * Math.pow(Math.abs(Math.sin(2 * a)), 6);
+			oval[2 * i] = r * dx;
+			oval[2 * i + 1] = r * dz;
+		}
+		tsubaPlate("Tsuba ovale échancrée", oval, gold(g, 0.0), (x, z) -> {
+			double d = edgeDist(oval, x, z);
+			int c = mix(g[1], g[0], Math.max(0, 0.7 - Math.hypot(x + 0.8, z + 0.6) / 3.2));
+			c = grain(c, x * 0.6, z * 0.6, 0.08, 27);
+			if (d < 0.1) return mix(c, g[2], 0.65);
+			if (d < 0.36) return mix(c, g[0], 0.4);                               // rebord en relief
+			if (d < 0.46) return mix(c, g[2], 0.55);                              // filet intérieur
+			// deux ajours en haricot, côté tranchant et côté dos
+			double ax = Math.abs(x);
+			double kid = Math.hypot((ax - 1.9) / 0.5, z / 1.05);
+			if (kid < 1.0 && !(ax < 1.75 && Math.abs(z) < 0.45)) return CLEAR;
+			if (kid < 1.18) return mix(c, g[2], 0.6);
+			return c;
+		});
+		// tsuka : tressage vert sapin, losanges blancs ; pas de bague ni de menuki
+		katanaMounts("shigure", g, habaki, hishigami(hex(0x1E5A44), hex(0x47977A), hex(0xECECE4), hex(0xFFFFFF), 1.15),
+				itoOnly(hex(0x1E5A44), hex(0x47977A)), null, 0, false, 1.95, 1.45);
+	}
+
+	/** Lame de Shigure (dos côté u = 0) : dos bleu nuit, acier blanc à reflets bleu clair en bandes obliques, fil brillant. */
+	static int shigureBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u, back = w * 0.24;
+		if (u < back) {
+			int c = mix(hex(0x141A2C), hex(0x242C48), u / back);
+			return grain(c, s * 0.3, u * 0.3, 0.1, 2);
+		}
+		int c = grain(mix(hex(0xE6ECF4), hex(0xF8FAFD), (u - back) / Math.max(0.01, w - back)), s * 0.3, u * 0.3, 0.04, 3);
+		// reflets bleus : bandes à travers la lame, un peu penchées, de longueur variable
+		double ph = s + (u / w) * 0.9;
+		double k = ph / 5.4;
+		int idx = (int) Math.floor(k);
+		double fr = k - idx, len = 0.32 + 0.18 * hash(idx, 7, 47);
+		if (fr < len) {
+			int blue = mix(hex(0x7FA6DD), hex(0xA9C6EC), Math.sin(Math.PI * fr / len));
+			c = (fr < 0.03 || fr > len - 0.03) ? mix(blue, hex(0x5C84C4), 0.5) : blue;
+		}
+		if (Math.abs(u - back) < 0.06) c = hex(0x3B4566);
+		if (e < 0.09) c = hex(0xFFFFFF);
+		return c;
+	}
+
 	// =================================================================================================== écriture
 
 	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
@@ -1470,6 +1542,7 @@ public class MakeSwordModels {
 		SWORDS.put("enma", new String[] {"Enma_ShookPiece.bbmodel", "Enma - Roronoa Zoro | ShookPiece"});
 		SWORDS.put("ame_no_habakiri", new String[] {"Ame_no_Habakiri_ShookPiece.bbmodel", "Ame no Habakiri - Kozuki Oden | ShookPiece"});
 		SWORDS.put("yakuza_kasen", new String[] {"Yakuza_Kasen_ShookPiece.bbmodel", "Yakuza Kasen - Fujitora | ShookPiece"});
+		SWORDS.put("shigure", new String[] {"Shigure_ShookPiece.bbmodel", "Shigure - Tashigi | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -1493,6 +1566,7 @@ public class MakeSwordModels {
 			case "enma" -> m.enma();
 			case "ame_no_habakiri" -> m.ameNoHabakiri();
 			case "yakuza_kasen" -> m.yakuzaKasen();
+			case "shigure" -> m.shigure();
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);

@@ -333,6 +333,23 @@ public final class ModItems {
 							Component.literal("§7Canne-épée de l'amiral Fujitora"),
 							Component.literal("§8Une lame cachée dans une canne")))));
 
+	/** Matériau de Shigure : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial SHIGURE_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Shigure, le katana de Tashigi (rareté épique) : 10 de dégâts (1 de base + 9), vitesse d'attaque 1,8 (4 - 2,2).
+	 * Modèle Blockbench : tools/shigure (tools/MakeSwordModels.java), même prise en main que les autres katanas ;
+	 * recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item SHIGURE = register("shigure", Item::new,
+			new Item.Properties()
+					.sword(SHIGURE_MATERIAL, 9.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Katana de Tashigi"),
+							Component.literal("§8L'un des 50 Ryô Wazamono")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */
