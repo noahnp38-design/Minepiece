@@ -145,7 +145,7 @@ public final class StatSystem {
 				|| stack.is(ModItems.SHISUI) || stack.is(ModItems.SANDAI_KITETSU) || stack.is(ModItems.YORU)
 				|| stack.is(ModItems.YUBASHIRI) || stack.is(ModItems.ENMA) || stack.is(ModItems.AME_NO_HABAKIRI)
 				|| stack.is(ModItems.YAKUZA_KASEN) || stack.is(ModItems.SHIGURE) || stack.is(ModItems.KIRIBACHI)
-				|| stack.is(ModItems.KIKOKU) || stack.is(ModItems.FUNKFREED) || stack.is(ModItems.GRYPHON) || stack.is(ModItems.MOGURA);
+				|| stack.is(ModItems.KIKOKU) || stack.is(ModItems.FUNKFREED) || stack.is(ModItems.GRYPHON) || stack.is(ModItems.MOGURA) || stack.is(ModItems.CLOUD_SWORD);
 	}
 
 	/** Appelé par LivingEntityMixin pour chaque coup reçu : applique les stats de l'attaquant. */

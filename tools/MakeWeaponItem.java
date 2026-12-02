@@ -35,6 +35,7 @@ public class MakeWeaponItem {
 		double[] grip;         // point de prise dans le .bbmodel
 		double length;         // longueur voulue dans le modèle d'objet (unités)
 		double handScale = 1.0;   // taille en main par rapport au Kitetsu
+		double shiftX = 0;        // décalage supplémentaire vers la pointe (pièces larges près du bout : pommeau en boule)
 		if (nom.equals("ace")) {
 			src = ROOT.resolve("tools/ace/ACE_Roger_Lame_Sabre.bbmodel");
 			G = MakeAce.rotZYX(0, 0, 0);                       // lame déjà vers +x
@@ -44,14 +45,19 @@ public class MakeWeaponItem {
 			// modèles de tools/MakeSwordModels.java (Yoru et les sabres de Zoro) : épée debout (lame +y -> +x), dos côté -x
 			// -> haut, tranchant vers le bas, pointe recourbée vers le haut comme le Kitetsu d'origine
 			boolean yoru = nom.equals("yoru"), kiri = nom.equals("kiribachi"), kikoku = nom.equals("kikoku"), funk = nom.equals("funkfreed");
-			boolean gryphon = nom.equals("gryphon"), mogura = nom.equals("mogura");
+			boolean gryphon = nom.equals("gryphon"), mogura = nom.equals("mogura"), cloud = nom.equals("cloud_sword");
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
 			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.68, -15.3, 0} : funk ? new double[] {0, -11.0, 0}
-					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0}
+					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0} : cloud ? new double[] {0, -3.2, 0}
 					: new double[] {0, -13.5, 0};   // milieu de la poignée (Gryphon : poignée courte de sabre ; Mogura : sur la hampe)
-			length = yoru || kiri || kikoku || mogura ? 47.5 : 45.3;
-			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : 1.0;   // grande épée de Mihawk, scie d'Arlong, nodachi de Law
+			length = yoru || kiri || kikoku || mogura || cloud ? 47.5 : 45.3;
+			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : cloud ? 1.25 : 1.0;
+			if (cloud) {
+				// pommeau en boule : ses couches (larges en travers) ne doivent pas toucher la limite -16 du modèle d'objet
+				length = 46;
+				shiftX = 1.0;
+			}   // grande épée de Mihawk, scie d'Arlong, nodachi de Law
 		} else {
 			src = ROOT.resolve("tools/bisento/Bisento_Barbe_Blanche_Lame_Fidele.bbmodel");
 			// hampe +y -> +x, pommeau côté -x ; puis demi-tour autour de la hampe : le tranchant regarde vers l'avant (vers
@@ -116,6 +122,7 @@ public class MakeWeaponItem {
 			if (lo < -16) off[i] += -16 - lo;
 			else if (hi > 32) off[i] -= hi - 32;
 		}
+		off[0] += shiftX;
 		double[] newGrip = new double[3];
 		for (int i = 0; i < 3; i++) newGrip[i] = k * gw[i] + off[i];
 

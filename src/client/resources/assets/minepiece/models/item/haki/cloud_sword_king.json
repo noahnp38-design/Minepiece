@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/cloud_sword",
+ "textures": {
+  "0": "minepiece:item/haki/cloud_sword_king",
+  "particle": "minepiece:item/haki/cloud_sword_king"
+ }
+}

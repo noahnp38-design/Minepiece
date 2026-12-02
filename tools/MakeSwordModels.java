@@ -1777,6 +1777,91 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Cloud Sword
+
+	/**
+	 * Cloud Sword (Eisen Whip), l'épée d'Ohm, prêtre d'Enel, d'après l'anime : une lame de « nuage de fer » produite par
+	 * un dial — longue lame fine et droite, bleu lavande à reflet clair et tranchant bleu ; toute petite garde ronde
+	 * crème et or ; poignée bordeaux fine qui s'évase vers le pommeau ; énorme pommeau en boule bordeaux (le dial) cerclé
+	 * d'une bande de pastilles blanches à point orange, deux filets crème au-dessus et au-dessous.
+	 */
+	void cloudSword() {
+		katanaBlade(70, 0.7, 1.75, 1.35, MakeSwordModels::cloudBlade, hex(0x4A58C8), hex(0x8E9AD8), hex(0xC8D0F4));
+		int[] g = {hex(0xF4E8A6), hex(0xD2BC62), hex(0x7A6424)};
+		group = "Garde";
+		// petite garde ovale : disque crème et or
+		final double RX = 1.45, RZ = 1.25;
+		double[] oval = new double[2 * 40];
+		for (int i = 0; i < 40; i++) {
+			double a = 2 * Math.PI * (i + 0.5) / 40;
+			oval[2 * i] = RX * Math.cos(a);
+			oval[2 * i + 1] = RZ * Math.sin(a);
+		}
+		tsubaPlate("Garde ovale", oval, gold(g, 0.0), (x, z) -> {
+			double d = edgeDist(oval, x, z);
+			int c = grain(mix(g[1], g[0], 0.6 - 0.25 * (x + z)), x, z, 0.05, 81);
+			return d < 0.1 ? g[2] : (d < 0.28 ? mix(c, g[0], 0.4) : c);
+		});
+		box("Collet", -0.85, -0.35, -0.42, 0.85, 0.45, 0.42).all(gold(g, 0.05));
+		// ---- poignée bordeaux, qui s'évase vers le pommeau
+		group = "Poignée";
+		Paint grip = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			int c = mix(hex(0x2E0614), hex(0x6E1636), 0.2 + 0.75 * t);
+			if (Math.abs(u / w - 0.35) < 0.1) c = mix(c, hex(0x9A3A5C), 0.35);   // reflet
+			return grain(c, u, v * 0.4, 0.04, 82);
+		};
+		double[][] segs = {{-1.3, -9.0, 0.62}, {-9.0, -11.0, 0.72}, {-11.0, -12.4, 0.9}, {-12.4, -13.2, 1.15}};
+		for (int i = 0; i < segs.length; i++) {
+			double r = segs[i][2], y0 = segs[i][1], y1 = segs[i][0];
+			box("Poignée " + (i + 1), -r, y0, -r * 0.72, r, y1, r * 0.72).sharedFaces("cloud_poignee", grip, "north", "south", "east", "west");
+			box("Poignée " + (i + 1) + " (arrondi)", -r * 0.72, y0, -r, r * 0.72, y1, r).sharedFaces("cloud_poignee", grip, "north", "south", "east", "west");
+		}
+		// ---- pommeau : grosse boule (couches octogonales), bande de pastilles blanches à point orange
+		group = "Pommeau";
+		final double C = -16.6, R = 3.7, STEP = 0.62;
+		int layers = (int) Math.ceil(2 * R / STEP);
+		for (int i = 0; i < layers; i++) {
+			double y0 = C - R + i * STEP, y1 = Math.min(C + R, y0 + STEP), yc = (y0 + y1) / 2;
+			double r = Math.sqrt(Math.max(0.05, R * R - (yc - C) * (yc - C))) * 0.96;
+			final double dyc = yc - C;
+			Paint ball = (u, v, w, h) -> {
+				double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+				int c = mix(hex(0x34081A), hex(0x7C1C40), 0.15 + 0.8 * t * (0.6 + 0.4 * (dyc + R) / (2 * R)));
+				double gy = dyc + (0.5 - v / h) * STEP;   // hauteur réelle sur la boule (les pastilles chevauchent deux couches)
+				if (Math.abs(gy) < STEP * 1.1) {
+					// pastilles blanches (deux par face), point orange au centre
+					double k = (u / w * 2) % 1.0;
+					if (Math.hypot((k - 0.5) / 0.32, gy / (STEP * 0.95)) < 1)
+						return Math.hypot((k - 0.5) / 0.12, gy / (STEP * 0.38)) < 1 ? hex(0xF0782A) : hex(0xF4EEE4);
+				}
+				if (Math.abs(Math.abs(dyc) - STEP * 2.4) < STEP * 0.5 && Math.abs(v / h - 0.5) < 0.22) return hex(0xE8DCC8);   // filets crème
+				return grain(c, u, v, 0.05, 83);
+			};
+			Paint cap = (u, v, w, h) -> grain(mix(hex(0x3A0A1E), hex(0x6A1834), 0.5), u, v, 0.05, 84);
+			Box a = box(String.format(Locale.ROOT, "Pommeau %02d", i + 1), -r, y0, -r * 0.42, r, y1, r * 0.42);
+			Box b = box(String.format(Locale.ROOT, "Pommeau %02d (travers)", i + 1), -r * 0.42, y0, -r, r * 0.42, y1, r);
+			Box c = cbox(String.format(Locale.ROOT, "Pommeau %02d (biais)", i + 1), 0, (y0 + y1) / 2, 0, r * 0.82, (y1 - y0) / 2, r * 0.82).rot(0, 45, 0);
+			for (Box bx : new Box[] {a, b, c}) {
+				for (String f : new String[] {"north", "south", "east", "west"}) bx.face(f, ball);
+				bx.face("up", cap);
+				bx.face("down", cap);
+			}
+		}
+	}
+
+	/** Lame de nuage de fer (dos côté u = 0) : bleu lavande, reflet clair au milieu, tranchant bleu vif, veines de nuage. */
+	static int cloudBlade(double u, double v, double w, double h, double fullW, double s) {
+		double t = u / w, e = w - u;
+		int c = mix(hex(0xB4BEEC), hex(0xDCE2FA), Math.max(0, 1 - Math.abs(t - 0.45) / 0.3));
+		double n = noise(s * 0.35, u * 1.6, 85);
+		if (n > 0.72) c = mix(c, hex(0xEEF1FD), (n - 0.72) * 2);                   // volutes claires du nuage
+		if (t < 0.12) c = mix(c, hex(0x8C98D6), 0.6);                               // dos
+		if (e < fullW * 0.2) c = mix(hex(0x5A68D0), hex(0x7E8AE0), e / (fullW * 0.2));   // tranchant bleu
+		if (e < 0.06) c = hex(0x3E4AB8);
+		return grain(c, s * 0.3, u * 0.3, 0.03, 86);
+	}
+
 	// ---------------------------------------------------------------------------------------------- Mogura
 
 	static final int[] MG_GOLD = {hex(0xFFE46A), hex(0xE0B530), hex(0x7A5A10)};
@@ -2295,6 +2380,7 @@ public class MakeSwordModels {
 		SWORDS.put("funkfreed", new String[] {"Funkfreed_ShookPiece.bbmodel", "Funkfreed - Spandam | ShookPiece"});
 		SWORDS.put("gryphon", new String[] {"Gryphon_ShookPiece.bbmodel", "Gryphon - Shanks | ShookPiece"});
 		SWORDS.put("mogura", new String[] {"Mogura_ShookPiece.bbmodel", "Mogura - Charlotte Katakuri | ShookPiece"});
+		SWORDS.put("cloud_sword", new String[] {"Cloud_Sword_ShookPiece.bbmodel", "Cloud Sword (Eisen Whip) - Ohm | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -2332,6 +2418,7 @@ public class MakeSwordModels {
 			case "kikoku" -> m.kikoku();
 			case "funkfreed" -> m.funkfreed();
 			case "gryphon" -> m.gryphon();
+			case "cloud_sword" -> m.cloudSword();
 			case "mogura" -> {
 				m.startDensity = 30;   // hampe en tronçons : plus de détail pour la tête
 				m.mogura();

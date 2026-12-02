@@ -442,6 +442,23 @@ public final class ModItems {
 							Component.literal("§7Trident de Charlotte Katakuri"),
 							Component.literal("§8Commandant suprême de Big Mom")))));
 
+	/** Matériau de la Cloud Sword : 2400 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial CLOUD_SWORD_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2400, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Cloud Sword (Eisen Whip), l'épée d'Ohm (rareté épique) : 11 de dégâts (1 + 10), vitesse d'attaque 1,8 (4 - 2,2).
+	 * Modèle Blockbench : tools/cloud_sword (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et des Rois
+	 * comme les sabres.
+	 */
+	public static final Item CLOUD_SWORD = register("cloud_sword", Item::new,
+			new Item.Properties()
+					.sword(CLOUD_SWORD_MATERIAL, 10.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Eisen Whip d'Ohm, prêtre d'Enel"),
+							Component.literal("§8Lame de nuage de fer née d'un dial")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */
