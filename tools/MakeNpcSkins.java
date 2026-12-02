@@ -1173,48 +1173,51 @@ public class MakeNpcSkins extends MakeSkins {
 
 	// ================================================================== Baggy le Clown
 	/*
-	 * Baggy le Clown (arc d'Orange Town) : longs cheveux bleu clair qui tombent du chapeau jusqu'aux épaules, gros nez
-	 * rouge rond (3D), maquillage de clown (yeux soulignés de noir, grand sourire rouge aux dents blanches) ; chapeau de
-	 * capitaine orange bordé de fourrure blanche, à son pavillon (tête de mort au nez rouge sur tibias croisés) ; cape
-	 * orange doublée de rouge, col de fourrure blanche, épaulettes et franges dorées ; chemise à rayures rouges et
-	 * blanches, ceinture verte nouée sur la hanche, pantalon bleu clair bouffant, bottes brunes ; couteaux entre les
-	 * doigts de la main droite. Lumière venant d'en haut, côté droit du personnage.
+	 * Baggy le Clown (arc d'Orange Town, d'après l'anime) : gros nez rouge rond (3D), maquillage de clown (yeux soulignés
+	 * de noir, grand sourire rouge aux dents blanches), bandeau blanc rayé de rouge sous un grand chapeau orange bordé de
+	 * blanc, à son pavillon (crâne au nez rouge sur tibias croisés), deux longues mèches bleues qui pendent du chapeau ;
+	 * foulard violet noué au cou ; chemise à grosses rayures rouges et blanches à manches courtes, bras nus, gants blancs
+	 * à revers ; large ceinture vert d'eau nouée sur la hanche gauche ; pantalon vert pâle ample ; bottes brunes.
+	 * Sa cape (3D, à lui seul) : longue cape orange qui descend jusqu'aux chevilles, doublée de bleu marine, gros boa de
+	 * fourrure blanche autour du cou qui descend le long des deux bords avant, épaulettes vertes à franges jaunes.
+	 * Quatre couteaux à garde dorée entre les doigts de chaque main. Lumière venant d'en haut, côté droit du personnage.
 	 */
 	static void buggy() throws Exception {
 		MakeSkins m = skin(27,
-				// cheveux bleu clair : reflet, base, ombre, ombre profonde
-				'i', 0x9AD4F4, 'B', 0x5AA6DE, 'b', 0x3A7EBE, 'x', 0x285C94,
+				// cheveux bleus : reflet, base, ombre, ombre profonde
+				'i', 0x8CC4F0, 'B', 0x4E8ED0, 'b', 0x2F6AAE, 'x', 0x22508A,
 				// peau : reflet, base, ombre douce, ombre
 				'T', 0xF8D8BC, 'S', 0xF0C4A0, 's', 0xD6A27E, 'z', 0xB07E5C,
 				// maquillage : trait noir, blanc de l'oeil, pupille, rouge à lèvres, rouge sombre, dents
 				'K', 0x141016, 'e', 0xF2EEE8, 'E', 0x2A2430, 'R', 0xD8202C, 'r', 0x9A1420, 't', 0xF6F2EA,
-				// chemise rayée : blanc, blanc ombré, rouge, rouge ombré
-				'W', 0xF6F2EC, 'w', 0xD6D0C8, 'Q', 0xD62A2E, 'q', 0xA81C22,
-				// ceinture verte : reflet, base, ombre
-				'u', 0x4A9A58, 'V', 0x2F6E3C, 'v', 0x1F4C2A,
-				// pantalon bleu clair : reflet, base, ombre, ombre profonde ; bottes : reflet, base, semelle
-				'Y', 0xBCE0F6, 'P', 0x9CCBEA, 'p', 0x78AAD0, 'o', 0x5A88B0, 'd', 0x6A4630, 'D', 0x3A2216, 'n', 0x1E120C);
+				// chemise : blanc, blanc ombré, rouge, rouge ombré ; gants blancs (mêmes blancs) ; foulard violet
+				'W', 0xF6F2EC, 'w', 0xD6D0C8, 'Q', 0xD62A2E, 'q', 0xA81C22, 'L', 0xB28AD8, 'l', 0x8C62B8,
+				// ceinture vert d'eau : reflet, base, ombre
+				'u', 0x3FAE84, 'V', 0x2A8A64, 'v', 0x1C6648,
+				// pantalon vert pâle : reflet, base, ombre, ombre profonde ; bottes : reflet, base, semelle
+				'Y', 0xE4F6EE, 'P', 0xCDEBDD, 'p', 0xA9D3C2, 'o', 0x86B8A4, 'd', 0x6A4630, 'D', 0x3A2216, 'n', 0x1E120C);
 
 		// ---- tête : côté droit (nuque -> visage), visage, dos ; le côté gauche est le miroir du droit
+		// (les deux lignes du haut sont sous le bandeau 3D)
 		head(m, HEAD,
 				new String[] {
 						"xbBBBiBB",
 						"xbBBiBBB",
-						"xbBBBBBB",
-						"xbBBBBBb",
-						"xbBBBBsS",
-						"xbBBbBsS",
-						"xbBbBzsS",
-						"xbbbbzss"},
+						"xbBBBBSS",
+						"xbBBBSSS",
+						"xbBBsSsS",
+						"xbBBzSsS",
+						"xbBzzssS",
+						"xbbzzsss"},
 				new String[] {
-						"bBiBBiBb", // cheveux sous le chapeau
-						"BTTSSSsb", // front
-						"BKKSSKKb", // trait noir au-dessus des yeux
-						"BeESsEeb", // yeux
-						"BTsSsSsb", // pommettes
-						"BTSssSsb", // joues (le nez 3D couvre le milieu)
+						"BBiBBiBB",
+						"bTTSSSsb", // front
+						"TKKSSKKs", // trait noir au-dessus des yeux
+						"TeESsEes", // yeux
+						"TTsSssSs", // pommettes (le nez 3D couvre le milieu)
+						"STRRRRsz", // grandes lèvres rouges
 						"sRttttRz", // grand sourire de clown
-						"sSRrrRsz"}, // lèvre, menton
+						"zsRrrRsz"}, // lèvre, menton
 				new String[] {
 						"BBiBBiBB",
 						"BiBBBBiB",
@@ -1222,51 +1225,44 @@ public class MakeNpcSkins extends MakeSkins {
 						"bBBBBBBb",
 						"bBbBBbBb",
 						"bbBbbBbb",
-						"bbbBbbbb",
-						"xbbbbbbx"});
+						"xbbBbbbx",
+						"zxbbbbxz"});
 		m.top(HEAD, rep('B', 8, 8));
 		m.bottom(HEAD, rep('s', 8, 8));
-		// seconde couche : volume des cheveux sur les côtés et derrière
-		head(m, HAT,
-				new String[] {"........", "........", "xbB.....", "xbB.....", "xbBB....", "xbBb....", "xbbB....", "xxbb...."},
-				new String[] {"........", "........", "........", "........", "........", "........", "........", "........"},
-				new String[] {"........", "........", "BiBBBiBB", "bBBiBBBb", "bBbBBbBb", "bbBbbBbb", "xbbBbbbx", "xxbbbbxx"});
 
-		// ---- corps : rayures rouges et blanches, encolure, ceinture verte, haut du pantalon
+		// ---- corps : grosses rayures rouges et blanches, foulard violet à l'encolure, ceinture vert d'eau
 		wrap(m, BODY, (x, y) -> {
 			int f = x < 4 ? 0 : x < 12 ? 1 : x < 16 ? 2 : 3;   // droite, devant, gauche, dos
 			int fx = f == 1 ? x - 4 : x % 4;
 			boolean dark = f >= 2 || (f == 1 && fx >= 6);
-			if (y == 11) return dark ? 'p' : 'P';
-			if (y == 9 || y == 10) return y == 9 && !dark ? 'u' : (dark ? 'v' : 'V');
-			if (f == 1 && y == 0 && (fx == 3 || fx == 4)) return 'S';
-			return y % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
+			if (y >= 9) return y == 9 && !dark ? 'u' : (dark ? 'v' : 'V');
+			if (f == 1 && y <= 1 && fx >= 2 && fx <= 5) return y == 0 || fx == 2 ? 'l' : 'L';
+			return (y / 2) % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
 		});
-		m.caps(BODY, 'Q', 'P');
-		// ---- bras : manches rayées, poignet blanc froncé, mains
+		m.caps(BODY, 'Q', 'V');
+		// ---- bras : manche courte rayée, bras nu, gant blanc
 		wrap(m, RARM, (x, y) -> {
 			int f = x / 4, fx = x % 4;
 			boolean dark = f >= 2;
-			if (y >= 10) return y == 11 && f == 1 && fx % 2 == 1 ? 's' : (dark ? 's' : 'S');
-			if (y == 9) return dark ? 'w' : 'W';
-			return y % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
+			if (y >= 8) return y == 8 ? 'w' : (y == 11 && f == 1 && fx % 2 == 1 ? 'w' : (dark ? 'w' : 'W'));
+			if (y >= 5) return dark ? 's' : (f == 0 && y == 5 ? 'T' : 'S');
+			if (y == 4) return dark ? 'q' : 'Q';
+			return (y / 2) % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
 		});
-		m.caps(RARM, 'Q', 's');
-		wrap(m, RSLEEVE, (x, y) -> y == 9 ? (x % 2 == 0 ? 'W' : 'w') : '.');
+		m.caps(RARM, 'Q', 'W');
 		m.mirror(RARM, LARM);
-		m.mirror(RSLEEVE, LSLEEVE);
-		// ---- jambes : pantalon bleu clair bouffant (pli éclairé), rentré dans des bottes brunes
+		// ---- jambes : pantalon vert pâle ample (pli éclairé), bottes brunes
 		wrap(m, RLEG, (x, y) -> {
 			int f = x / 4, fx = x % 4;
 			boolean dark = f >= 2;
 			if (y == 11) return 'n';
-			if (y >= 9) return f == 1 && fx == 1 && y == 9 ? 'd' : (dark ? 'n' : 'D');
-			if (y == 8) return dark ? 'o' : 'p';
+			if (y == 10) return f == 1 && fx == 1 ? 'd' : (dark ? 'n' : 'D');
+			if (y == 9) return dark ? 'o' : 'p';
 			if (f == 1 && fx == 1) return 'Y';
 			return dark ? 'p' : 'P';
 		});
 		m.caps(RLEG, 'P', 'n');
-		wrap(m, RPANTS, (x, y) -> y <= 6 ? (x / 4 >= 2 || x % 4 == 3 ? 'p' : 'P') : (y == 7 ? 'o' : '.'));
+		wrap(m, RPANTS, (x, y) -> y <= 7 ? (x / 4 >= 2 || x % 4 == 3 ? 'p' : 'P') : (y == 8 ? 'o' : '.'));
 		m.mirror(RLEG, LLEG);
 		m.mirror(RPANTS, LPANTS);
 		m.noise(2);
@@ -1274,115 +1270,173 @@ public class MakeNpcSkins extends MakeSkins {
 
 		// ================================================================ accessoires 3D (géométrie : NpcModels.buggy)
 		MakeSkins ex = extras(37,
-				// cape orange : reflet, base, pli ; doublure rouge, doublure sombre
-				'O', 0xF4892A, 'C', 0xE06A14, 'c', 0xB04E0C, 'L', 0xB81E26, 'l', 0x84141A,
-				// fourrure blanche
-				'F', 0xF8F6F0, 'f', 0xD8D4CC, 'h', 0xB4AEA4,
-				// or des épaulettes et des franges
-				'Y', 0xFFF0A0, 'G', 0xF0C832, 'g', 0xB08A1C,
-				// pavillon : os, ombre de l'os, orbites ; nez rouge : base, reflet, ombre
-				'W', 0xF4F0E6, 'w', 0xC8C2B4, 'K', 0x161214, 'N', 0xE0242C, 'n', 0xFF7A70, 'm', 0xA8141C,
-				// cheveux
-				'i', 0x9AD4F4, 'B', 0x5AA6DE, 'b', 0x3A7EBE, 'x', 0x285C94,
-				// ceinture verte ; couteaux : acier, acier sombre, manche
-				'u', 0x4A9A58, 'V', 0x2F6E3C, 'v', 0x1F4C2A, 'A', 0xE2E8EE, 'a', 0x9AA4AE, 'k', 0x4A2C1A);
-		Coat coat = new Coat(16, 12, 9, 8, 12, 4);
-		ex.coat(coat, 'C', 'c', 'L', 'l', 'G', 'F');
-		int w = coat.w();
-		// pans : plis verticaux (reflet à gauche du creux), franges dorées en bas
-		int[] folds = {3, 6, 10, 13};
+				// cape orange : reflet, base, pli, pli profond ; doublure bleu marine, doublure sombre
+				'O', 0xFFA54A, 'C', 0xF08428, 'c', 0xC4641A, 'k', 0x8E4610, 'L', 0x2E3656, 'l', 0x1E2440,
+				// fourrure blanche : blanc, gris clair, ombre
+				'F', 0xFAF8F2, 'f', 0xDCD8CE, 'h', 0xB8B2A6,
+				// épaulettes : vert clair, vert, vert sombre ; franges jaunes : jaune, jaune sombre
+				'E', 0x8CD45E, 'e', 0x62AE3E, 'j', 0x3E7E26, 'Y', 0xF8E450, 'y', 0xC8AE2A,
+				// pavillon : os, ombre de l'os, orbites ; bandeau rouge ; nez rouge : base, reflet, ombre
+				'W', 0xF4F0E6, 'w', 0xC8C2B4, 'K', 0x161214, 'R', 0xD02A2E, 'N', 0xE0242C, 'n', 0xFF7A70, 'm', 0xA8141C,
+				// mèches bleues
+				'i', 0x8CC4F0, 'B', 0x4E8ED0, 'b', 0x2F6AAE, 'x', 0x22508A,
+				// foulard violet : reflet, base, ombre ; ceinture vert d'eau : reflet, base, ombre
+				't', 0xD0B0EC, 'S', 0xB28AD8, 's', 0x8C62B8, 'u', 0x3FAE84, 'V', 0x2A8A64, 'v', 0x1C6648,
+				// couteaux : acier, acier sombre, dos de lame ; garde dorée ; manche bordeaux
+				'A', 0xE6EBF0, 'a', 0xA6AFB8, 'X', 0x6A727C, 'G', 0xE8C040, 'g', 0xA88420, 'M', 0x6A1E2A);
+		// fourrure en touffes : ombres et gris répartis irrégulièrement
+		Shader fur = (x, y) -> {
+			int h = Math.floorMod(x * 7 + y * 13 + (x * y) % 5, 9);
+			return h == 0 ? 'h' : (h < 3 ? 'f' : 'F');
+		};
+
+		// ---- cape : pan haut, pan bas, ourlet ; extérieur orange à plis, doublure marine
+		Part capeU = new Part(0, 0, 18, 12, 1), capeL = new Part(0, 14, 18, 11, 1), hem = new Part(0, 27, 18, 1, 2);
+		int[] folds = {3, 7, 11, 15};
 		Shader capeOut = (x, y) -> {
-			if (x == 0 || x == w - 1) return 'c';
+			if (x == 0 || x == 17) return 'c';
 			for (int f : folds) {
 				if (x == f) return 'c';
 				if (x == f - 1) return 'O';
 			}
 			return 'C';
 		};
-		ex.face(coat.upperP(), 'B', (x, y) -> y == 0 ? 'O' : capeOut.at(x, y));
-		ex.face(coat.lowerP(), 'B', (x, y) -> {
-			if (y == coat.lower() - 1) return x % 2 == 0 ? 'G' : 'Y';
-			if (y == coat.lower() - 2) return x % 3 == 1 ? 'g' : 'G';
-			for (int f : folds) if (x == f + 1 && y >= 3) return 'c';
-			return capeOut.at(x, y);
+		ex.face(capeU, 'B', (x, y) -> y == 0 ? 'O' : capeOut.at(x, y));
+		ex.face(capeL, 'B', (x, y) -> {
+			for (int f : folds) if (x == f + 1 && y >= 2) return 'k';   // plis plus profonds vers le bas
+			return y == 10 ? 'c' : capeOut.at(x, y);
 		});
-		ex.face(coat.lowerP(), 'F', (x, y) -> y >= coat.lower() - 2 ? (x % 2 == 0 ? 'G' : 'g') : (x == 0 || x == w - 1 ? 'c' : (x % 4 == 1 ? 'l' : 'L')));
-		ex.all(coat.hem(), (x, y) -> x % 2 == 0 ? 'G' : (x % 3 == 0 ? 'Y' : 'g'));
-		// col : fourrure blanche
-		Shader fur = (x, y) -> (x * 3 + y * 5) % 7 == 0 ? 'h' : ((x + y) % 3 == 0 ? 'f' : 'F');
-		for (Part p : new Part[] {coat.collar(), coat.collarR(), coat.collarL()}) ex.all(p, fur);
-
-		// ---- chapeau : calotte orange, pan avant relevé au pavillon de Baggy, pan arrière, côtés ; bord de fourrure
-		Part crown = new Part(0, 60, 8, 4, 8);
-		ex.all(crown, (x, y) -> y == 3 ? 'c' : ((x + y) % 5 == 0 ? 'O' : 'C'));
-		ex.face(crown, 'T', (x, y) -> x == 0 || y == 0 || x == 7 || y == 7 ? 'c' : ((x + y) % 4 == 0 ? 'O' : 'C'));
-		Part front = new Part(34, 60, 12, 7, 1), back = new Part(62, 60, 12, 6, 1);
-		ex.face(front, 'F',
-				"...FFffFF...",
-				".FfCOCCOCfF.",
-				"FCCwCWWCwCCF", // tibias (bouts) et haut du crâne
-				"FCCCWWWWCCCF",
-				"FCCCKWWKCCCF", // orbites
-				"FCCCWNNWCCCF", // nez rouge
-				"cCwCCWwCCwCc"); // mâchoire, tibias (bouts)
-		for (Part p : new Part[] {front, back}) {
-			int h = p.h();
-			// même découpe sur l'autre face (vue de derrière) et sur les tranches
-			ex.face(p, p == front ? 'B' : 'F', (x, y) -> y == 0 && (x < 3 || x > 8) || y == 1 && (x == 0 || x == 11) ? '.' : (y <= 1 ? 'f' : 'c'));
-			ex.face(p, 'R', (x, y) -> y <= 1 ? '.' : (y == h - 1 ? 'c' : 'F'));
-			ex.face(p, 'L', (x, y) -> y <= 1 ? '.' : (y == h - 1 ? 'c' : 'F'));
-			ex.face(p, 'T', (x, y) -> x < 3 || x > 8 ? '.' : 'F');
+		Shader lining = (x, y) -> x % 4 == 1 ? 'l' : 'L';
+		ex.face(capeU, 'F', lining);
+		ex.face(capeL, 'F', lining);
+		for (Part p : new Part[] {capeU, capeL}) {
+			for (char f : "RLT".toCharArray()) ex.face(p, f, (x, y) -> 'C');
 			ex.face(p, 'D', (x, y) -> 'c');
 		}
-		ex.face(back, 'B',
-				"...FfFFfF...",
-				".FFCCOCCOFf.",
-				"FCOCCCCOCCCF",
-				"FCCCOCCCCOCF",
-				"FCCCCCCCCCCF",
-				"cCCcCCCCcCCc");
-		Part side = new Part(0, 74, 1, 3, 9);
-		ex.all(side, (x, y) -> y == 0 ? 'F' : (y == 2 ? 'c' : 'C'));
+		ex.all(hem, (x, y) -> x % 3 == 1 ? 'k' : 'c');
+		// ---- pans latéraux (jusqu'aux chevilles) : extérieur orange, doublure marine ; boa de fourrure sur le bord avant
+		Part wingR = new Part(40, 0, 1, 22, 5), wingL = new Part(54, 0, 1, 22, 5);
+		Shader side = (x, y) -> x == 1 || x == 3 ? 'c' : (x == 0 ? 'O' : 'C');
+		ex.face(wingR, 'R', side);
+		ex.face(wingL, 'L', (x, y) -> side.at(4 - x, y));
+		ex.face(wingR, 'L', lining);
+		ex.face(wingL, 'R', lining);
+		for (Part p : new Part[] {wingR, wingL}) {
+			ex.face(p, 'F', (x, y) -> 'F');
+			ex.face(p, 'B', (x, y) -> 'C');
+			ex.face(p, 'T', (x, y) -> 'C');
+			ex.face(p, 'D', (x, y) -> 'c');
+		}
+		Part furR = new Part(68, 0, 2, 22, 2), furL = new Part(78, 0, 2, 22, 2);
+		ex.all(furR, fur);
+		ex.all(furL, fur);
+		// ---- boa autour du cou (dos et épaules) ; épaulettes vertes à franges jaunes
+		Part collarB = new Part(88, 0, 12, 3, 3), collarS = new Part(88, 8, 3, 3, 6);
+		ex.all(collarB, fur);
+		ex.all(collarS, fur);
+		Part plate = new Part(88, 18, 6, 1, 6), fringe = new Part(92, 58, 6, 3, 6);
+		ex.face(plate, 'T', "jeeeej", "eEEEEe", "eEEEEe", "eEEEEe", "eEEEEe", "jeeeej");
+		for (char f : "RFLB".toCharArray()) ex.face(plate, f, (x, y) -> 'e');
+		ex.face(plate, 'D', (x, y) -> 'j');
+		for (char f : "RFLB".toCharArray()) ex.face(fringe, f, (x, y) -> y == 0 ? 'j' : (y == 2 && x % 2 == 1 ? '.' : (x % 2 == 0 ? 'Y' : 'y')));
+		ex.face(fringe, 'T', (x, y) -> 'j');
+		ex.face(fringe, 'D', (x, y) -> '.');
 
-		// ---- cheveux : longue masse derrière (bas en mèches), mèches sur les côtés
-		Part hairBack = new Part(90, 60, 9, 9, 1), lock = new Part(110, 60, 1, 8, 4);
-		ex.face(hairBack, 'B', (x, y) -> y == 8 && x % 3 == 1 ? '.'
-				: (y >= 7 ? ((x + y) % 2 == 0 ? 'b' : 'x') : ((x * 2 + y) % 5 == 0 ? 'i' : (x % 3 == 0 ? 'b' : 'B'))));
-		ex.face(hairBack, 'F', (x, y) -> y == 8 && x % 3 == 1 ? '.' : 'x');
-		for (char f : "RLTD".toCharArray()) ex.face(hairBack, f, (x, y) -> f == 'T' ? 'B' : 'b');
-		ex.all(lock, (x, y) -> y == 7 ? 'x' : ((x + y) % 4 == 0 ? 'i' : (x % 2 == 0 ? 'B' : 'b')));
-		ex.face(lock, 'L', (x, y) -> 'x');
+		// ---- chapeau : calotte, grand pan avant au pavillon, pan arrière, côtés ; bord blanc
+		Part crown = new Part(0, 32, 8, 4, 8), front = new Part(34, 32, 14, 8, 1), back = new Part(66, 32, 14, 6, 1),
+				hatSide = new Part(98, 32, 1, 3, 9);
+		ex.all(crown, (x, y) -> y == 3 ? 'c' : ((x + y) % 5 == 0 ? 'O' : 'C'));
+		ex.face(crown, 'T', (x, y) -> x == 0 || y == 0 || x == 7 || y == 7 ? 'c' : ((x + y) % 4 == 0 ? 'O' : 'C'));
+		String[] frontRows = {
+				".....FFFF.....",
+				"...FFCCCCFF...",
+				"..FWCCWWCCWF..", // bouts des tibias, haut du crâne
+				".FCCWWWWWWCCF.", // tibias, crâne
+				"FCCCCKWWKCCCCF", // orbites
+				"FCCCCWNNWCCCCF", // nez rouge
+				"FCCCWCWWCWCCCF", // tibias, mâchoire
+				"cCCWCCCCCCWCCc"}; // bouts des tibias
+		String[] backRows = {
+				".....FFFF.....",
+				"...FFCCCCFF...",
+				".FFCCOCCOCCFF.",
+				"FCCCCCCCCCCCCF",
+				"FCOCCCCCCCOCCF",
+				"cCCCCCCCCCCCCc"};
+		ex.face(front, 'F', frontRows);
+		ex.face(back, 'B', backRows);
+		for (Part p : new Part[] {front, back}) {
+			String[] rows = p == front ? frontRows : backRows;
+			// même découpe sur l'autre face (vue de derrière) et sur les tranches
+			ex.face(p, p == front ? 'B' : 'F', (x, y) -> rows[y].charAt(13 - x) == '.' ? '.' : (y <= 1 ? 'f' : 'c'));
+			ex.face(p, 'R', (x, y) -> rows[y].charAt(0) == '.' ? '.' : (y == p.h() - 1 ? 'c' : 'F'));
+			ex.face(p, 'L', (x, y) -> rows[y].charAt(13) == '.' ? '.' : (y == p.h() - 1 ? 'c' : 'F'));
+			ex.face(p, 'T', (x, y) -> rows[0].charAt(x) == '.' ? '.' : 'F');
+			ex.face(p, 'D', (x, y) -> 'c');
+		}
+		ex.all(hatSide, (x, y) -> y == 0 ? 'F' : (y == 2 ? 'c' : 'C'));
+		// ---- bandeau blanc rayé de rouge sous le chapeau ; mèches bleues qui pendent du chapeau
+		Part band = new Part(0, 46, 8, 2, 8), tassel = new Part(34, 46, 2, 10, 2);
+		ex.all(band, (x, y) -> x % 3 == 1 ? 'R' : 'F');
+		ex.face(band, 'T', (x, y) -> 'F');
+		ex.face(band, 'D', (x, y) -> 'F');
+		ex.all(tassel, (x, y) -> y == 9 ? 'x' : (y == 0 ? 'i' : ((x + y / 3) % 2 == 0 ? 'B' : 'b')));
+		ex.face(tassel, 'T', (x, y) -> 'b');
 
 		// ---- nez rond (demi-échelle) : rouge vif, reflet en haut à droite du personnage, ombre en bas
-		Part n1 = new Part(22, 74, 6, 4, 4), n2 = new Part(44, 74, 4, 6, 4), n3 = new Part(62, 74, 4, 4, 2);
+		Part n1 = new Part(44, 46, 6, 4, 4), n2 = new Part(66, 46, 4, 6, 4), n3 = new Part(84, 46, 4, 4, 2);
 		for (Part p : new Part[] {n1, n2, n3}) ex.all(p, (x, y) -> y >= p.h() - 1 ? 'm' : (x <= 1 && y <= 1 ? 'n' : 'N'));
 
-		// ---- ceinture verte nouée sur la hanche gauche
-		Part sash = new Part(76, 74, 8, 2, 4), tail = new Part(102, 74, 2, 6, 1), knot = new Part(110, 74, 2, 2, 1);
-		ex.all(sash, (x, y) -> y == 0 ? 'u' : (x % 3 == 0 ? 'v' : 'V'));
-		ex.all(tail, (x, y) -> y == 5 ? 'v' : (x == 0 ? 'u' : 'V'));
-		ex.all(knot, (x, y) -> x == 0 && y == 0 ? 'u' : 'V');
+		// ---- foulard violet : noeud et deux pans
+		Part knot = new Part(98, 46, 3, 2, 1), scarf = new Part(108, 46, 2, 6, 1);
+		ex.all(knot, (x, y) -> y == 0 ? 't' : 'S');
+		ex.all(scarf, (x, y) -> y == 5 ? 's' : (x == 0 ? 't' : 'S'));
+		ex.face(scarf, 'F', "tS", "tS", "Ss", "tS", "Ss", "ss");
 
-		// ---- couteaux (demi-échelle) : lame, garde, manche
-		Part blade = new Part(0, 88, 1, 2, 10), handle = new Part(24, 88, 2, 2, 4), guard = new Part(38, 88, 3, 3, 1);
-		ex.all(blade, (x, y) -> y == 1 ? 'A' : 'a');
-		ex.all(handle, (x, y) -> (x + y) % 3 == 0 ? 'x' : 'k');
-		ex.face(handle, 'R', (x, y) -> 'k');
-		ex.all(guard, (x, y) -> x == 1 && y == 1 ? 'Y' : 'g');
+		// ---- ceinture vert d'eau nouée sur la hanche gauche, long pan
+		Part sash = new Part(0, 58, 8, 3, 4), sashKnot = new Part(26, 58, 2, 2, 1), sashTail = new Part(34, 58, 2, 8, 1);
+		ex.all(sash, (x, y) -> y == 0 ? 'u' : (x % 3 == 0 ? 'v' : 'V'));
+		ex.all(sashKnot, (x, y) -> x == 0 && y == 0 ? 'u' : 'V');
+		ex.all(sashTail, (x, y) -> y == 7 ? 'v' : (x == 0 ? 'u' : (y % 3 == 2 ? 'v' : 'V')));
+		// ---- revers des gants blancs
+		Part cuff = new Part(44, 58, 4, 2, 4);
+		ex.all(cuff, (x, y) -> y == 1 ? 'f' : 'F');
+
+		// ---- couteaux (demi-échelle) : lame (dos sombre), garde dorée, manche bordeaux
+		Part blade = new Part(62, 58, 2, 14, 1), guard = new Part(70, 58, 3, 1, 2), handle = new Part(82, 58, 2, 3, 2);
+		ex.all(blade, (x, y) -> y >= 12 ? 'a' : (x == 0 ? 'X' : 'A'));
+		ex.face(blade, 'F', (x, y) -> y == 13 && x == 0 ? '.' : (x == 0 ? 'a' : 'A'));
+		ex.face(blade, 'B', (x, y) -> y == 13 && x == 1 ? '.' : (x == 1 ? 'a' : 'A'));
+		ex.all(guard, (x, y) -> x == 1 ? 'G' : 'g');
+		ex.all(handle, (x, y) -> 'M');
 		ex.noise(2);
 		ex.write("buggy_extras");
 
 		List<Shot> shots = new ArrayList<>();
-		coatShots(shots, coat);
+		shots.add(new Shot(capeU, 'B', -1, 8, false, true));
+		shots.add(new Shot(capeL, 'B', -1, 20, false, true));
+		shots.add(new Shot(capeU, 'F', -1, 8, true, false));
+		shots.add(new Shot(capeL, 'F', -1, 20, true, false));
+		shots.add(new Shot(furR, 'F', -2, 8, false, false));
+		shots.add(new Shot(furL, 'F', 16, 8, false, false));
+		shots.add(new Shot(collarB, 'B', 2, 6, false, true));
 		for (boolean bk : new boolean[] {false, true}) {
 			shots.add(new Shot(crown, bk ? 'B' : 'F', 4, -4, false, bk));
+			shots.add(new Shot(plate, bk ? 'B' : 'F', -2, 6, false, bk));
+			shots.add(new Shot(plate, bk ? 'B' : 'F', 13, 6, false, bk));
+			shots.add(new Shot(fringe, bk ? 'B' : 'F', -2, 7, false, bk));
+			shots.add(new Shot(fringe, bk ? 'B' : 'F', 13, 7, false, bk));
+			shots.add(new Shot(tassel, bk ? 'B' : 'F', 2, 0, false, bk));
+			shots.add(new Shot(tassel, bk ? 'B' : 'F', 12, 0, false, bk));
 		}
-		shots.add(new Shot(front, 'F', 2, -7, false, false));
-		shots.add(new Shot(back, 'B', 2, -6, false, true));
-		shots.add(new Shot(hairBack, 'B', 4, 2, false, true));
+		shots.add(new Shot(front, 'F', 1, -7, false, false));
+		shots.add(new Shot(back, 'B', 1, -6, false, true));
+		shots.add(new Shot(band, 'F', 4, 0, false, false));
 		shots.add(new Shot(n3, 'F', 6, 4, false, false));
-		shots.add(new Shot(sash, 'F', 4, 17, false, false));
-		shots.add(new Shot(tail, 'F', 10, 18, false, false));
+		shots.add(new Shot(knot, 'F', 6, 8, false, false));
+		shots.add(new Shot(scarf, 'F', 6, 10, false, false));
+		shots.add(new Shot(sash, 'F', 4, 16, false, false));
+		shots.add(new Shot(sashTail, 'F', 10, 18, false, false));
 		m.preview("buggy", ex, shots);
 		buggyEgg();
 		buggyBall();
