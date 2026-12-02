@@ -1809,17 +1809,21 @@ public class MakeSwordModels {
 			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
 			int c = mix(hex(0x2E0614), hex(0x6E1636), 0.2 + 0.75 * t);
 			if (Math.abs(u / w - 0.35) < 0.1) c = mix(c, hex(0x9A3A5C), 0.35);   // reflet
+			if (h > 4 && (v + 1.4 * u / w + 100) % 1.5 < 0.32) c = mix(c, hex(0x1C0410), 0.55);   // ruban enroulé
 			return grain(c, u, v * 0.4, 0.04, 82);
 		};
-		double[][] segs = {{-1.3, -9.0, 0.62}, {-9.0, -11.0, 0.72}, {-11.0, -12.3, 0.88}, {-12.3, -13.1, 1.08}};
+		// manche long (un poing et demi) : il dépasse de part et d'autre de la main, garde d'un côté, boule de l'autre
+		double[][] segs = {{-1.3, -21.0, 0.95}, {-21.0, -22.0, 1.05}, {-22.0, -22.8, 1.2}, {-22.8, -23.4, 1.38}};
 		for (int i = 0; i < segs.length; i++) {
 			double r = segs[i][2], y0 = segs[i][1], y1 = segs[i][0];
 			box("Poignée " + (i + 1), -r, y0, -r * 0.72, r, y1, r * 0.72).sharedFaces("cloud_poignee", grip, "north", "south", "east", "west");
 			box("Poignée " + (i + 1) + " (arrondi)", -r * 0.72, y0, -r, r * 0.72, y1, r).sharedFaces("cloud_poignee", grip, "north", "south", "east", "west");
 		}
+		box("Bague", -1.12, -20.95, -1.12, 1.12, -20.35, 1.12).all(gold(g, 0.1));
+		box("Bague (pans)", -1.12, -20.95, -1.12, 1.12, -20.35, 1.12).rot(0, 45, 0).all(gold(g, 0.1));
 		// ---- pommeau : grosse boule (couches octogonales), bande de pastilles blanches à point orange
 		group = "Pommeau";
-		final double C = -15.9, R = 3.0, STEP = 0.6;
+		final double C = -26.2, R = 3.0, STEP = 0.6;
 		int layers = (int) Math.ceil(2 * R / STEP);
 		for (int i = 0; i < layers; i++) {
 			double y0 = C - R + i * STEP, y1 = Math.min(C + R, y0 + STEP), yc = (y0 + y1) / 2;
