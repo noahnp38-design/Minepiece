@@ -1,7 +1,7 @@
 /*
  * Modèles Blockbench des sabres : Yoru (Dracule Mihawk), les sabres de Roronoa Zoro (Yubashiri, Wado Ichimonji,
  * Shisui, Sandai Kitetsu, Enma), Ame no Habakiri (Kozuki Oden), la Yakuza Kasen (Fujitora) et Shigure (Tashigi), tous
- * construits comme Yubashiri, refaits d'après les références (répliques, anime, anciens modèles) :
+ * construits comme Yubashiri, et Kiribachi (Arlong : barre à dents en crochet), refaits d'après les références (répliques, anime, anciens modèles) :
  * cubes au format libre (rotations quelconques, comme ACE et le bisento) et texture peinte ici, intégrée
  * au .bbmodel. Le fichier s'ouvre tel quel dans Blockbench (Fichier > Ouvrir le modèle).
  *
@@ -1352,6 +1352,98 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Kiribachi
+
+	/** Point d'une courbe de Bézier quadratique (x, y) entre a et b, contrôle c. */
+	static double[] bez(double[] a, double[] c, double[] b, double t) {
+		double u = 1 - t;
+		return new double[] {u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]};
+	}
+
+	/**
+	 * Kiribachi, la grande scie d'Arlong, d'après l'anime : longue barre droite gris acier à rivets, six grandes dents en
+	 * crochet (cœur noir, tranchant argent sur le bord bombé) pointées vers le bout ; pas de tsuba, bague dorée ; longue
+	 * poignée rouge à losanges dorés, embout doré. Les dents sont des plaques fines (contour par transparence) bordées de
+	 * murets argentés qui donnent leur vraie silhouette vue de côté.
+	 */
+	void kiribachi() {
+		final double L = 70, BZ = 0.42;
+		group = "Lame";
+		// barre : acier gris, plus clair sur le dessus, rivets sur les deux faces
+		Paint steel = (u, v, w, h) -> grain(mix(hex(0x4E545D), hex(0x8D949E), 0.3 + 0.7 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)))),
+				u * 0.4, v * 0.2, 0.1, 30);
+		box("Lame - barre", -1.1, -0.6, -BZ, 0.05, L, BZ).allShared("kiri_barre", steel);
+		box("Lame - bout de la barre", -1.0, L - 0.1, -BZ + 0.08, -0.05, L + 0.5, BZ - 0.08).all(steel);
+		for (int i = 0; i < 13; i++) {
+			double y = 2.5 + i * 5.3;
+			for (int side = 0; side < 2; side++) {
+				boolean f = side == 0;
+				double z = f ? BZ : -BZ;
+				box(String.format(Locale.ROOT, "Lame - rivet %d%s", i + 1, f ? " (avant)" : " (arrière)"), -0.82, y - 0.3, z, -0.22, y + 0.3,
+						z + (f ? 0.14 : -0.14)).face(f ? "south" : "north", setting(hex(0xC9CED6), hex(0x8A919B), hex(0x3E444C)));
+			}
+		}
+		// dents : contour (bord bombé côté poignée jusqu'à la pointe, bord creusé côté bout), plaque et murets
+		final double LB = 9.4, H = 6.6, TZ = 0.2;
+		for (int k = 0; k < 6; k++) {
+			double y0 = 7.5 + k * 10.0;
+			// pointe en avance sur la base (crochet), bord côté bout creusé en croissant
+			double[] A = {0, y0}, P = {H, y0 + LB + 1.4}, B = {0, y0 + LB * 0.82};
+			double[] C1 = {H * 0.95, y0 + LB * 0.15}, C2 = {H * 0.5, y0 + LB * 0.78};
+			int n = 14;
+			double[] outer = new double[2 * (n + 1)], inner = new double[2 * (n + 1)];
+			for (int i = 0; i <= n; i++) {
+				double[] o = bez(A, C1, P, i / (double) n), q = bez(P, C2, B, i / (double) n);
+				outer[2 * i] = o[0]; outer[2 * i + 1] = o[1];
+				inner[2 * i] = q[0]; inner[2 * i + 1] = q[1];
+			}
+			double[] poly = new double[2 * (2 * n + 1)];
+			System.arraycopy(outer, 0, poly, 0, 2 * (n + 1));
+			System.arraycopy(inner, 2, poly, 2 * (n + 1), 2 * n);
+			final double fy0 = y0;
+			final double x1 = H + 0.4, yTop = y0 + LB + 1.6;
+			Paint plate = (u, v, w, h) -> {
+				double x = u, y = yTop - v;
+				if (x < 0.02 || !inside(poly, x, y)) return CLEAR;
+				double dOut = dist(outer, x, y), dIn = dist(inner, x, y);
+				if (dIn < 0.85) {
+					// tranchant argent sur le bord creusé (côté bout), plus clair vers le fil
+					int c = mix(hex(0xEDF0F4), hex(0x9AA2AD), dIn / 0.85);
+					return dIn > 0.72 ? mix(c, hex(0x3C4249), 0.7) : grain(c, x * 0.5, y * 0.5, 0.05, 31);
+				}
+				if (dOut < 0.18) return mix(hex(0x8E959F), hex(0x4A5058), dOut / 0.18);
+				return grain(hex(0x16171A), x * 0.4, y * 0.4, 0.18, 32);
+			};
+			box(String.format(Locale.ROOT, "Lame - dent %d", k + 1), 0, fy0 - 0.2, -TZ, x1, yTop, TZ).ns(plate);
+			// murets le long du contour (sauf la base, collée à la barre)
+			double[] edge = Arrays.copyOf(poly, poly.length);
+			for (int i = 0; i + 3 < edge.length; i += 2) {
+				double ax = edge[i], ay = edge[i + 1], bx = edge[i + 2], by = edge[i + 3];
+				double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+				if (len < 1e-6) continue;
+				Box wall = cbox(String.format(Locale.ROOT, "Lame - dent %d - bord %02d", k + 1, i / 2 + 1), (ax + bx) / 2, (ay + by) / 2, 0,
+						0.07, len / 2 + 0.03, TZ + 0.01);
+				wall.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy)));
+				wall.allShared("kiri_bord", (u, v, w, h) -> grain(hex(0xBFC6CF), u, v, 0.08, 33));
+			}
+		}
+
+		// poignée : bague dorée, tressage rouge à losanges dorés, embout doré
+		group = "Poignée";
+		Paint brass = gold(K_GOLD, 0.06);
+		box("Bague dorée", -1.38, -1.9, -0.9, 0.5, 0.2, 0.9).allShared("kiri_bague", brass);
+		box("Bague dorée (arrondi)", -1.15, -1.9, -1.08, 0.27, 0.2, 1.08).allShared("kiri_bague", brass);
+		Paint red = hishigami(hex(0xA3141C), hex(0xD0383E), hex(0xE4B53A), hex(0xFFE08A), 1.3);
+		Paint redSide = itoOnly(hex(0xA3141C), hex(0xD0383E));
+		box("Poignée tressée", -1.28, -29.5, -0.78, 0.38, -1.9, 0.78).sharedFaces("kiri_tsuka", red, "north", "south")
+				.sharedFaces("kiri_tsuka_cote", redSide, "east", "west");
+		box("Poignée tressée (arrondi)", -1.05, -29.5, -1.0, 0.15, -1.9, 1.0).sharedFaces("kiri_tsuka", red, "north", "south")
+				.sharedFaces("kiri_tsuka_cote", redSide, "east", "west");
+		box("Embout doré", -1.36, -31.0, -0.88, 0.46, -29.4, 0.88).allShared("kiri_embout", brass);
+		box("Embout doré (arrondi)", -1.13, -31.0, -1.05, 0.23, -29.4, 1.05).allShared("kiri_embout", brass);
+		box("Embout doré (bout)", -1.0, -31.35, -0.7, 0.1, -30.9, 0.7).all(brass);
+	}
+
 	// =================================================================================================== écriture
 
 	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
@@ -1543,6 +1635,7 @@ public class MakeSwordModels {
 		SWORDS.put("ame_no_habakiri", new String[] {"Ame_no_Habakiri_ShookPiece.bbmodel", "Ame no Habakiri - Kozuki Oden | ShookPiece"});
 		SWORDS.put("yakuza_kasen", new String[] {"Yakuza_Kasen_ShookPiece.bbmodel", "Yakuza Kasen - Fujitora | ShookPiece"});
 		SWORDS.put("shigure", new String[] {"Shigure_ShookPiece.bbmodel", "Shigure - Tashigi | ShookPiece"});
+		SWORDS.put("kiribachi", new String[] {"Kiribachi_ShookPiece.bbmodel", "Kiribachi - Arlong | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -1567,6 +1660,7 @@ public class MakeSwordModels {
 			case "ame_no_habakiri" -> m.ameNoHabakiri();
 			case "yakuza_kasen" -> m.yakuzaKasen();
 			case "shigure" -> m.shigure();
+			case "kiribachi" -> m.kiribachi();
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);

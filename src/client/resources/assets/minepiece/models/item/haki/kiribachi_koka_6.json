@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/kiribachi",
+ "textures": {
+  "0": "minepiece:item/haki/kiribachi_koka_6",
+  "particle": "minepiece:item/haki/kiribachi_koka_6"
+ }
+}

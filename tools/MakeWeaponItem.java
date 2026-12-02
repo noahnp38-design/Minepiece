@@ -43,12 +43,12 @@ public class MakeWeaponItem {
 		} else if (MakeSwordModels.bbmodel(nom) != null) {
 			// modèles de tools/MakeSwordModels.java (Yoru et les sabres de Zoro) : épée debout (lame +y -> +x), dos côté -x
 			// -> haut, tranchant vers le bas, pointe recourbée vers le haut comme le Kitetsu d'origine
-			boolean yoru = nom.equals("yoru");
+			boolean yoru = nom.equals("yoru"), kiri = nom.equals("kiribachi");
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
-			grip = yoru ? new double[] {0, -13.6, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
-			length = yoru ? 47.5 : 45.3;
-			handScale = yoru ? 1.2 : 1.0;                     // la grande épée de Mihawk
+			grip = yoru ? new double[] {0, -13.6, 0} : kiri ? new double[] {-0.45, -15.7, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
+			length = yoru || kiri ? 47.5 : 45.3;
+			handScale = yoru ? 1.2 : kiri ? 1.35 : 1.0;      // la grande épée de Mihawk, la scie géante d'Arlong
 		} else {
 			src = ROOT.resolve("tools/bisento/Bisento_Barbe_Blanche_Lame_Fidele.bbmodel");
 			// hampe +y -> +x, pommeau côté -x ; puis demi-tour autour de la hampe : le tranchant regarde vers l'avant (vers

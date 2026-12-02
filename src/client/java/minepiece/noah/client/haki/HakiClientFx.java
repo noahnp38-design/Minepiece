@@ -94,7 +94,7 @@ public final class HakiClientFx {
 			ItemStack main = p.getMainHandItem();
 			if ((main.is(ModItems.SHISUI) || main.is(ModItems.WADO_ICHIMONJI) || main.is(ModItems.SANDAI_KITETSU) || main.is(ModItems.YORU)
 					|| main.is(ModItems.YUBASHIRI) || main.is(ModItems.ENMA) || main.is(ModItems.AME_NO_HABAKIRI)
-					|| main.is(ModItems.YAKUZA_KASEN) || main.is(ModItems.SHIGURE)) && r.nextFloat() < 0.7F) {
+					|| main.is(ModItems.YAKUZA_KASEN) || main.is(ModItems.SHIGURE) || main.is(ModItems.KIRIBACHI)) && r.nextFloat() < 0.7F) {
 				Vec3 h = hand(p, true);
 				Vec3 along = p.getLookAngle().scale(0.25 + r.nextDouble() * 0.6);
 				level.addParticle(r.nextBoolean() ? ModParticles.HAKI_AURA : ModParticles.HAKI_ARC, h.x + along.x, h.y + along.y + 0.15,

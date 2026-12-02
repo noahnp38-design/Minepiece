@@ -350,6 +350,23 @@ public final class ModItems {
 							Component.literal("§7Katana de Tashigi"),
 							Component.literal("§8L'un des 50 Ryô Wazamono")))));
 
+	/** Matériau de Kiribachi : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial KIRIBACHI_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Kiribachi, la scie géante d'Arlong (rareté épique) : arme lourde, 13 de dégâts (1 de base + 12), vitesse d'attaque
+	 * 1,2 (4 - 2,8). Modèle Blockbench : tools/kiribachi (tools/MakeSwordModels.java), tenue plus grande que les katanas ;
+	 * recouvrement du Haki de l'Armement et des Rois comme les sabres.
+	 */
+	public static final Item KIRIBACHI = register("kiribachi", Item::new,
+			new Item.Properties()
+					.sword(KIRIBACHI_MATERIAL, 12.0F, -2.8F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Scie géante d'Arlong"),
+							Component.literal("§8Capitaine des hommes-poissons")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */
