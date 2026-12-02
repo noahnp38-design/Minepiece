@@ -1388,9 +1388,10 @@ public class MakeSwordModels {
 		final double LB = 9.4, H = 6.6, TZ = 0.2;
 		for (int k = 0; k < 6; k++) {
 			double y0 = 7.5 + k * 10.0;
-			// pointe en avance sur la base (crochet), bord côté bout creusé en croissant
-			double[] A = {0, y0}, P = {H, y0 + LB + 1.4}, B = {0, y0 + LB * 0.82};
-			double[] C1 = {H * 0.95, y0 + LB * 0.15}, C2 = {H * 0.5, y0 + LB * 0.78};
+			// crochet tourné vers la poignée : bord court presque droit côté poignée (A -> P), long bord creusé côté bout
+			// (P -> B), qui porte le tranchant argent
+			double[] A = {0, y0}, P = {H, y0 - 1.2}, B = {0, y0 + LB};
+			double[] C1 = {H * 0.5, y0 - 0.25}, C2 = {H * 0.36, y0 + LB * 0.36};
 			int n = 14;
 			double[] outer = new double[2 * (n + 1)], inner = new double[2 * (n + 1)];
 			for (int i = 0; i <= n; i++) {
@@ -1402,7 +1403,7 @@ public class MakeSwordModels {
 			System.arraycopy(outer, 0, poly, 0, 2 * (n + 1));
 			System.arraycopy(inner, 2, poly, 2 * (n + 1), 2 * n);
 			final double fy0 = y0;
-			final double x1 = H + 0.4, yTop = y0 + LB + 1.6;
+			final double x1 = H + 0.4, yTop = y0 + LB + 0.4;
 			Paint plate = (u, v, w, h) -> {
 				double x = u, y = yTop - v;
 				if (x < 0.02 || !inside(poly, x, y)) return CLEAR;
@@ -1415,7 +1416,7 @@ public class MakeSwordModels {
 				if (dOut < 0.18) return mix(hex(0x8E959F), hex(0x4A5058), dOut / 0.18);
 				return grain(hex(0x16171A), x * 0.4, y * 0.4, 0.18, 32);
 			};
-			box(String.format(Locale.ROOT, "Lame - dent %d", k + 1), 0, fy0 - 0.2, -TZ, x1, yTop, TZ).ns(plate);
+			box(String.format(Locale.ROOT, "Lame - dent %d", k + 1), 0, fy0 - 1.6, -TZ, x1, yTop, TZ).ns(plate);
 			// murets le long du contour (sauf la base, collée à la barre)
 			double[] edge = Arrays.copyOf(poly, poly.length);
 			for (int i = 0; i + 3 < edge.length; i += 2) {
