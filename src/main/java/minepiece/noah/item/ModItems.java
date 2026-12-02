@@ -282,6 +282,57 @@ public final class ModItems {
 							Component.literal("§7Katana de Roronoa Zoro"),
 							Component.literal("§8L'un des 50 Ryô Wazamono")))));
 
+	/** Matériau d'Enma : 2800 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial ENMA_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Enma, le sabre de Kozuki Oden hérité par Roronoa Zoro (rareté épique) : 12 de dégâts (1 de base + 11), vitesse
+	 * d'attaque 1,6 (4 - 2,4). Modèle Blockbench : tools/enma (tools/MakeSwordModels.java), même prise en main que les
+	 * autres sabres de Zoro ; recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item ENMA = register("enma", Item::new,
+			new Item.Properties()
+					.sword(ENMA_MATERIAL, 11.0F, -2.4F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Kozuki Oden, porté par Roronoa Zoro"),
+							Component.literal("§8L'un des 21 Ô Wazamono")))));
+
+	/** Matériau d'Ame no Habakiri : 2800 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial AME_NO_HABAKIRI_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2800, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Ame no Habakiri, l'autre sabre de Kozuki Oden (rareté épique) : 12 de dégâts (1 de base + 11), vitesse d'attaque 1,7
+	 * (4 - 2,3). Modèle Blockbench : tools/ame_no_habakiri (tools/MakeSwordModels.java), même prise en main que les
+	 * sabres de Zoro ; recouvrement du Haki de l'Armement et des Rois comme eux.
+	 */
+	public static final Item AME_NO_HABAKIRI = register("ame_no_habakiri", Item::new,
+			new Item.Properties()
+					.sword(AME_NO_HABAKIRI_MATERIAL, 11.0F, -2.3F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre de Kozuki Oden"),
+							Component.literal("§8L'un des 21 Ô Wazamono")))));
+
+	/** Matériau de la Yakuza Kasen : 2500 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial YAKUZA_KASEN_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2500, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Yakuza Kasen, la canne-épée de l'amiral Fujitora (rareté épique) : 11 de dégâts (1 de base + 10), vitesse d'attaque
+	 * 1,8 (4 - 2,2). Lame droite, pas de tsuba, poignée de canne en bois. Modèle Blockbench : tools/yakuza_kasen
+	 * (tools/MakeSwordModels.java) ; recouvrement du Haki de l'Armement et des Rois comme les autres sabres.
+	 */
+	public static final Item YAKUZA_KASEN = register("yakuza_kasen", Item::new,
+			new Item.Properties()
+					.sword(YAKUZA_KASEN_MATERIAL, 10.0F, -2.2F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Canne-épée de l'amiral Fujitora"),
+							Component.literal("§8Une lame cachée dans une canne")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */

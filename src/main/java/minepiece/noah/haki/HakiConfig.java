@@ -59,7 +59,7 @@ public final class HakiConfig {
 	/** Le Haki permet de toucher le corps réel des Logia (coups portés avec les poings recouverts). */
 	public boolean armPiercesLogia = true;
 	/**
-	 * Sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu) : la lame noircit (vague depuis la garde), et les coups portés
+	 * Sabres du mod (Shisui, Wado Ichimonji, Sandai Kitetsu, Enma) : la lame noircit (vague depuis la garde), et les coups portés
 	 * avec eux profitent du bonus de dégâts et touchent les Logia. Les autres armes ne sont pas recouvertes.
 	 */
 	public boolean armCoatWeapons = true;

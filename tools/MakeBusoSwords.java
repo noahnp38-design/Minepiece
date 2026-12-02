@@ -8,7 +8,8 @@ import java.util.*;
 import javax.imageio.ImageIO;
 
 /**
- * Armes recouvertes du Haki de l'Armement : Shisui, Wado Ichimonji, Sandai Kitetsu, Yubashiri, Yoru, ACE et le bisento.
+ * Armes recouvertes du Haki de l'Armement : Shisui, Wado Ichimonji, Sandai Kitetsu, Enma, Ame no Habakiri, Yakuza Kasen, Yubashiri,
+ * Yoru, ACE et le bisento.
  *
  * Comme dans l'anime, TOUTE l'arme prend une teinte noir-violet, mais ses motifs restent lisibles : chaque pixel est
  * recoloré selon sa luminosité d'origine dans un dégradé noir -> violet, avec une petite trace de la couleur d'origine.
@@ -30,7 +31,7 @@ public class MakeBusoSwords {
 	static final String ASSETS = "src/client/resources/assets/minepiece/";
 	static final String TEX = ASSETS + "textures/item/";
 	static final String[] SWORDS = {};   // (anciens masques tools/buso_masks : les sabres viennent maintenant de MakeSwordModels)
-	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu"};
+	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "enma", "ame_no_habakiri", "yakuza_kasen"};
 	/** Nombre d'images de la propagation. */
 	public static final int FRAMES = 12;
 	/** Largeur du front de la vague (part de la longueur de la lame). */
