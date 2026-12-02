@@ -43,7 +43,8 @@ public class BaratieStructure extends Structure {
 			}
 		}
 		// jamais sur une île d'Arlong Park (16 x 16 chunks autour de son origine)
-		if (minepiece.noah.world.arlong.ArlongPark.near(ctx.seed(), start, 12, gen, ctx.biomeSource(), ctx.randomState(), ctx.heightAccessor())) {
+		if (minepiece.noah.world.arlong.ArlongPark.near(ctx.seed(), start, 12, gen, ctx.biomeSource(), ctx.randomState(), ctx.heightAccessor())
+				|| minepiece.noah.world.loguetown.Loguetown.near(ctx.seed(), start, 14, gen, ctx.biomeSource(), ctx.randomState(), ctx.heightAccessor())) {
 			return Optional.empty();
 		}
 				Rotation rot = Rotation.getRandom(ctx.random());

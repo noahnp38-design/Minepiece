@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 263719458,
+    "separation": 30,
+    "spacing": 80,
+    "exclusion_zone": {
+      "other_set": "minepiece:shells_town",
+      "chunk_count": 16
+    }
+  },
+  "structures": [
+    {
+      "structure": "minepiece:loguetown",
+      "weight": 1
+    }
+  ]
+}
