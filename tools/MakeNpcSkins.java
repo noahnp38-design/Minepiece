@@ -7,7 +7,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Skins 64 x 64, accessoires 3D 128 x 128 et oeufs d'apparition des PNJ d'East Blue : Alvida, Arlong, Don Krieg,
- * Smoker, Tashigi, Makino (voir NpcModels pour la géométrie ; les UV y sont repris à l'identique).
+ * Smoker, Tashigi, Makino, Baggy (voir NpcModels pour la géométrie ; les UV y sont repris à l'identique).
  * Réutilise les outils de MakeSkins (même dossier).
  *
  *   java tools/MakeNpcSkins.java        (depuis la racine du projet)
@@ -30,6 +30,7 @@ public class MakeNpcSkins extends MakeSkins {
 		if (only.isEmpty() || only.contains("smoker")) smoker();
 		if (only.isEmpty() || only.contains("tashigi")) tashigi();
 		if (only.isEmpty() || only.contains("makino")) makino();
+		if (only.isEmpty() || only.contains("buggy")) buggy();
 		System.out.println("PNJ generes dans " + OUT + " (oeufs : " + ITEMS + ", apercus : " + PREVIEW + ")");
 	}
 
@@ -1168,5 +1169,279 @@ public class MakeNpcSkins extends MakeSkins {
 		shots.add(new Shot(tail, 'B', 7, 4, false, true));
 		m.preview("makino", ex, shots);
 		// oeuf d'apparition dessiné à la main (32 x 32) : textures/item/makino_spawn_egg.png, ne pas régénérer
+	}
+
+	// ================================================================== Baggy le Clown
+	/*
+	 * Baggy le Clown (arc d'Orange Town) : longs cheveux bleu clair qui tombent du chapeau jusqu'aux épaules, gros nez
+	 * rouge rond (3D), maquillage de clown (yeux soulignés de noir, grand sourire rouge aux dents blanches) ; chapeau de
+	 * capitaine orange bordé de fourrure blanche, à son pavillon (tête de mort au nez rouge sur tibias croisés) ; cape
+	 * orange doublée de rouge, col de fourrure blanche, épaulettes et franges dorées ; chemise à rayures rouges et
+	 * blanches, ceinture verte nouée sur la hanche, pantalon bleu clair bouffant, bottes brunes ; couteaux entre les
+	 * doigts de la main droite. Lumière venant d'en haut, côté droit du personnage.
+	 */
+	static void buggy() throws Exception {
+		MakeSkins m = skin(27,
+				// cheveux bleu clair : reflet, base, ombre, ombre profonde
+				'i', 0x9AD4F4, 'B', 0x5AA6DE, 'b', 0x3A7EBE, 'x', 0x285C94,
+				// peau : reflet, base, ombre douce, ombre
+				'T', 0xF8D8BC, 'S', 0xF0C4A0, 's', 0xD6A27E, 'z', 0xB07E5C,
+				// maquillage : trait noir, blanc de l'oeil, pupille, rouge à lèvres, rouge sombre, dents
+				'K', 0x141016, 'e', 0xF2EEE8, 'E', 0x2A2430, 'R', 0xD8202C, 'r', 0x9A1420, 't', 0xF6F2EA,
+				// chemise rayée : blanc, blanc ombré, rouge, rouge ombré
+				'W', 0xF6F2EC, 'w', 0xD6D0C8, 'Q', 0xD62A2E, 'q', 0xA81C22,
+				// ceinture verte : reflet, base, ombre
+				'u', 0x4A9A58, 'V', 0x2F6E3C, 'v', 0x1F4C2A,
+				// pantalon bleu clair : reflet, base, ombre, ombre profonde ; bottes : reflet, base, semelle
+				'Y', 0xBCE0F6, 'P', 0x9CCBEA, 'p', 0x78AAD0, 'o', 0x5A88B0, 'd', 0x6A4630, 'D', 0x3A2216, 'n', 0x1E120C);
+
+		// ---- tête : côté droit (nuque -> visage), visage, dos ; le côté gauche est le miroir du droit
+		head(m, HEAD,
+				new String[] {
+						"xbBBBiBB",
+						"xbBBiBBB",
+						"xbBBBBBB",
+						"xbBBBBBb",
+						"xbBBBBsS",
+						"xbBBbBsS",
+						"xbBbBzsS",
+						"xbbbbzss"},
+				new String[] {
+						"bBiBBiBb", // cheveux sous le chapeau
+						"BTTSSSsb", // front
+						"BKKSSKKb", // trait noir au-dessus des yeux
+						"BeESsEeb", // yeux
+						"BTsSsSsb", // pommettes
+						"BTSssSsb", // joues (le nez 3D couvre le milieu)
+						"sRttttRz", // grand sourire de clown
+						"sSRrrRsz"}, // lèvre, menton
+				new String[] {
+						"BBiBBiBB",
+						"BiBBBBiB",
+						"BBBiBBBB",
+						"bBBBBBBb",
+						"bBbBBbBb",
+						"bbBbbBbb",
+						"bbbBbbbb",
+						"xbbbbbbx"});
+		m.top(HEAD, rep('B', 8, 8));
+		m.bottom(HEAD, rep('s', 8, 8));
+		// seconde couche : volume des cheveux sur les côtés et derrière
+		head(m, HAT,
+				new String[] {"........", "........", "xbB.....", "xbB.....", "xbBB....", "xbBb....", "xbbB....", "xxbb...."},
+				new String[] {"........", "........", "........", "........", "........", "........", "........", "........"},
+				new String[] {"........", "........", "BiBBBiBB", "bBBiBBBb", "bBbBBbBb", "bbBbbBbb", "xbbBbbbx", "xxbbbbxx"});
+
+		// ---- corps : rayures rouges et blanches, encolure, ceinture verte, haut du pantalon
+		wrap(m, BODY, (x, y) -> {
+			int f = x < 4 ? 0 : x < 12 ? 1 : x < 16 ? 2 : 3;   // droite, devant, gauche, dos
+			int fx = f == 1 ? x - 4 : x % 4;
+			boolean dark = f >= 2 || (f == 1 && fx >= 6);
+			if (y == 11) return dark ? 'p' : 'P';
+			if (y == 9 || y == 10) return y == 9 && !dark ? 'u' : (dark ? 'v' : 'V');
+			if (f == 1 && y == 0 && (fx == 3 || fx == 4)) return 'S';
+			return y % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
+		});
+		m.caps(BODY, 'Q', 'P');
+		// ---- bras : manches rayées, poignet blanc froncé, mains
+		wrap(m, RARM, (x, y) -> {
+			int f = x / 4, fx = x % 4;
+			boolean dark = f >= 2;
+			if (y >= 10) return y == 11 && f == 1 && fx % 2 == 1 ? 's' : (dark ? 's' : 'S');
+			if (y == 9) return dark ? 'w' : 'W';
+			return y % 2 == 0 ? (dark ? 'q' : 'Q') : (dark ? 'w' : 'W');
+		});
+		m.caps(RARM, 'Q', 's');
+		wrap(m, RSLEEVE, (x, y) -> y == 9 ? (x % 2 == 0 ? 'W' : 'w') : '.');
+		m.mirror(RARM, LARM);
+		m.mirror(RSLEEVE, LSLEEVE);
+		// ---- jambes : pantalon bleu clair bouffant (pli éclairé), rentré dans des bottes brunes
+		wrap(m, RLEG, (x, y) -> {
+			int f = x / 4, fx = x % 4;
+			boolean dark = f >= 2;
+			if (y == 11) return 'n';
+			if (y >= 9) return f == 1 && fx == 1 && y == 9 ? 'd' : (dark ? 'n' : 'D');
+			if (y == 8) return dark ? 'o' : 'p';
+			if (f == 1 && fx == 1) return 'Y';
+			return dark ? 'p' : 'P';
+		});
+		m.caps(RLEG, 'P', 'n');
+		wrap(m, RPANTS, (x, y) -> y <= 6 ? (x / 4 >= 2 || x % 4 == 3 ? 'p' : 'P') : (y == 7 ? 'o' : '.'));
+		m.mirror(RLEG, LLEG);
+		m.mirror(RPANTS, LPANTS);
+		m.noise(2);
+		m.write("buggy");
+
+		// ================================================================ accessoires 3D (géométrie : NpcModels.buggy)
+		MakeSkins ex = extras(37,
+				// cape orange : reflet, base, pli ; doublure rouge, doublure sombre
+				'O', 0xF4892A, 'C', 0xE06A14, 'c', 0xB04E0C, 'L', 0xB81E26, 'l', 0x84141A,
+				// fourrure blanche
+				'F', 0xF8F6F0, 'f', 0xD8D4CC, 'h', 0xB4AEA4,
+				// or des épaulettes et des franges
+				'Y', 0xFFF0A0, 'G', 0xF0C832, 'g', 0xB08A1C,
+				// pavillon : os, ombre de l'os, orbites ; nez rouge : base, reflet, ombre
+				'W', 0xF4F0E6, 'w', 0xC8C2B4, 'K', 0x161214, 'N', 0xE0242C, 'n', 0xFF7A70, 'm', 0xA8141C,
+				// cheveux
+				'i', 0x9AD4F4, 'B', 0x5AA6DE, 'b', 0x3A7EBE, 'x', 0x285C94,
+				// ceinture verte ; couteaux : acier, acier sombre, manche
+				'u', 0x4A9A58, 'V', 0x2F6E3C, 'v', 0x1F4C2A, 'A', 0xE2E8EE, 'a', 0x9AA4AE, 'k', 0x4A2C1A);
+		Coat coat = new Coat(16, 12, 9, 8, 12, 4);
+		ex.coat(coat, 'C', 'c', 'L', 'l', 'G', 'F');
+		int w = coat.w();
+		// pans : plis verticaux (reflet à gauche du creux), franges dorées en bas
+		int[] folds = {3, 6, 10, 13};
+		Shader capeOut = (x, y) -> {
+			if (x == 0 || x == w - 1) return 'c';
+			for (int f : folds) {
+				if (x == f) return 'c';
+				if (x == f - 1) return 'O';
+			}
+			return 'C';
+		};
+		ex.face(coat.upperP(), 'B', (x, y) -> y == 0 ? 'O' : capeOut.at(x, y));
+		ex.face(coat.lowerP(), 'B', (x, y) -> {
+			if (y == coat.lower() - 1) return x % 2 == 0 ? 'G' : 'Y';
+			if (y == coat.lower() - 2) return x % 3 == 1 ? 'g' : 'G';
+			for (int f : folds) if (x == f + 1 && y >= 3) return 'c';
+			return capeOut.at(x, y);
+		});
+		ex.face(coat.lowerP(), 'F', (x, y) -> y >= coat.lower() - 2 ? (x % 2 == 0 ? 'G' : 'g') : (x == 0 || x == w - 1 ? 'c' : (x % 4 == 1 ? 'l' : 'L')));
+		ex.all(coat.hem(), (x, y) -> x % 2 == 0 ? 'G' : (x % 3 == 0 ? 'Y' : 'g'));
+		// col : fourrure blanche
+		Shader fur = (x, y) -> (x * 3 + y * 5) % 7 == 0 ? 'h' : ((x + y) % 3 == 0 ? 'f' : 'F');
+		for (Part p : new Part[] {coat.collar(), coat.collarR(), coat.collarL()}) ex.all(p, fur);
+
+		// ---- chapeau : calotte orange, pan avant relevé au pavillon de Baggy, pan arrière, côtés ; bord de fourrure
+		Part crown = new Part(0, 60, 8, 4, 8);
+		ex.all(crown, (x, y) -> y == 3 ? 'c' : ((x + y) % 5 == 0 ? 'O' : 'C'));
+		ex.face(crown, 'T', (x, y) -> x == 0 || y == 0 || x == 7 || y == 7 ? 'c' : ((x + y) % 4 == 0 ? 'O' : 'C'));
+		Part front = new Part(34, 60, 12, 7, 1), back = new Part(62, 60, 12, 6, 1);
+		ex.face(front, 'F',
+				"...FFffFF...",
+				".FfCOCCOCfF.",
+				"FCCwCWWCwCCF", // tibias (bouts) et haut du crâne
+				"FCCCWWWWCCCF",
+				"FCCCKWWKCCCF", // orbites
+				"FCCCWNNWCCCF", // nez rouge
+				"cCwCCWwCCwCc"); // mâchoire, tibias (bouts)
+		for (Part p : new Part[] {front, back}) {
+			int h = p.h();
+			// même découpe sur l'autre face (vue de derrière) et sur les tranches
+			ex.face(p, p == front ? 'B' : 'F', (x, y) -> y == 0 && (x < 3 || x > 8) || y == 1 && (x == 0 || x == 11) ? '.' : (y <= 1 ? 'f' : 'c'));
+			ex.face(p, 'R', (x, y) -> y <= 1 ? '.' : (y == h - 1 ? 'c' : 'F'));
+			ex.face(p, 'L', (x, y) -> y <= 1 ? '.' : (y == h - 1 ? 'c' : 'F'));
+			ex.face(p, 'T', (x, y) -> x < 3 || x > 8 ? '.' : 'F');
+			ex.face(p, 'D', (x, y) -> 'c');
+		}
+		ex.face(back, 'B',
+				"...FfFFfF...",
+				".FFCCOCCOFf.",
+				"FCOCCCCOCCCF",
+				"FCCCOCCCCOCF",
+				"FCCCCCCCCCCF",
+				"cCCcCCCCcCCc");
+		Part side = new Part(0, 74, 1, 3, 9);
+		ex.all(side, (x, y) -> y == 0 ? 'F' : (y == 2 ? 'c' : 'C'));
+
+		// ---- cheveux : longue masse derrière (bas en mèches), mèches sur les côtés
+		Part hairBack = new Part(90, 60, 9, 9, 1), lock = new Part(110, 60, 1, 8, 4);
+		ex.face(hairBack, 'B', (x, y) -> y == 8 && x % 3 == 1 ? '.'
+				: (y >= 7 ? ((x + y) % 2 == 0 ? 'b' : 'x') : ((x * 2 + y) % 5 == 0 ? 'i' : (x % 3 == 0 ? 'b' : 'B'))));
+		ex.face(hairBack, 'F', (x, y) -> y == 8 && x % 3 == 1 ? '.' : 'x');
+		for (char f : "RLTD".toCharArray()) ex.face(hairBack, f, (x, y) -> f == 'T' ? 'B' : 'b');
+		ex.all(lock, (x, y) -> y == 7 ? 'x' : ((x + y) % 4 == 0 ? 'i' : (x % 2 == 0 ? 'B' : 'b')));
+		ex.face(lock, 'L', (x, y) -> 'x');
+
+		// ---- nez rond (demi-échelle) : rouge vif, reflet en haut à droite du personnage, ombre en bas
+		Part n1 = new Part(22, 74, 6, 4, 4), n2 = new Part(44, 74, 4, 6, 4), n3 = new Part(62, 74, 4, 4, 2);
+		for (Part p : new Part[] {n1, n2, n3}) ex.all(p, (x, y) -> y >= p.h() - 1 ? 'm' : (x <= 1 && y <= 1 ? 'n' : 'N'));
+
+		// ---- ceinture verte nouée sur la hanche gauche
+		Part sash = new Part(76, 74, 8, 2, 4), tail = new Part(102, 74, 2, 6, 1), knot = new Part(110, 74, 2, 2, 1);
+		ex.all(sash, (x, y) -> y == 0 ? 'u' : (x % 3 == 0 ? 'v' : 'V'));
+		ex.all(tail, (x, y) -> y == 5 ? 'v' : (x == 0 ? 'u' : 'V'));
+		ex.all(knot, (x, y) -> x == 0 && y == 0 ? 'u' : 'V');
+
+		// ---- couteaux (demi-échelle) : lame, garde, manche
+		Part blade = new Part(0, 88, 1, 2, 10), handle = new Part(24, 88, 2, 2, 4), guard = new Part(38, 88, 3, 3, 1);
+		ex.all(blade, (x, y) -> y == 1 ? 'A' : 'a');
+		ex.all(handle, (x, y) -> (x + y) % 3 == 0 ? 'x' : 'k');
+		ex.face(handle, 'R', (x, y) -> 'k');
+		ex.all(guard, (x, y) -> x == 1 && y == 1 ? 'Y' : 'g');
+		ex.noise(2);
+		ex.write("buggy_extras");
+
+		List<Shot> shots = new ArrayList<>();
+		coatShots(shots, coat);
+		for (boolean bk : new boolean[] {false, true}) {
+			shots.add(new Shot(crown, bk ? 'B' : 'F', 4, -4, false, bk));
+		}
+		shots.add(new Shot(front, 'F', 2, -7, false, false));
+		shots.add(new Shot(back, 'B', 2, -6, false, true));
+		shots.add(new Shot(hairBack, 'B', 4, 2, false, true));
+		shots.add(new Shot(n3, 'F', 6, 4, false, false));
+		shots.add(new Shot(sash, 'F', 4, 17, false, false));
+		shots.add(new Shot(tail, 'F', 10, 18, false, false));
+		m.preview("buggy", ex, shots);
+		buggyEgg();
+		buggyBall();
+	}
+
+	/** Boulet Baggy (objet, 16 x 16) : boulet de fonte, pavillon de Baggy (crâne au nez rouge), mèche allumée. */
+	static void buggyBall() throws Exception {
+		String[] rows = {
+				"..........y.....",
+				".........yOy....",
+				"..........f.....",
+				".........ff.....",
+				".....KKKfKK.....",
+				"....KhhKKKKK....",
+				"...KhhKKKKKKK...",
+				"...KhKKWWWWKKd..",
+				"..KKKKWKWWKWKKd.",
+				"..KKKKWWRRWWKKd.",
+				"..KKKKKWWWWKKdd.",
+				"..KKKKWKWWKWKdd.",
+				"...KKKKKKKKKddd.",
+				"...dKKKKKKKddd..",
+				".....dddddddd...",
+				"................"};
+		java.util.Map<Character, Integer> pal = java.util.Map.of('K', 0x2E2E36, 'h', 0x6E6E7C, 'd', 0x16161C, 'W', 0xF0ECE0,
+				'R', 0xE0242C, 'f', 0x6A4630, 'y', 0xFFE45A, 'O', 0xFF8A2A);
+		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+			Integer c = pal.get(rows[y].charAt(x));
+			if (c != null) img.setRGB(x, y, 0xFF000000 | c);
+		}
+		ImageIO.write(img, "png", new File(ITEMS + "boulet_baggy.png"));
+	}
+
+	/** Oeuf d'apparition de Baggy (32 x 32) : orange de sa cape, taches bleu clair de ses cheveux, son gros nez rouge. */
+	static void buggyEgg() throws Exception {
+		int n = 32;
+		BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+		double cx = 15.5, cy = 17.0, ry = 14.6;
+		java.util.function.BiPredicate<Integer, Integer> in = (x, y) -> {
+			double t = (y + 0.5 - cy) / ry;
+			double rx = 10.6 + 1.6 * t;   // plus étroit en haut
+			return Math.abs(t) <= 1 && Math.pow((x + 0.5 - cx) / rx, 2) + t * t <= 1;
+		};
+		double[][] spots = {{10, 8, 2.2}, {21, 11, 1.8}, {8, 20, 2.0}, {23, 23, 2.3}, {15, 27, 1.6}, {18, 5, 1.3}};
+		for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+			if (!in.test(x, y)) continue;
+			boolean edge = !in.test(x - 1, y) || !in.test(x + 1, y) || !in.test(x, y - 1) || !in.test(x, y + 1);
+			int c = 0xEE7A1E;
+			for (double[] s : spots) if (Math.hypot(x + 0.5 - s[0], y + 0.5 - s[1]) < s[2]) c = 0x6AB4E8;
+			double nd = Math.hypot(x + 0.5 - 15.5, y + 0.5 - 17.5);
+			if (nd < 4.2) c = nd > 3.3 ? 0xA8141C : 0xE0242C;
+			if (Math.hypot(x + 0.5 - 14.2, y + 0.5 - 16.0) < 1.2) c = 0xFF8A80;
+			double lx = (x + 0.5 - cx) / 11.0, ly = (y + 0.5 - cy) / ry;
+			if (edge) c = shade(c, 0.55F);
+			else if (lx + ly > 0.75) c = shade(c, 0.8F);
+			else if (Math.hypot(lx + 0.45, ly + 0.5) < 0.18) c = shade(c, 1.3F);
+			img.setRGB(x, y, 0xFF000000 | c);
+		}
+		ImageIO.write(img, "png", new File(ITEMS + "buggy_spawn_egg.png"));
 	}
 }

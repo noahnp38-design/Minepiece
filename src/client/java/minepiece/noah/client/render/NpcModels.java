@@ -19,6 +19,9 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
  * vers l'avant (-z).
  */
 public final class NpcModels {
+	/** Échelle de Baggy (aussi utilisée par BuggyEntity pour régler la portée de ses membres volants). */
+	public static final float BUGGY_SCALE = minepiece.noah.boss.buggy.BuggyEntity.SCALE;
+
 	/** Comment le personnage se bat (voir NpcRenderer.Model). */
 	public enum Style { CHOP, THRUST, SLASH, PUNCH, NONE }
 
@@ -43,7 +46,8 @@ public final class NpcModels {
 	public static final Look SMOKER = new Look("smoker", 1.12F, 0.6F, Style.PUNCH, 0.9F, 0.0F, false, NpcModels::smoker);
 	public static final Look TASHIGI = new Look("tashigi", 0.95F, 0.5F, Style.SLASH, 0.9F, 0.35F, false, NpcModels::tashigi);
 	public static final Look MAKINO = new Look("makino", 0.95F, 0.5F, Style.NONE, 0.35F, 0.0F, false, NpcModels::makino);
-	public static final Look[] ALL = {ALVIDA, ARLONG, KRIEG, SMOKER, TASHIGI, MAKINO};
+	public static final Look BUGGY = new Look("buggy", BUGGY_SCALE, 0.55F, Style.THRUST, 0.8F, 0.3F, false, NpcModels::buggy);
+	public static final Look[] ALL = {ALVIDA, ARLONG, KRIEG, SMOKER, TASHIGI, MAKINO, BUGGY};
 
 	private NpcModels() {}
 
@@ -299,6 +303,58 @@ public final class NpcModels {
 		body.addOrReplaceChild("apron", CubeListBuilder.create()
 				.texOffs(72, 84).addBox(-3.0F, 0.0F, -0.5F, 6.0F, 10.0F, 1.0F),
 				PartPose.offsetAndRotation(0.0F, -2.0F, -3.1F, -0.18F, 0.0F, 0.0F));
+		return done(mesh);
+	}
+
+	// ------------------------------------------------------------------ Baggy le Clown
+	/**
+	 * Chapeau de capitaine (calotte, pan avant relevé à son pavillon, pan arrière, côtés), longs cheveux bleus derrière
+	 * et sur les côtés, gros nez rond (demi-échelle), cape à col de fourrure et épaulettes, ceinture nouée sur la
+	 * hanche gauche, trois couteaux entre les doigts de la main droite (demi-échelle, en éventail).
+	 * Toutes ces pièces sont accrochées aux membres : elles suivent les morceaux du corps quand il se sépare (Bara Bara).
+	 */
+	static LayerDefinition buggy() {
+		MeshDefinition mesh = SkinMesh.skeleton();
+		SkinMesh.coat(mesh, new SkinMesh.Coat(16, 12, 9, 8, 12, 4, 0.35F));
+		PartDefinition root = mesh.getRoot();
+		PartDefinition head = root.getChild("head");
+		PartDefinition hat = head.addOrReplaceChild("hat", CubeListBuilder.create()
+				.texOffs(0, 60).addBox(-4.0F, -12.0F, -4.0F, 8.0F, 4.0F, 8.0F, new CubeDeformation(0.4F))
+				.texOffs(0, 74).addBox(-6.0F, -11.0F, -4.5F, 1.0F, 3.0F, 9.0F)
+				.texOffs(0, 74).mirror().addBox(5.0F, -11.0F, -4.5F, 1.0F, 3.0F, 9.0F), PartPose.ZERO);
+		hat.addOrReplaceChild("hat_front", CubeListBuilder.create()
+				.texOffs(34, 60).addBox(-6.0F, -7.0F, -0.5F, 12.0F, 7.0F, 1.0F),
+				PartPose.offsetAndRotation(0.0F, -8.2F, -4.8F, -0.26F, 0.0F, 0.0F));
+		hat.addOrReplaceChild("hat_back", CubeListBuilder.create()
+				.texOffs(62, 60).addBox(-6.0F, -6.0F, -0.5F, 12.0F, 6.0F, 1.0F),
+				PartPose.offsetAndRotation(0.0F, -8.2F, 4.8F, 0.26F, 0.0F, 0.0F));
+		head.addOrReplaceChild("hair", CubeListBuilder.create()
+				.texOffs(90, 60).addBox(-4.5F, -6.0F, 4.0F, 9.0F, 9.0F, 1.0F)
+				.texOffs(110, 60).addBox(-5.0F, -6.0F, -1.0F, 1.0F, 8.0F, 4.0F)
+				.texOffs(110, 60).mirror().addBox(4.0F, -6.0F, -1.0F, 1.0F, 8.0F, 4.0F), PartPose.ZERO);
+		head.addOrReplaceChild("nose", CubeListBuilder.create()
+				.texOffs(22, 74).addBox(-3.0F, -2.0F, -4.0F, 6.0F, 4.0F, 4.0F)
+				.texOffs(44, 74).addBox(-2.0F, -3.0F, -4.0F, 4.0F, 6.0F, 4.0F)
+				.texOffs(62, 74).addBox(-2.0F, -2.0F, -5.0F, 4.0F, 4.0F, 2.0F),
+				PartPose.offset(0.0F, -3.3F, -4.0F).withScale(0.5F));
+		PartDefinition body = root.getChild("body");
+		body.addOrReplaceChild("sash", CubeListBuilder.create()
+				.texOffs(76, 74).addBox(-4.0F, -3.0F, -2.0F, 8.0F, 2.0F, 4.0F, new CubeDeformation(0.4F))
+				.texOffs(110, 74).addBox(2.0F, -3.4F, -3.0F, 2.0F, 2.0F, 1.0F, new CubeDeformation(0.1F)), PartPose.ZERO);
+		body.addOrReplaceChild("sash_tail", CubeListBuilder.create()
+				.texOffs(102, 74).addBox(-1.0F, 0.0F, -0.5F, 2.0F, 6.0F, 1.0F),
+				PartPose.offsetAndRotation(3.0F, -1.8F, -2.8F, -0.05F, 0.0F, -0.1F));
+		// couteaux : manche dans le poing, garde, lame vers l'avant ; trois, en éventail
+		PartDefinition knives = root.getChild("right_arm").addOrReplaceChild("weapon", CubeListBuilder.create(),
+				PartPose.offset(-1.0F, 9.6F, -0.5F).withScale(0.5F));
+		float[] fan = {-0.32F, 0.0F, 0.32F};
+		for (int i = 0; i < 3; i++) {
+			knives.addOrReplaceChild("knife" + i, CubeListBuilder.create()
+					.texOffs(24, 88).addBox(-1.0F, -1.0F, -2.0F, 2.0F, 2.0F, 4.0F)
+					.texOffs(38, 88).addBox(-1.5F, -1.5F, -3.0F, 3.0F, 3.0F, 1.0F)
+					.texOffs(0, 88).addBox(-0.5F, -1.0F, -13.0F, 1.0F, 2.0F, 10.0F),
+					PartPose.offsetAndRotation((i - 1) * 1.6F, 0.0F, 0.0F, 0.0F, fan[i], 0.0F));
+		}
 		return done(mesh);
 	}
 }

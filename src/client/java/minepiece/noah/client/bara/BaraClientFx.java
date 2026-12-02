@@ -8,11 +8,13 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
+import minepiece.noah.boss.buggy.BuggyEntity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Effets du Bara Bara no Mi, côté client, pour tous les joueurs visibles (multijoueur compris) : traînées de vitesse et
+ * Effets du Bara Bara no Mi, côté client, pour tous les joueurs visibles (multijoueur compris) et pour Baggy : traînées de vitesse et
  * petites spirales rouges et orangées derrière les morceaux en mouvement, étincelles des « roues » de la Bara Bara Car,
  * anneaux de la Tornade. Les positions viennent de la même animation que le modèle (BaraAnim) : les effets suivent
  * exactement les vrais membres. Rien n'est créé côté serveur : aucune entité, aucun coût réseau.
@@ -31,14 +33,19 @@ public final class BaraClientFx {
 			for (Player p : level.players()) {
 				if (p.distanceToSqr(mc.player) > 80 * 80) continue;
 				BaraState s = p.getAttached(ModAttachments.BARA);
-				if (s != null) tick(level, p, s);
+				if (s != null) tick(level, p, s, BaraAnim.PX);
+			}
+			// Baggy le Clown (PNJ) : mêmes techniques, sur son modèle à lui
+			for (BuggyEntity b : level.getEntitiesOfClass(BuggyEntity.class, mc.player.getBoundingBox().inflate(64.0))) {
+				BaraState s = b.getAttached(ModAttachments.BARA);
+				if (s != null) tick(level, b, s, 16.0F / BuggyEntity.SCALE);
 			}
 		});
 	}
 
-	private static void tick(ClientLevel level, Player p, BaraState s) {
+	private static void tick(ClientLevel level, LivingEntity p, BaraState s, float px) {
 		float body = p.yBodyRot;
-		BaraAnim.View v = BaraAnim.view(p, s, 0.0F, body);
+		BaraAnim.View v = BaraAnim.view(p, s, 0.0F, body, px);
 		BaraAnim.Pose pose = BaraAnim.compute(v);
 		Vec3 feet = p.position();
 		var rnd = level.getRandom();
@@ -46,27 +53,27 @@ public final class BaraClientFx {
 		switch (s.action()) {
 			case BaraState.ROCKET -> {
 				if (t >= BaraState.ROCKET_LAUNCH - 1 && t <= BaraState.ROCKET_LENGTH - 2) {
-					Vec3 f = feet.add(BaraAnim.toWorld(BaraAnim.fist(pose, BaraAnim.RARM, 0, 0), body));
+					Vec3 f = feet.add(BaraAnim.toWorld(BaraAnim.fist(pose, BaraAnim.RARM, 0, 0), body, px));
 					spiral(level, f, t, 2);
 					level.addParticle(TRAIL, f.x, f.y, f.z, 0, 0, 0);
 				}
-				if (t < 3) jointBurst(level, feet.add(BaraAnim.toWorld(pose.pivot(BaraAnim.RARM), body)), rnd.nextInt(2) + 1);
+				if (t < 3) jointBurst(level, feet.add(BaraAnim.toWorld(pose.pivot(BaraAnim.RARM), body, px)), rnd.nextInt(2) + 1);
 			}
 			case BaraState.BARRAGE, BaraState.FESTIVAL -> {
 				for (int arm : new int[] {BaraAnim.RARM, BaraAnim.LARM}) {
-					Vec3 f = feet.add(BaraAnim.toWorld(BaraAnim.fist(pose, arm, 0, 0), body));
+					Vec3 f = feet.add(BaraAnim.toWorld(BaraAnim.fist(pose, arm, 0, 0), body, px));
 					level.addParticle(TRAIL, f.x, f.y, f.z, 0, 0, 0);
 					if (((int) t) % 2 == 0) spiral(level, f, t, 1);
 				}
 				if (s.action() == BaraState.FESTIVAL) {
-					Vec3 h = feet.add(BaraAnim.toWorld(pose.pivot(BaraAnim.HEAD).add(0, -4, 0), body));
+					Vec3 h = feet.add(BaraAnim.toWorld(pose.pivot(BaraAnim.HEAD).add(0, -4, 0), body, px));
 					level.addParticle(TRAIL, h.x, h.y, h.z, 0, 0, 0);
 				}
 			}
 			case BaraState.SCATTER -> {
 				if (rnd.nextInt(4) == 0) {
 					for (int part : new int[] {BaraAnim.HEAD, BaraAnim.RARM, BaraAnim.LARM}) {
-						Vec3 j = feet.add(BaraAnim.toWorld(pose.pivot(part), body));
+						Vec3 j = feet.add(BaraAnim.toWorld(pose.pivot(part), body, px));
 						level.addParticle(rnd.nextBoolean() ? RED : ORANGE, j.x, j.y, j.z, 0, 0.01, 0);
 					}
 				}
@@ -81,7 +88,7 @@ public final class BaraClientFx {
 			case BaraState.CAR -> {
 				if (t > 8 && t < 48) {
 					for (int leg : new int[] {BaraAnim.RLEG, BaraAnim.LLEG}) {
-						Vec3 w = feet.add(BaraAnim.toWorld(pose.pivot(leg), body));
+						Vec3 w = feet.add(BaraAnim.toWorld(pose.pivot(leg), body, px));
 						level.addParticle(ParticleTypes.CLOUD, w.x, feet.y + 0.1, w.z, 0, 0.02, 0);
 						if (rnd.nextInt(3) == 0) level.addParticle(ParticleTypes.CRIT, w.x, feet.y + 0.15, w.z, 0, 0.1, 0);
 					}
@@ -90,7 +97,7 @@ public final class BaraClientFx {
 			case BaraState.TORNADO -> {
 				for (int part = 0; part < 6; part++) {
 					if (part == BaraAnim.BODY) continue;
-					Vec3 w = feet.add(BaraAnim.toWorld(pose.pivot(part), body));
+					Vec3 w = feet.add(BaraAnim.toWorld(pose.pivot(part), body, px));
 					level.addParticle(TRAIL, w.x, w.y, w.z, 0, 0, 0);
 					if (((int) t + part) % 3 == 0) level.addParticle(rnd.nextBoolean() ? RED : ORANGE, w.x, w.y, w.z, 0, 0.02, 0);
 				}

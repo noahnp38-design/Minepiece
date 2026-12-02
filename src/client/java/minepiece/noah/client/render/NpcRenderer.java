@@ -11,11 +11,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * Rendu commun des PNJ d'East Blue (Alvida, Arlong, Don Krieg, Smoker, Tashigi, Makino) : skin Minecraft 64 x 64,
+ * Rendu commun des PNJ d'East Blue (Alvida, Arlong, Don Krieg, Smoker, Tashigi, Makino, Baggy) : skin Minecraft 64 x 64,
  * accessoires 3D (SkinExtrasLayer, géométrie NpcModels), échelle propre à chaque personnage.
  * Animations : marche, respiration, regard, cape qui flotte, arme portée devant et attaque selon le style
  * (CHOP : arme levée derrière la tête puis abattue ; THRUST : bras tiré en arrière puis coup d'estoc ;
  * SLASH : grand revers horizontal ; PUNCH : bras armé puis coup de poing ; NONE : mains calmes, pas d'attaque).
+ * Baggy (Bara Bara no Mi) : ses membres se détachent comme ceux du joueur (BaraAnim, à l'échelle du PNJ) ; les
+ * accessoires sont accrochés aux membres et les suivent.
  */
 public class NpcRenderer extends MobRenderer<NpcEntity, NpcRenderer.State, NpcRenderer.Model> {
 	private final NpcModels.Look look;
@@ -44,6 +46,10 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcRenderer.State, NpcRe
 	public void extractRenderState(NpcEntity entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
 		state.attack = entity.getSwingAnimation(partialTick);
+		// Bara Bara no Mi (Baggy) : technique en cours, mêmes animations que pour le joueur, à l'échelle du PNJ
+		minepiece.noah.ability.bara.BaraState bara = entity.getAttached(minepiece.noah.data.ModAttachments.BARA);
+		state.bara = bara == null ? null
+				: minepiece.noah.client.bara.BaraAnim.view(entity, bara, partialTick, state.bodyRot, 16.0F / this.look.scale());
 	}
 
 	@Override
@@ -53,6 +59,8 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcRenderer.State, NpcRe
 
 	public static class State extends LivingEntityRenderState {
 		public float attack;
+		/** Corps morcelé (Bara Bara no Mi), ou null. */
+		public minepiece.noah.client.bara.BaraAnim.View bara;
 	}
 
 	public static class Model extends SkinMesh.Model<State> {
@@ -136,6 +144,11 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcRenderer.State, NpcRe
 			this.swingCape(s, 0.0F);
 			this.twist(twist);
 			this.lean(lean, 0.0F);
+			// membres détachés (Bara Bara no Mi) : en dernier, c'est cette pose qui décide
+			if (s.bara != null) {
+				minepiece.noah.client.bara.BaraPose.apply(new ModelPart[] {this.head, this.body, this.rightArm, this.leftArm, this.rightLeg,
+						this.leftLeg}, minepiece.noah.client.bara.BaraAnim.compute(s.bara));
+			}
 		}
 	}
 }

@@ -19,10 +19,14 @@ public final class BaraAnim {
 	public static final int HEAD = 0, BODY = 1, RARM = 2, LARM = 3, RLEG = 4, LLEG = 5;
 	/** Pivots de repos de PlayerModel. */
 	static final float[][] REST = {{0, 0, 0}, {0, 0, 0}, {-5, 2, 0}, {5, 2, 0}, {-1.9F, 12, 0}, {1.9F, 12, 0}};
-	private static final float PX = 16.0F / 0.9375F;   // pixels de modèle par bloc (le joueur est dessiné à 0,9375)
+	/** Pixels de modèle par bloc pour le joueur (dessiné à 0,9375). Un PNJ dessiné à l'échelle s : 16 / s. */
+	public static final float PX = 16.0F / 0.9375F;
 
-	/** Ce que le rendu doit savoir : technique, temps, visée relative au corps, distance, décalage des pieds (px). */
-	public record View(int action, float t, float aimYaw, float aimPitch, float dist, float legX, float legY, float legZ, float age) {}
+	/**
+	 * Ce que le rendu doit savoir : technique, temps, visée relative au corps, distance, décalage des pieds (px), et
+	 * pixels de modèle par bloc (px) pour convertir les distances.
+	 */
+	public record View(int action, float t, float aimYaw, float aimPitch, float dist, float legX, float legY, float legZ, float age, float px) {}
 
 	/** Pose calculée : décalage des pivots (px) et rotations ajoutées ou imposées, par membre. */
 	public static final class Pose {
@@ -59,30 +63,43 @@ public final class BaraAnim {
 	private BaraAnim() {}
 
 	public static View view(Entity e, BaraState s, float partial, float bodyRot) {
+		return view(e, s, partial, bodyRot, PX);
+	}
+
+	/** Même chose pour un modèle dessiné avec px pixels par bloc (PNJ : Baggy). */
+	public static View view(Entity e, BaraState s, float partial, float bodyRot, float px) {
 		float t = (float) (e.level().getGameTime() - s.start()) + partial;
 		float aimYaw = Mth.wrapDegrees(s.yaw() - bodyRot) * Mth.DEG_TO_RAD;
 		float lx = 0, ly = 0, lz = 0;
 		if (s.action() == BaraState.SCATTER) {
 			double x = Mth.lerp(partial, e.xo, e.getX()), y = Mth.lerp(partial, e.yo, e.getY()), z = Mth.lerp(partial, e.zo, e.getZ());
-			Vec3 m = toModel(s.ax() - x, s.ay() - y, s.az() - z, bodyRot);
+			Vec3 m = toModel(s.ax() - x, s.ay() - y, s.az() - z, bodyRot, px);
 			lx = (float) m.x;
 			ly = (float) m.y;
 			lz = (float) m.z;
 		}
-		return new View(s.action(), t, aimYaw, s.pitch() * Mth.DEG_TO_RAD, s.dist(), lx, ly, lz, e.tickCount + partial);
+		return new View(s.action(), t, aimYaw, s.pitch() * Mth.DEG_TO_RAD, s.dist(), lx, ly, lz, e.tickCount + partial, px);
 	}
 
 	/** Décalage monde (blocs) -> décalage dans le modèle (px). */
 	public static Vec3 toModel(double dx, double dy, double dz, float bodyRot) {
+		return toModel(dx, dy, dz, bodyRot, PX);
+	}
+
+	public static Vec3 toModel(double dx, double dy, double dz, float bodyRot, float px) {
 		double a = Math.toRadians(180.0 - bodyRot);
 		double x = dx * Math.cos(a) - dz * Math.sin(a);
 		double z = dx * Math.sin(a) + dz * Math.cos(a);
-		return new Vec3(-x * PX, -dy * PX, z * PX);
+		return new Vec3(-x * px, -dy * px, z * px);
 	}
 
 	/** Point du modèle (px) -> position dans le monde, depuis les pieds du joueur. */
 	public static Vec3 toWorld(Vec3 m, float bodyRot) {
-		double x = -m.x / PX, y = (24.0 - m.y) / PX, z = m.z / PX;
+		return toWorld(m, bodyRot, PX);
+	}
+
+	public static Vec3 toWorld(Vec3 m, float bodyRot, float px) {
+		double x = -m.x / px, y = (24.0 - m.y) / px, z = m.z / px;
 		double a = Math.toRadians(180.0 - bodyRot);
 		return new Vec3(x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a));
 	}
@@ -118,8 +135,8 @@ public final class BaraAnim {
 				float ry = v.aimYaw();
 				float d;
 				if (t < BaraState.ROCKET_LAUNCH) d = 3.0F * ease(t / BaraState.ROCKET_LAUNCH);
-				else if (t < BaraState.ROCKET_REACH) d = 3.0F + (v.dist() * PX - 3.0F) * ease((t - BaraState.ROCKET_LAUNCH) / (BaraState.ROCKET_REACH - BaraState.ROCKET_LAUNCH));
-				else d = v.dist() * PX * (1.0F - ease((t - BaraState.ROCKET_REACH) / (BaraState.ROCKET_LENGTH - BaraState.ROCKET_REACH)));
+				else if (t < BaraState.ROCKET_REACH) d = 3.0F + (v.dist() * v.px() - 3.0F) * ease((t - BaraState.ROCKET_LAUNCH) / (BaraState.ROCKET_REACH - BaraState.ROCKET_LAUNCH));
+				else d = v.dist() * v.px() * (1.0F - ease((t - BaraState.ROCKET_REACH) / (BaraState.ROCKET_LENGTH - BaraState.ROCKET_REACH)));
 				float k = window(t, 0, 3, BaraState.ROCKET_LENGTH - 3, BaraState.ROCKET_LENGTH);
 				Vec3 dir = armDir(rx, ry);
 				p.move(RARM, (float) dir.x * d, (float) dir.y * d, (float) dir.z * d);
@@ -128,7 +145,7 @@ public final class BaraAnim {
 			case BaraState.BARRAGE -> {
 				// les deux bras tournent autour du joueur à hauteur de poitrine
 				float k = window(t, 0, 8, 52, 60);
-				float r = v.dist() * PX * k;
+				float r = v.dist() * v.px() * k;
 				for (int side = 0; side < 2; side++) {
 					float th = t * 0.55F + side * Mth.PI;
 					float h = 2.0F + Mth.sin(t * 0.3F + side * 2.0F) * 3.0F;
@@ -156,7 +173,7 @@ public final class BaraAnim {
 			}
 			case BaraState.FESTIVAL -> {
 				float k = window(t, 0, 10, 60, 70);
-				float r = Math.max(6.0F, v.dist() * PX) * k;
+				float r = Math.max(6.0F, v.dist() * v.px()) * k;
 				float thH = t * 0.42F;
 				p.place(HEAD, Mth.cos(thH) * r, -8.0F + Mth.sin(t * 0.25F) * 3.0F, Mth.sin(thH) * r, k);
 				p.rot[HEAD][1] += t * 0.35F * k;
@@ -191,7 +208,7 @@ public final class BaraAnim {
 			case BaraState.TORNADO -> {
 				// tout le corps tourbillonne en trois anneaux autour du torse, qui flotte au centre
 				float k = window(t, 0, 15, 105, 120);
-				float R = Math.max(10.0F, v.dist() * PX);
+				float R = Math.max(10.0F, v.dist() * v.px());
 				float thH = t * 0.38F, thA = t * 0.52F, thL = -t * 0.66F;
 				p.place(HEAD, Mth.cos(thH) * R * 0.5F, -16.0F, Mth.sin(thH) * R * 0.5F, k);
 				p.place(RARM, Mth.cos(thA) * R * 0.75F, -2.0F, Mth.sin(thA) * R * 0.75F, k);

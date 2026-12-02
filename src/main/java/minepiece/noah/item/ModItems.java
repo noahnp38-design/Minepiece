@@ -162,6 +162,13 @@ public final class ModItems {
 	public static final Item MAKINO_SPAWN_EGG = register("makino_spawn_egg",
 			net.minecraft.world.item.SpawnEggItem::new,
 			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MAKINO));
+	public static final Item BUGGY_SPAWN_EGG = register("buggy_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.BUGGY));
+
+	/** Boulet Baggy : se lance et explose à l'impact sans casser de blocs (lâché par Baggy le Clown). */
+	public static final Item BOULET_BAGGY = register("boulet_baggy", minepiece.noah.boss.buggy.BuggyBallItem::new,
+			new Item.Properties().stacksTo(16));
 
 	/** Pistolet à silex de la Marine (modèle Blockbench : acier, noyer, bleu et or). Arme des Marines tireurs. */
 	public static final Item PISTOLET_SILEX_MARINE = register("pistolet_silex_marine", Item::new,
