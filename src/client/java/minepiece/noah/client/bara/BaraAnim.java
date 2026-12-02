@@ -22,7 +22,13 @@ public final class BaraAnim {
 	private static final float PX = 16.0F / 0.9375F;   // pixels de modèle par bloc (le joueur est dessiné à 0,9375)
 
 	/** Ce que le rendu doit savoir : technique, temps, visée relative au corps, distance, décalage des pieds (px). */
-	public record View(int action, float t, float aimYaw, float aimPitch, float dist, float legX, float legY, float legZ, float age) {}
+	public record View(int action, float t, float aimYaw, float aimPitch, float dist, float legX, float legY, float legZ, float age,
+			boolean scattered) {
+		/** Même vue, à un autre moment (traînées : l'animation est rejouée dans le passé). */
+		public View at(float t2, float age2) {
+			return new View(action, t2, aimYaw, aimPitch, dist, legX, legY, legZ, age2, scattered);
+		}
+	}
 
 	/** Pose calculée : décalage des pivots (px) et rotations ajoutées ou imposées, par membre. */
 	public static final class Pose {
@@ -62,14 +68,14 @@ public final class BaraAnim {
 		float t = (float) (e.level().getGameTime() - s.start()) + partial;
 		float aimYaw = Mth.wrapDegrees(s.yaw() - bodyRot) * Mth.DEG_TO_RAD;
 		float lx = 0, ly = 0, lz = 0;
-		if (s.action() == BaraState.SCATTER) {
+		if (s.legsAnchored()) {
 			double x = Mth.lerp(partial, e.xo, e.getX()), y = Mth.lerp(partial, e.yo, e.getY()), z = Mth.lerp(partial, e.zo, e.getZ());
 			Vec3 m = toModel(s.ax() - x, s.ay() - y, s.az() - z, bodyRot);
 			lx = (float) m.x;
 			ly = (float) m.y;
 			lz = (float) m.z;
 		}
-		return new View(s.action(), t, aimYaw, s.pitch() * Mth.DEG_TO_RAD, s.dist(), lx, ly, lz, e.tickCount + partial);
+		return new View(s.action(), t, aimYaw, s.pitch() * Mth.DEG_TO_RAD, s.dist(), lx, ly, lz, e.tickCount + partial, s.scattered());
 	}
 
 	/** Décalage monde (blocs) -> décalage dans le modèle (px). */
@@ -220,7 +226,35 @@ public final class BaraAnim {
 			}
 			default -> {}
 		}
+		if (v.scattered()) floating(p, v);
 		return p;
+	}
+
+	/**
+	 * Poing fusée ou Festival lancé PENDANT le Corps morcelé : les jambes restent au sol, à l'ancre ; le torse flotte, et la
+	 * tête (et l'autre bras pendant le Poing fusée) continuent de flotter comme pendant le Corps morcelé.
+	 */
+	private static void floating(Pose p, View v) {
+		float age = v.age();
+		for (int leg : new int[] {RLEG, LLEG}) {
+			p.off[leg][0] = v.legX();
+			p.off[leg][1] = v.legY();
+			p.off[leg][2] = v.legZ();
+			p.setRot[leg] = false;
+			p.rot[leg][0] = 0;
+			p.rot[leg][1] = 0;
+			p.rot[leg][2] = 0;
+		}
+		p.move(BODY, 0, -3.5F + Mth.sin(age * 0.13F + 1.0F) * 0.8F, 0);
+		float free = v.action() == BaraState.FESTIVAL
+				? 1.0F - window(v.t(), BaraState.FESTIVAL_ALL - 4, BaraState.FESTIVAL_ALL + 6, BaraState.FESTIVAL_END - 2, BaraState.FESTIVAL_LENGTH)
+				: 1.0F;
+		p.move(HEAD, Mth.sin(age * 0.11F) * 1.5F * free, (-8.5F + Mth.sin(age * 0.17F) * 1.8F) * free, Mth.cos(age * 0.09F) * free);
+		p.rot[HEAD][2] += Mth.sin(age * 0.09F) * 0.3F * free;
+		if (v.action() == BaraState.ROCKET) {
+			p.move(LARM, 7.0F + Mth.sin(age * 0.18F + 1.0F) * 1.2F, -3.5F + Mth.sin(age * 0.16F + 4.0F) * 1.8F, Mth.cos(age * 0.14F + 1.0F) * 2.0F);
+			p.rot[LARM][2] -= 0.7F + Mth.sin(age * 0.11F + 2.0F) * 0.35F;
+		}
 	}
 
 	/** Bout du bras (poing) en px du modèle, pour les effets. */
@@ -228,6 +262,12 @@ public final class BaraAnim {
 		float rx = p.setRot[arm] ? p.abs[arm][0] : baseRx + p.rot[arm][0];
 		float ry = p.setRot[arm] ? p.abs[arm][1] : baseRy + p.rot[arm][1];
 		return p.pivot(arm).add(armDir(rx, ry).scale(10.0));
+	}
+
+	/** Poing fusée : 0..1, l'arme tenue dans la main qui part pivote dans l'axe du bras (estoc), puis revient. */
+	public static float thrust(View v) {
+		if (v.action() != BaraState.ROCKET) return 0.0F;
+		return window(v.t(), BaraState.ROCKET_LAUNCH - 3, BaraState.ROCKET_LAUNCH, BaraState.ROCKET_REACH + 4, BaraState.ROCKET_LENGTH - 1);
 	}
 
 	/** Hauteur de l'entonnoir de la Tornade (blocs). */

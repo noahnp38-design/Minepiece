@@ -1172,6 +1172,7 @@ public class MakeSwordModels {
 		SWORDS.put("wado_ichimonji", new String[] {"Wado_Ichimonji_ShookPiece.bbmodel", "Wado Ichimonji - Roronoa Zoro | ShookPiece"});
 		SWORDS.put("shisui", new String[] {"Shisui_ShookPiece.bbmodel", "Shisui - Roronoa Zoro | ShookPiece"});
 		SWORDS.put("sandai_kitetsu", new String[] {"Sandai_Kitetsu_ShookPiece.bbmodel", "Sandai Kitetsu - Roronoa Zoro | ShookPiece"});
+		SWORDS.put("marine_saber", new String[] {"Marine_Saber_ShookPiece.bbmodel", "Sabre de la Marine | ShookPiece"});   // tools/MakeMarineSaber.java
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */

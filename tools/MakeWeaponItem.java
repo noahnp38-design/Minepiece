@@ -46,7 +46,7 @@ public class MakeWeaponItem {
 			boolean yoru = nom.equals("yoru");
 			src = MakeSwordModels.bbmodel(nom);
 			G = MakeAce.rotZYX(0, 0, Math.toRadians(-90));
-			grip = yoru ? new double[] {0, -13.6, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
+			grip = yoru ? new double[] {0, -13.6, 0} : nom.equals("marine_saber") ? new double[] {0, -9.1, 0} : new double[] {0, -13.5, 0};   // milieu de la poignée
 			length = yoru ? 47.5 : 45.3;
 			handScale = yoru ? 1.2 : 1.0;                     // la grande épée de Mihawk
 		} else {

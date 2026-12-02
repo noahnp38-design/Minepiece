@@ -98,12 +98,13 @@ public class DokuVisualTest implements FabricClientGameTest {
 			ctx.getInput().pressKey(InputConstants.KEY_F1);
 			chloro(ctx, "doku_10_chloro_ball");
 			breath(ctx, "doku_11_souffle");
-			hydra(ctx, "doku_12_hydra");
+			hydra(ctx, "doku_12_hydra", 0.0);
+			hydraTwo(ctx);
 			demon(ctx);
 			// ---- 4. pendant le Venom Demon : les attaques passent au rouge
 			chloro(ctx, "doku_20_chloro_ball_rouge");
 			breath(ctx, "doku_21_souffle_rouge");
-			hydra(ctx, "doku_22_hydra_rouge");
+			hydra(ctx, "doku_22_hydra_rouge", 6.0);
 			// HUD rouge en vue normale
 			TestCamera.active = false;
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
@@ -115,7 +116,8 @@ public class DokuVisualTest implements FabricClientGameTest {
 			ctx.takeScreenshot(TestScreenshotOptions.of("doku_24_venom_demon_vue_de_dos"));
 			ctx.getInput().pressKey(InputConstants.KEY_F1);
 			// ---- 5. V : fin de la transformation
-			TestCamera.lookAt(cx + 3.0, cy + 3.6, cz + 9.0, cx, cy + 3.0, cz);
+			TestCamera.lookAt(cx + 3.0, cy + 6.5, cz + 21.0, cx, cy + 6.0, cz);
+			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 			ctx.waitTicks(4);
 			ctx.getInput().pressKey(InputConstants.KEY_V);
 			for (int i = 0; i < 4; i++) {
@@ -171,7 +173,7 @@ public class DokuVisualTest implements FabricClientGameTest {
 		TestCamera.lookAt(cx + 3.5, cy + 2.6, cz + 7.0, cx, cy + 0.3, cz + 11.0);
 		ctx.waitTicks(16);
 		ctx.takeScreenshot(TestScreenshotOptions.of(base + "_flaque"));
-		ctx.waitTicks(30);
+		ctx.waitTicks(12);
 		report(base);
 	}
 
@@ -195,17 +197,20 @@ public class DokuVisualTest implements FabricClientGameTest {
 		TestCamera.lookAt(cx - 6.0, cy + 3.5, cz + 2.0, cx, cy + 0.8, cz + 7.5);
 		ctx.waitTicks(4);
 		ctx.takeScreenshot(TestScreenshotOptions.of(base + "_nuage"));
-		ctx.waitTicks(60);
+		ctx.waitTicks(25);
 		report(base);
 	}
 
-	/** C Hydra : vraie touche C MAINTENUE (trois têtes sortent du dos), puis relâchée (elles mordent). */
-	private static void hydra(ClientGameTestContext ctx, String base) {
+	/**
+	 * C Hydra : vraie touche C MAINTENUE (trois têtes sortent du dos et se dressent très haut), puis relâchée (elles
+	 * mordent). up : hauteur en plus des têtes (Venom Demon), pour cadrer.
+	 */
+	private static void hydra(ClientGameTestContext ctx, String base, double up) {
 		targets(10.0, 3.0);
 		place(6.0F);
 		ctx.waitTicks(10);
 		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-		TestCamera.lookAt(cx + 2.2, cy + 3.2, cz + 5.0, cx, cy + 2.3, cz);
+		TestCamera.lookAt(cx + 22.0 + up, cy + 10.0 + up, cz + 18.0 + up, cx, cy + 8.0 + up * 0.8, cz - 1.0 - up * 0.6);
 		ctx.waitTicks(5);
 		ctx.getInput().holdKey(InputConstants.KEY_C);
 		int shot = 0;
@@ -213,11 +218,24 @@ public class DokuVisualTest implements FabricClientGameTest {
 			ctx.waitTicks(5);
 			ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_charge", shot++)));
 		}
-		// vue de dos (caméra du jeu) avec les trois têtes
-		TestCamera.lookAt(cx - 2.5, cy + 3.4, cz - 4.5, cx, cy + 2.4, cz + 2.0);
+		// gros plan sur une tête, vue de face, vue de dos, puis la caméra du jeu (troisième personne, derrière le joueur)
+		TestCamera.lookAt(cx + 14.0 + up * 0.5, cy + 13.0 + up, cz + 8.0, cx + 7.0 + up * 0.2, cy + 11.0 + up, cz - 1.0 - up * 0.8);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_gros_plan", shot++)));
+		TestCamera.lookAt(cx + 2.0, cy + 9.0 + up, cz + 24.0 + up, cx, cy + 9.0 + up * 0.9, cz);
+		ctx.waitTicks(3);
+		ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_face", shot++)));
+		TestCamera.lookAt(cx - 5.0, cy + 7.0 + up, cz - 22.0 - up, cx, cy + 8.0 + up * 0.8, cz + 1.0);
 		ctx.waitTicks(3);
 		ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_dos", shot++)));
-		TestCamera.lookAt(cx + 7.0, cy + 4.0, cz - 3.0, cx, cy + 2.0, cz + 6.0);
+		TestCamera.active = false;
+		ctx.waitTicks(3);
+		ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_camera_du_jeu", shot++)));
+		// le joueur de près : corps teinté de violet pendant l'attaque (rouge corail pendant le Venom Demon)
+		TestCamera.lookAt(cx + 1.6, cy + 1.9, cz + 4.2, cx, cy + 1.1, cz);
+		ctx.waitTicks(2);
+		ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_joueur", shot++)));
+		TestCamera.lookAt(cx + 24.0 + up, cy + 11.0 + up, cz - 4.0, cx, cy + 5.0 + up * 0.5, cz + 6.0);
 		ctx.waitTicks(2);
 		server.runCommand("tick rate 7");
 		ctx.waitTicks(2);
@@ -231,12 +249,39 @@ public class DokuVisualTest implements FabricClientGameTest {
 		report(base);
 	}
 
+	/** C Hydra relâchée tôt : deux têtes seulement (la 3e n'a pas eu le temps de sortir) ; le compteur s'affiche en jeu. */
+	private static void hydraTwo(ClientGameTestContext ctx) {
+		targets(10.0, 3.0);
+		place(6.0F);
+		ctx.waitTicks(10);
+		TestCamera.active = false;
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+		ctx.getInput().pressKey(InputConstants.KEY_F1);
+		ctx.waitTicks(4);
+		ctx.getInput().holdKey(InputConstants.KEY_C);
+		ctx.waitTicks(20);
+		ctx.takeScreenshot(TestScreenshotOptions.of("doku_12b_hydra_compteur"));
+		ctx.getInput().pressKey(InputConstants.KEY_F1);
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+		TestCamera.lookAt(cx + 24.0, cy + 11.0, cz - 4.0, cx, cy + 5.0, cz + 6.0);
+		ctx.waitTicks(1);
+		ctx.takeScreenshot(TestScreenshotOptions.of("doku_12b_hydra_deux_tetes_00"));
+		ctx.getInput().releaseKey(InputConstants.KEY_C);
+		for (int i = 1; i <= 8; i++) {
+			ctx.waitTicks(3);
+			ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "doku_12b_hydra_deux_tetes_%02d", i)));
+		}
+		ctx.waitTicks(40);
+		report("doku_12b_hydra_deux_tetes");
+	}
+
 	/** V Venom Demon : transformation (vraie touche V), puis vues de face, de côté et du joueur. */
 	private static void demon(ClientGameTestContext ctx) {
 		server.runCommand("kill @e[type=minecraft:vindicator]");
 		place(0.0F);
 		ctx.waitTicks(10);
-		TestCamera.lookAt(cx + 3.0, cy + 3.8, cz + 9.5, cx, cy + 3.2, cz);
+		TestCamera.lookAt(cx + 3.0, cy + 6.5, cz + 21.0, cx, cy + 6.0, cz);
+		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		ctx.waitTicks(5);
 		server.runCommand("tick rate 7");
 		ctx.waitTicks(2);
@@ -248,17 +293,35 @@ public class DokuVisualTest implements FabricClientGameTest {
 		server.runCommand("tick rate 20");
 		ctx.waitTicks(10);
 		server.runOnServer(s -> System.out.println("[DokuTest] apres V : demon = " + DokuAbilities.isDemon(player(s))));
-		TestCamera.lookAt(cx + 1.2, cy + 5.2, cz + 3.6, cx, cy + 4.9, cz - 0.6);
+		TestCamera.lookAt(cx + 2.0, cy + 9.6, cz + 8.0, cx, cy + 8.8, cz - 0.5);
 		ctx.waitTicks(4);
 		ctx.takeScreenshot(TestScreenshotOptions.of("doku_14_venom_demon_tete"));
-		TestCamera.lookAt(cx + 9.0, cy + 3.8, cz + 1.0, cx, cy + 3.2, cz - 0.5);
+		// le joueur pris dans le bas de la robe, son corps devenu poison brillant
+		TestCamera.lookAt(cx + 1.6, cy + 2.2, cz + 4.6, cx, cy + 1.2, cz);
+		ctx.waitTicks(4);
+		ctx.takeScreenshot(TestScreenshotOptions.of("doku_14_venom_demon_joueur"));
+		TestCamera.lookAt(cx + 21.0, cy + 6.5, cz + 1.0, cx, cy + 6.0, cz + 1.5);
 		ctx.waitTicks(4);
 		ctx.takeScreenshot(TestScreenshotOptions.of("doku_14_venom_demon_cote"));
 		for (int i = 0; i < 4; i++) {
-			TestCamera.lookAt(cx + 4.0 * Math.sin(i * 0.4), cy + 3.6, cz + 9.0 * Math.cos(i * 0.4), cx, cy + 3.3, cz);
+			TestCamera.lookAt(cx + 19.0 * Math.sin(i * 0.4), cy + 6.5, cz + 19.0 * Math.cos(i * 0.4), cx, cy + 6.0, cz);
 			ctx.waitTicks(6);
 			ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "doku_15_venom_demon_anim_%02d", i)));
 		}
+		// le démon frappe du poing à chaque Chloro Ball (vraie touche W = Z en AZERTY), vu de face
+		server.runOnServer(s -> FruitAbilities.resetCooldowns(player(s)));
+		TestCamera.lookAt(cx + 9.0, cy + 5.5, cz + 18.0, cx, cy + 5.0, cz);
+		ctx.waitTicks(3);
+		server.runCommand("tick rate 7");
+		ctx.waitTicks(2);
+		ctx.getInput().pressKey(InputConstants.KEY_Z);
+		for (int i = 0; i < 6; i++) {
+			ctx.waitTicks(3);
+			ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "doku_15_venom_demon_poing_%02d", i)));
+		}
+		server.runCommand("tick rate 20");
+		ctx.waitTicks(5);
+		server.runOnServer(s -> FruitAbilities.resetCooldowns(player(s)));
 		TestCamera.active = false;
 		ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 		ctx.waitTicks(4);

@@ -29,7 +29,9 @@ import org.joml.Vector3f;
  *  - Mera (Ace) : le bord rougeoie comme une braise, la paroi est du feu qui monte, des langues de flamme jaillissent
  *    du bord vers le haut et une gerbe de feu sort de l'autre côté, dans le sens du coup ; puis le feu se referme ;
  *  - Goro (Enel) : l'ouverture est un plasma bleu-blanc qui grésille, des éclairs zigzaguent sur la peau autour du trou
- *    et des arcs jaillissent de l'autre côté ; ils changent de forme plusieurs fois par seconde.
+ *    et des arcs jaillissent de l'autre côté ; ils changent de forme plusieurs fois par seconde ;
+ *  - Moku (Smoker) : le trou a un bord de nuage, la peau s'y défait en fumée blanche et grise, des volutes tournent dedans,
+ *    des bouffées sortent dans le sens du coup, se dissipent puis reviennent (SmokeBody).
  * Pendant ce temps la partie est cachée sur le modèle (AvatarRendererMixin) et redessinée ici à l'identique, avec la
  * vraie texture du joueur et les mêmes coordonnées de texture que le jeu ; elle suit exactement la partie animée.
  */
@@ -47,6 +49,11 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	public LogiaBodyLayer(AvatarRenderer renderer) {
 		super(renderer);
 		this.renderer = renderer;
+	}
+
+	/** Ouverture (0..1) à l'âge t pour cet élément (la fumée a son propre rythme : SmokeBody.openness). */
+	public static float openness(float t, int element) {
+		return element == LogiaBody.SMOKE ? SmokeBody.openness(t) : openness(t);
 	}
 
 	/** Ouverture (0..1) à l'âge t : s'ouvre en 2 ticks, reste ouverte, se reforme sur les 6 derniers. */
@@ -71,16 +78,36 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		for (long h : list) {
 			float age = (float) (now - LogiaBody.time(h)) + partial;
 			int part = LogiaBody.part(h);
-			if (age < 0 || age >= LogiaBody.TICKS || part > LogiaBody.PART_LEFT_LEG) {
+			int element = LogiaBody.element(h);
+			if (age < 0 || age >= LogiaBody.ticks(element) || part > LogiaBody.PART_LEFT_LEG) {
 				continue;
 			}
 			out[n++] = part;
 			out[n++] = LogiaBody.x(h);
 			out[n++] = LogiaBody.y(h);
-			out[n++] = LogiaBody.r(h) * openness(age);
+			out[n++] = LogiaBody.r(h) * openness(age, element);
 			out[n++] = age;
 			out[n++] = LogiaBody.back(h) ? 1 : 0;
-			out[n++] = LogiaBody.element(h);
+			out[n++] = element;
+		}
+		return n == 0 ? null : Arrays.copyOf(out, n);
+	}
+
+	/**
+	 * Sans les ouvertures des parties déjà cachées par une autre animation (masque MokuAnim.HIDE_* : bras du White Blow
+	 * changé en fumée, jambes du White Launcher...) : elles ne sont pas redessinées par-dessus.
+	 */
+	public static float[] without(float[] hs, int hidden) {
+		if (hs == null || hidden == 0) {
+			return hs;
+		}
+		float[] out = new float[hs.length];
+		int n = 0;
+		for (int i = 0; i + STRIDE - 1 < hs.length; i += STRIDE) {
+			if ((hideMask(Arrays.copyOfRange(hs, i, i + STRIDE)) & hidden) == 0) {
+				System.arraycopy(hs, i, out, n, STRIDE);
+				n += STRIDE;
+			}
 		}
 		return n == 0 ? null : Arrays.copyOf(out, n);
 	}
@@ -101,7 +128,7 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	}
 
 	/** Une partie du modèle : pavé (coin, taille, pixels, repère de la partie : y vers le bas, avant vers -z), texture. */
-	private record Part(float x0, float y0, float z0, float w, float h, float d, int u, int v, int u2, int v2, float grow) {
+	record Part(float x0, float y0, float z0, float w, float h, float d, int u, int v, int u2, int v2, float grow) {
 		float cx() {
 			return x0 + w * 0.5F;
 		}
@@ -147,7 +174,7 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	}
 
 	/** Une ouverture dans le repère de sa partie. */
-	private record Hole(float x, float y, float r, float maxR, float t, boolean back, int element, int seed) {}
+	record Hole(float x, float y, float r, float maxR, float t, boolean back, int element, int seed) {}
 
 	@Override
 	public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
@@ -178,7 +205,9 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 				float dx = Mth.clamp(hs[i + 1], -(p.w() * 0.5F - 0.95F), p.w() * 0.5F - 0.95F);
 				float r = Math.min(hs[i + 3], Math.min(p.w() * 0.5F - Math.abs(dx) - 0.45F, p.h() * 0.5F - Math.abs(hs[i + 2]) - 0.45F));
 				int seed = Math.round(hs[i + 1] * 37 + hs[i + 2] * 91) + id * 313;
-				holes[n++] = new Hole(p.cx() + dx, p.cy() + hs[i + 2], Math.max(0.0F, r), LogiaBody.maxR(id), hs[i + 4], hs[i + 5] > 0.5F,
+				// fumée : trou plus petit (son bord en nuage déborde, et la fumée tout autour le fait paraître plus grand)
+				float k = (int) hs[i + 6] == LogiaBody.SMOKE ? SmokeBody.HOLE_SCALE : 1.0F;
+				holes[n++] = new Hole(p.cx() + dx, p.cy() + hs[i + 2], Math.max(0.0F, r) * k, LogiaBody.maxR(id) * k, hs[i + 4], hs[i + 5] > 0.5F,
 						(int) hs[i + 6], seed);
 			}
 			Hole[] hl = Arrays.copyOf(holes, n);
@@ -192,13 +221,19 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 					box(vc, pose, p, hl, p.grow(), p.u2(), p.v2(), light);
 				}
 			});
-			if (n > 0) {
+			// Moku : l'ouverture est de la fumée blanche et grise (SmokeBody)
+			SmokeBody.submit(poseStack, collector, p, hl, light);
+			boolean glow = false;
+			for (Hole h : hl) {
+				glow |= h.element() != LogiaBody.SMOKE;
+			}
+			if (glow) {
 				// lueur et paroi de l'élément (texture de lueur blanche teintée)
 				collector.submitCustomGeometry(poseStack, FlameMesh.type(FlameMesh.GLOW), (pose, vc) -> {
 					for (Hole h : hl) {
 						if (h.element() == LogiaBody.FIRE) {
 							fireGlow(vc, pose, p, h);
-						} else {
+						} else if (h.element() == LogiaBody.LIGHTNING) {
 							lightning(vc, pose, p, h);
 						}
 					}
@@ -289,6 +324,10 @@ public class LogiaBodyLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 				continue;
 			}
 			float dx = x - h.x(), dy = y - h.y(), rr = h.r() + extra;
+			if (h.element() == LogiaBody.SMOKE) {
+				// trou de fumée : bord en forme de nuage, mêmes lobes que la fumée dessinée autour (SmokeBody)
+				rr = h.r() * SmokeBody.lobe((float) Mth.atan2(dy, dx), h.seed(), h.t()) + extra;
+			}
 			if (dx * dx + dy * dy < rr * rr) {
 				return true;
 			}

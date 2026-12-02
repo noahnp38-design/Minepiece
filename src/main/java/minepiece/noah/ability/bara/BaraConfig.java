@@ -28,6 +28,11 @@ public final class BaraConfig {
 
 	// ---- dégâts
 	public double rocketDamage = 9.0;
+	/**
+	 * Poing fusée avec une arme en main (épée, hache, sabre...) : l'arme part avec le bras ; part de ses dégâts propres
+	 * ajoutée au coup (1.0 = tous), plus ses enchantements (Tranchant...).
+	 */
+	public double rocketWeaponFactor = 1.0;
 	/** Festival : dégâts de la rafale des bras (début), puis de tout le corps (fin). */
 	public double festivalArmsDamage = 3.0;
 	public double festivalDamage = 4.0;

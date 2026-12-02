@@ -127,10 +127,12 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
 			state.setData(RaceRenderData.MOKU_HIDE, (hide == null ? 0 : hide) | minepiece.noah.client.hie.HieLayer.hideMask(hieShatter));
 		}
-		// Mera Mera no Mi / Goro Goro no Mi : un coup traverse le corps -> la partie touchée devient flammes ou éclairs
-		// bleu-blanc, puis se reforme (LogiaBodyLayer)
-		float[] logiaBody = minepiece.noah.client.logia.LogiaBodyLayer.active(entity.getAttached(ModAttachments.LOGIA_BODY),
-				entity.level().getGameTime(), partialTicks);
+		// Mera Mera no Mi / Goro Goro no Mi / Moku Moku no Mi : un coup traverse le corps -> la partie touchée devient
+		// flammes, éclairs bleu-blanc ou fumée, puis se reforme (LogiaBodyLayer) ; pas sur une partie déjà cachée par une
+		// technique (bras de fumée du White Blow...)
+		Integer hiddenBefore = state.getData(RaceRenderData.MOKU_HIDE);
+		float[] logiaBody = minepiece.noah.client.logia.LogiaBodyLayer.without(minepiece.noah.client.logia.LogiaBodyLayer.active(
+				entity.getAttached(ModAttachments.LOGIA_BODY), entity.level().getGameTime(), partialTicks), hiddenBefore == null ? 0 : hiddenBefore);
 		state.setData(minepiece.noah.client.logia.LogiaBodyLayer.OPEN, logiaBody);
 		if (logiaBody != null) {
 			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
@@ -159,6 +161,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		state.setData(minepiece.noah.client.gura.GuraAnim.KEY, minepiece.noah.client.gura.GuraAnim.of(entity, partialTicks));
 		// Mera Mera no Mi : pose et flammes des techniques (Higan, Hibashira, Hiken, Entei)
 		state.setData(minepiece.noah.client.mera.MeraAnim.KEY, minepiece.noah.client.mera.MeraAnim.of(entity, partialTicks));
+		// Doku Doku no Mi : pendant le Venom Demon, le corps du joueur devient du poison brillant (DokuLayer)
+		state.setData(minepiece.noah.client.doku.DokuLayer.KEY, minepiece.noah.client.doku.DokuLayer.extract(entity, partialTicks));
 
 		// Hommes-Poissons : tête de l espèce à la place de celle du joueur, branchies (après les transformations des fruits)
 		minepiece.noah.client.fishman.FishmanRenderer.extract(entity, state, race, partialTicks);
@@ -252,6 +256,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.rightArm, true);
+		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.rightArm, skin);
 	}
 
 	/** Hommes-Poissons : main palmée, avant-bras et nageoire sur les bras vus à la 1re personne. */
@@ -285,6 +290,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.gura.GuraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.leftArm, false);
+		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.leftArm, skin);
 	}
 
 	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",

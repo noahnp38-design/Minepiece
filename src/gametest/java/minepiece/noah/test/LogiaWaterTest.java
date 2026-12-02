@@ -79,7 +79,7 @@ public class LogiaWaterTest implements FabricClientGameTest {
 			server.runOnServer(s -> {
 				ServerPlayer p = player(s);
 				Husk h = p.level().getEntitiesOfClass(Husk.class, new AABB(cx - 3, cy - 2, cz, cx + 3, cy + 4, cz + 6)).stream().findFirst().orElse(null);
-				Long logia = p.getAttached(ModAttachments.MOKU_LOGIA);
+				java.util.List<Long> logia = p.getAttached(ModAttachments.LOGIA_BODY);   // ouverture de fumée (LogiaBody)
 				log(String.format(Locale.ROOT, "flèche : vie du joueur Logia %.1f/%.1f, effet Logia %s, vie du husk derrière %s%s",
 						p.getHealth(), p.getMaxHealth(), logia != null ? "oui" : "non",
 						h == null ? "?" : String.format(Locale.ROOT, "%.1f/%.1f", h.getHealth(), h.getMaxHealth()),

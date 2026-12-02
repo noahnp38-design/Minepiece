@@ -47,7 +47,8 @@ import net.minecraft.world.phys.Vec3;
  * Doku Doku no Mi (Magellan, Paramécia) : point d'entrée serveur.
  *  W Chloro Ball   : trois boules de poison lancées en rafale ; elles éclatent et laissent des flaques bouillonnantes ;
  *  X Souffle       : tu craches un torrent de poison qui retombe en un nuage toxique qui stagne au sol ;
- *  C Hydra         : touche MAINTENUE : une, deux puis trois têtes de dragon de poison sortent de ton dos ; relâche pour
+ *  C Hydra         : touche MAINTENUE : une, deux puis trois têtes de dragon de poison sortent de ton dos (relâche tôt
+ *                    pour n'en lancer qu'une ou deux) et se dressent très haut au bout de longs cous ; relâche pour
  *                    qu'elles foncent mordre tes ennemis ;
  *  V Venom Demon   : transformation : un démon de venin se dresse derrière toi pendant 30 s ; tes autres attaques passent du
  *                    violet au rouge, frappent plus fort, plus large, se rechargent plus vite et ajoutent le Wither.
@@ -63,12 +64,19 @@ public final class DokuAbilities {
 	/** C Hydra : ticks où chaque tête commence à sortir du dos ; durée de sortie ; charge maximale. */
 	public static final int[] HYDRA_GROW_AT = {0, 14, 28};
 	public static final int HYDRA_EMERGE = 10, HYDRA_MAX_HOLD = 100;
+	/**
+	 * C Hydra : position de repos de chaque tête (droite, haut, avant du joueur), comme Magellan : très haut au-dessus de
+	 * lui et très écartées, au bout de longs cous ; pendant le Venom Demon, encore plus haut, au-dessus du dos du démon.
+	 * C'est de là que chaque tête part mordre (le client dessine les têtes au même endroit : Hydra.REST).
+	 */
+	public static final float[][] HYDRA_REST = {{-7.0F, 11.0F, -1.5F}, {0.0F, 14.0F, -2.5F}, {7.0F, 11.0F, -1.5F}};
+	public static final float[][] HYDRA_REST_DEMON = {{-8.5F, 17.5F, -6.5F}, {0.0F, 20.5F, -7.5F}, {8.5F, 17.5F, -6.5F}};
 	/** V Venom Demon : éruption puis transformation (ticks). */
 	public static final int DEMON_RISE = 20, DEMON_TICKS = 600;
 	/** Recharges réelles (ticks) : W, X, C (au départ des têtes), V (à la fin de la transformation). */
 	static final int[] COOLDOWN = {120, 260, 300, 1200};
 	/** Venom Demon : dégâts, tailles et recharges. */
-	static final double DEMON_DAMAGE = 1.5, DEMON_SIZE = 1.3, DEMON_COOLDOWN = 0.7;
+	static final double DEMON_DAMAGE = 1.5, DEMON_SIZE = 1.6, DEMON_COOLDOWN = 0.7;
 	private static final double FX_RANGE = 160.0;
 	private static final double POWER_PER_LEVEL = 0.02, MAX_POWER_BONUS = 1.0;
 	private static final double HAKI_MULTIPLIER = 1.25;
@@ -400,6 +408,22 @@ public final class DokuAbilities {
 		return f.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : f.normalize();
 	}
 
+	/**
+	 * Point du Venom Demon (repère du modèle, en blocs : x à droite, y en haut, z vers l'avant du joueur) -> monde, d'après
+	 * l'orientation du corps du joueur (comme le rendu du démon côté client).
+	 */
+	static Vec3 demonPoint(ServerPlayer p, double x, double y, double z) {
+		float yaw = p.yBodyRot * Mth.DEG_TO_RAD;
+		Vec3 fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
+		Vec3 right = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+		return p.position().add(right.scale(x)).add(0, y, 0).add(fwd.scale(z));
+	}
+
+	/** Gueule du démon pendant le Venom Demon, sinon les yeux du joueur : d'où part le Souffle. */
+	static Vec3 mouth(ServerPlayer p) {
+		return isDemon(p) ? demonPoint(p, 0, 8.1, 0.7) : p.getEyePosition();
+	}
+
 	/** Main droite (dir = 1) ou gauche (dir = -1) du joueur, un peu devant lui. */
 	static Vec3 hand(ServerPlayer p, int dir) {
 		Vec3 look = p.getLookAngle();
@@ -554,8 +578,8 @@ public final class DokuAbilities {
 				if (hb.getType() != HitResult.Type.MISS) {
 					hitAt = hb.getLocation();
 				}
-				for (LivingEntity e : targets(p, level, new AABB(b.pos, next).inflate(0.8))) {
-					var clip = e.getBoundingBox().inflate(0.45).clip(b.pos, next);
+				for (LivingEntity e : targets(p, level, new AABB(b.pos, next).inflate(isDemon(p) ? 1.5 : 0.8))) {
+					var clip = e.getBoundingBox().inflate(isDemon(p) ? 1.1 : 0.45).clip(b.pos, next);
 					if (clip.isPresent() && (hitAt == null || clip.get().distanceToSqr(b.pos) < hitAt.distanceToSqr(b.pos))) {
 						hitAt = clip.get();
 					}
@@ -576,7 +600,8 @@ public final class DokuAbilities {
 		}
 
 		void launch(ServerLevel level, ServerPlayer p, int i) {
-			Vec3 from = hand(p, i == 1 ? -1 : 1);
+			// pendant le Venom Demon, la boule part du poing du démon (droite, gauche, droite)
+			Vec3 from = isDemon(p) ? demonPoint(p, i == 1 ? -1.5 : 1.5, 3.85, 4.45) : hand(p, i == 1 ? -1 : 1);
 			List<LivingEntity> ts = aimTargets(p, level, RANGE, 0.94);
 			Vec3 aim = ts.isEmpty() ? aimPoint(p, level, RANGE) : center(ts.get(0)).add(0, -0.3, 0);
 			// les 2e et 3e boules s'écartent un peu de part et d'autre de la cible
@@ -601,7 +626,7 @@ public final class DokuAbilities {
 			int id = nextBallId++;
 			balls.add(new Ball(id, from, vel));
 			boolean demon = isDemon(p);
-			send(level, DokuFxPayload.BALL, p, -1, from, vel, demon ? 0.62 : 0.5, demon ? 1 : 0, id, 40);
+			send(level, DokuFxPayload.BALL, p, -1, from, vel, demon ? 1.3 : 0.5, demon ? 1 : 0, id, 40);
 			sound(level, from, SoundEvents.SLIME_ATTACK, 1.4F, 0.7F + i * 0.1F);
 			sound(level, from, SoundEvents.WITCH_THROW, 1.2F, 0.6F);
 		}
@@ -631,7 +656,7 @@ public final class DokuAbilities {
 				sound(level, p.position(), SoundEvents.BREEZE_INHALE, 1.4F, 0.5F);
 			}
 			if (t == INHALE) {
-				Vec3 eye = p.getEyePosition();
+				Vec3 eye = mouth(p);
 				Vec3 at = aimPoint(p, level, size(p, RANGE));
 				Vec3 flat = flatLook(p);
 				if (at.subtract(eye).horizontalDistance() < 3.5) {
@@ -651,7 +676,7 @@ public final class DokuAbilities {
 					sound(level, p.getEyePosition(), SoundEvents.FIRE_EXTINGUISH, 0.9F, 0.5F);
 				}
 				if (t % 4 == 0) {
-					Vec3 eye = p.getEyePosition();
+					Vec3 eye = mouth(p);
 					Vec3 seg = target.add(0, 0.8, 0).subtract(eye);
 					double len = seg.length();
 					Vec3 dir = seg.scale(1.0 / Math.max(1.0E-3, len));
@@ -659,7 +684,7 @@ public final class DokuAbilities {
 						Vec3 c = center(e).subtract(eye);
 						double along = Mth.clamp(c.dot(dir), 0, len);
 						double off = c.subtract(dir.scale(along)).length();
-						if (off <= 0.9 + along * 0.22 + e.getBbWidth() * 0.5) {
+						if (off <= size(p, 0.9) + along * 0.22 + e.getBbWidth() * 0.5) {
 							hurt(level, p, e, damage(p, 2.2));
 							poison(p, e, 100, 1);
 							push(e, dir.multiply(1, 0, 1).scale(0.18));
@@ -723,9 +748,11 @@ public final class DokuAbilities {
 			for (int i = 0; i < heads; i++) {
 				if (k == i * GAP) {
 					boolean demon = isDemon(p);
-					Vec3 back = p.position().add(0, 2.4, 0).subtract(flatLook(p).scale(0.6));
-					travel[i] = Mth.clamp((int) Math.round(back.distanceTo(aim[i]) / 1.7), 5, 18);
-					send(level, DokuFxPayload.HYDRA_STRIKE, p, prey[i] == null ? -1 : prey[i].getId(), back, aim[i], demon ? 1.25 : 1.0,
+					// chaque tête part de sa place, très haut au-dessus du joueur (ou du démon)
+					float[] r = (demon ? HYDRA_REST_DEMON : HYDRA_REST)[i];
+					Vec3 back = demonPoint(p, r[0], r[1], r[2]);
+					travel[i] = Mth.clamp((int) Math.round(back.distanceTo(aim[i]) / 1.6), 7, 20);
+					send(level, DokuFxPayload.HYDRA_STRIKE, p, prey[i] == null ? -1 : prey[i].getId(), back, aim[i], demon ? 1.6 : 1.0,
 							demon ? 1 : 0, i, travel[i]);
 					sound(level, back, SoundEvents.ENDER_DRAGON_GROWL, 0.9F, 1.1F + i * 0.15F);
 					sound(level, back, SoundEvents.SLIME_ATTACK, 1.4F, 0.5F);
@@ -738,12 +765,12 @@ public final class DokuAbilities {
 					sound(level, at, SoundEvents.PHANTOM_BITE, 1.6F, 0.6F);
 					sound(level, at, SoundEvents.EVOKER_FANGS_ATTACK, 1.4F, 0.7F);
 					Set<LivingEntity> hit = new HashSet<>();
-					if (prey[i] != null && prey[i].isAlive() && center(prey[i]).distanceTo(at) < 2.5 && hit.add(prey[i])) {
+					if (prey[i] != null && prey[i].isAlive() && center(prey[i]).distanceTo(at) < 3.5 && hit.add(prey[i])) {
 						hurt(level, p, prey[i], damage(p, 9.0));
 						poison(p, prey[i], 140, 2);
 						push(prey[i], at.subtract(p.position()).multiply(1, 0, 1).normalize().scale(0.6).add(0, 0.35, 0));
 					}
-					splash(level, p, at, size(p, 2.2), 4.0, 100, 1, size(p, 1.6), 90, -1, hit);
+					splash(level, p, at, size(p, 3.2), 4.5, 100, 1, size(p, 2.0), 90, -1, hit);
 				}
 				last = Math.max(last, i * GAP + travel[i]);
 			}

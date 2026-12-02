@@ -61,6 +61,53 @@ public final class DokuMesh {
 		return demon ? RED : VIOLET;
 	}
 
+	/** Hydres (d'après les images de l'utilisateur) : violet franc, ombres indigo, reflets lilas, yeux blancs luisants. */
+	static final Pal HYDRA = new Pal(0x16063C, 0x3C1A8E, 0x7048C8, 0xCDB0FF, 0xC9B0FF, 0x6A3AA8, 0x48306E, 0xFFFFFF, 0x0C0220);
+	/** Hydres pendant le Venom Demon : rouge sang sombre, contours roses. */
+	static final Pal HYDRA_RED = new Pal(0x34040E, 0x8A1024, 0xD24A5A, 0xFFB8B4, 0xFF8E84, 0xA8182C, 0x5A0A16, 0xFFF6E0, 0x140104);
+
+	static Pal hydra(boolean demon) {
+		return demon ? HYDRA_RED : HYDRA;
+	}
+
+	/** Rendu des surfaces : 0 = poison liquide brillant, 1 = dessin animé (aplats, contour sombre), pour les hydres. */
+	static int style;
+	/** Coulures cramoisies peintes sur les ellipsoïdes (dessin animé, Venom Demon) : 0 = aucune, 1 = pleines. */
+	static float dripStreaks;
+	static final int OUTLINE = 0x0E0420;
+
+	static float step(float e0, float e1, float x) {
+		float t = Mth.clamp((x - e0) / (e1 - e0), 0, 1);
+		return t * t * (3 - 2 * t);
+	}
+
+	/**
+	 * Dessin animé (comme les hydres de l'anime) : corps indigo sombre en aplats (ombre, corps, lumière), fin trait sombre
+	 * puis liseré lilas lumineux tout au bord de la silhouette, reflet net.
+	 */
+	static int toon(Pal pal, Vector3f p, Vector3f n, float lightK, float tone) {
+		Vector3f v = new Vector3f(p).negate();
+		if (v.lengthSquared() < 1.0E-6F) {
+			v.set(0, 0, 1);
+		}
+		v.normalize();
+		float nl = n.dot(LIGHT) + (tone - 0.9F) * 0.25F;
+		int c = mix(pal.dark(), pal.mid(), step(-0.3F, -0.15F, nl));
+		c = mix(c, pal.light(), step(0.62F, 0.74F, nl) * 0.45F);
+		c = scale(c, 0.6F + 0.4F * lightK);
+		float nv = Math.max(0, n.dot(v));
+		Vector3f h = new Vector3f(LIGHT).add(v).normalize();
+		float spec = step(0.95F, 0.975F, n.dot(h));
+		c = mix(c, 0xFFFFFF, spec * 0.7F);
+		// stries d'encre (tone très bas : traits sombres en dents de scie sur les cous des hydres)
+		c = mix(c, scale(pal.dark(), 0.45F), step(0.55F, 0.4F, tone) * 0.85F);
+		// coulures claires (tone très haut : poison cramoisi qui dégouline sur le corps du démon)
+		c = mix(c, mix(pal.light(), pal.rim(), 0.35F + 0.3F * step(0.2F, 0.9F, nl)), step(1.25F, 1.35F, tone) * 0.9F);
+		// fin trait d'encre puis liseré lumineux tout au bord
+		c = mix(c, OUTLINE, step(0.3F, 0.2F, nv) * 0.45F);
+		return mix(c, pal.rim(), step(0.14F, 0.06F, nv));
+	}
+
 	/** Nappe au sol : plus sombre et profonde que le poison en l'air, les reflets font le reste. */
 	static Pal pool(Pal p) {
 		return new Pal(scale(p.dark(), 0.8F), mix(p.dark(), p.mid(), 0.5F), p.light(), p.rim(), p.glow(), p.smokeA(), p.smokeB(), p.eye(), p.maw());
@@ -106,6 +153,9 @@ public final class DokuMesh {
 
 	/** Idem, tone : marbrure (assombrit le corps du poison dans les creux des vaguelettes). */
 	static int shade(Pal pal, Vector3f p, Vector3f n, float lightK, float rimK, float tone) {
+		if (style == 1) {
+			return toon(pal, p, n, lightK, tone);
+		}
 		Vector3f v = new Vector3f(p).negate();
 		if (v.lengthSquared() < 1.0E-6F) {
 			v.set(0, 0, 1);
@@ -248,6 +298,14 @@ public final class DokuMesh {
 				float rp = ripple(th, ph, time, seed);
 				// marbrure : veines plus sombres qui glissent lentement sur la surface
 				tone[i][j] = 0.8F + 0.12F * rp + 0.08F * Mth.sin(ph * 4 + th * 6 - time * 0.05F + seed);
+				if (dripStreaks > 0) {
+					// coulures : colonnes qui descendent du haut, de longueur variable, bout arrondi
+					float col = Mth.sin(ph * 9 + seed * 3) + 0.35F * Mth.sin(ph * 23 + seed);
+					float len = (float) Math.PI * (0.3F + 0.38F * (0.5F + 0.5F * Mth.sin(ph * 5 + seed * 1.7F)));
+					if (col > 0.4F && th < len * dripStreaks) {
+						tone[i][j] = 1.4F;
+					}
+				}
 				float k = 1.0F + wob * rp * st;
 				float y = ry * ct * k;
 				if (sag != 0 && ct < 0) {
@@ -324,6 +382,12 @@ public final class DokuMesh {
 	 */
 	static void tube(VertexConsumer vc, PoseStack.Pose pose, List<Vector3f> pts, float[] radii, int ring, Pal pal, float lightK, float alpha,
 			float[] fade, float time, float wob, float seed) {
+		tube(vc, pose, pts, radii, ring, pal, lightK, alpha, fade, time, wob, seed, null);
+	}
+
+	/** Idem, tone[point][anneau] (peut être null) : marbrures et stries. */
+	static void tube(VertexConsumer vc, PoseStack.Pose pose, List<Vector3f> pts, float[] radii, int ring, Pal pal, float lightK, float alpha,
+			float[] fade, float time, float wob, float seed, float[][] tone) {
 		int n = pts.size();
 		if (n < 2) {
 			return;
@@ -361,7 +425,7 @@ public final class DokuMesh {
 				P[i][j] = new Vector3f(p).add(new Vector3f(nn).mul(Mth.cos(a) * r)).add(new Vector3f(b).mul(Mth.sin(a) * r));
 			}
 		}
-		grid(vc, pose, P, centers, pal, lightK, alpha, fade, true, 1.0F);
+		grid(vc, pose, P, centers, pal, lightK, alpha, fade, true, 1.0F, tone);
 	}
 
 	/** Cône (dent, griffe, corne courte) de la base b (rayon r) à la pointe tip, couleur unie éclairée. */

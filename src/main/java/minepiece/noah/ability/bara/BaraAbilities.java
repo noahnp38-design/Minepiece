@@ -9,7 +9,16 @@ import minepiece.noah.ability.DemonCurse;
 import minepiece.noah.ability.FruitAbilities;
 import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
+import minepiece.noah.haki.Busoshoku;
+import minepiece.noah.haki.HakiConfig;
+import minepiece.noah.haki.HakiData;
+import minepiece.noah.network.BusoImpactPayload;
 import minepiece.noah.stats.StatSystem;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -66,6 +75,13 @@ public final class BaraAbilities {
 		Vec3 last;
 		boolean hadFlight;
 		boolean wasFlying;
+		/** Corps morcelé mis en attente pendant un Poing fusée ou un Festival lancé en vol (null sinon). */
+		BaraState scatter;
+
+		/** Vrai tant que le corps est morcelé (Corps morcelé, ou W / X lancés pendant). */
+		boolean scattering() {
+			return state.action() == BaraState.SCATTER || scatter != null;
+		}
 	}
 
 	private static final Map<UUID, Active> ACTIVE = new HashMap<>();
@@ -94,7 +110,7 @@ public final class BaraAbilities {
 
 	public static boolean isScattered(Player p) {
 		BaraState s = p.getAttached(ModAttachments.BARA);
-		return s != null && s.action() == BaraState.SCATTER;
+		return s != null && s.legsAnchored();
 	}
 
 	// ------------------------------------------------------------------ lancement
@@ -103,24 +119,28 @@ public final class BaraAbilities {
 		if (slot < 0 || slot > 3) return false;
 		BaraConfig c = BaraConfig.get();
 		Active cur = ACTIVE.get(player.getUUID());
-		// Corps morcelé en cours : la touche le termine (les morceaux se rassemblent)
-		if (cur != null && cur.state.action() == BaraState.SCATTER) {
+		// Corps morcelé en cours : C le termine (les morceaux se rassemblent) ; W et X se lancent depuis le haut du corps en
+		// vol (les jambes restent au sol) ; la Tornade demande d'abord de se rassembler.
+		if (cur != null && cur.scattering()) {
 			if (slot == SLOT_SCATTER) {
 				endScatter(player, cur);
-			} else {
-				player.sendSystemMessage(Component.literal("Rassemble d'abord ton corps (touche du Corps morcelé)."), true);
+				return false;
 			}
-			return false;
+			if (cur.scatter != null) {
+				return false;   // une technique à la fois (W ou X déjà en cours pendant le Corps morcelé)
+			}
+			if (slot == SLOT_TORNADO) {
+				player.sendSystemMessage(Component.literal("Rassemble d'abord ton corps (touche du Corps morcelé)."), true);
+				return false;
+			}
+			if (!unlocked(player, slot, c)) return false;
+			startWhileScattered(player, level, cur, slot == SLOT_ROCKET ? BaraState.ROCKET : BaraState.FESTIVAL, c);
+			return true;
 		}
 		if (cur != null && cur.state.action() != BaraState.SPLIT) {
 			return false;   // une technique à la fois
 		}
-		int need = c.unlockLevels[slot];
-		if (ModAttachments.level(player).level() < need) {
-			player.sendSystemMessage(Component.literal("§7" + DevilFruit.BARA_BARA_NO_MI.abilityName(slot)
-					+ " : maîtrise du fruit insuffisante (niveau " + need + " requis)."), true);
-			return false;
-		}
+		if (!unlocked(player, slot, c)) return false;
 		int action = switch (slot) {
 			case SLOT_ROCKET -> BaraState.ROCKET;
 			case SLOT_FESTIVAL -> BaraState.FESTIVAL;
@@ -165,6 +185,31 @@ public final class BaraAbilities {
 		return true;
 	}
 
+	private static boolean unlocked(ServerPlayer player, int slot, BaraConfig c) {
+		int need = c.unlockLevels[slot];
+		if (ModAttachments.level(player).level() < need) {
+			player.sendSystemMessage(Component.literal("§7" + DevilFruit.BARA_BARA_NO_MI.abilityName(slot)
+					+ " : maîtrise du fruit insuffisante (niveau " + need + " requis)."), true);
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Poing fusée ou Festival lancé pendant le Corps morcelé : le Corps morcelé est mis en attente (le haut du corps vole
+	 * toujours, les jambes restent à l'ancre), puis reprend à la fin de la technique.
+	 */
+	private static void startWhileScattered(ServerPlayer player, ServerLevel level, Active a, int action, BaraConfig c) {
+		BaraState sc = a.state;
+		double radius = action == BaraState.FESTIVAL ? c.festivalRadius * 0.75 : c.rocketRange;
+		a.scatter = sc;
+		a.rocketTarget = null;
+		a.state = new BaraState(action, level.getGameTime(), player.getYRot(), player.getXRot(), (float) radius, sc.ax(), sc.ay(), sc.az(), true);
+		player.setAttached(ModAttachments.BARA, a.state);
+		sound(level, player.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.6F);
+		if (action == BaraState.ROCKET) sound(level, player.position(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), 0.8F, 0.8F);
+	}
+
 	// ------------------------------------------------------------------ boucle serveur
 
 	private static void tick(MinecraftServer server) {
@@ -193,7 +238,12 @@ public final class BaraAbilities {
 				case BaraState.TORNADO -> tickTornado(p, level, a, t, c);
 				default -> {}
 			}
+			if (a.scatter != null) tether(p, a, c);   // W / X en vol : le haut du corps reste lié aux pieds
 			a.last = p.position();
+			if (a.state.action() != BaraState.SCATTER && t >= length && a.scatter != null) {
+				resumeScatter(p, level, a, c);          // fin de W / X lancés en vol : le Corps morcelé reprend
+				continue;
+			}
 			if (a.state.action() != BaraState.SCATTER && t >= length) {
 				if (a.state.action() != BaraState.SPLIT && a.state.action() != BaraState.REASSEMBLE) {
 					burst(level, p.position().add(0, 1.2, 0), 10);                         // réassemblage
@@ -237,13 +287,48 @@ public final class BaraAbilities {
 			Vec3 fist = p.getEyePosition().add(0, -0.35, 0).add(dir.scale(a.state.dist()));
 			LivingEntity target = a.rocketTarget;
 			if (target != null && target.isAlive() && target.position().distanceTo(fist) < 3.5) {
-				if (target.hurtServer(level, p.damageSources().playerAttack(p), (float) c.rocketDamage)) {
-					target.push(dir.x * 1.1, 0.35, dir.z * 1.1);
+				// l'arme tenue part avec le bras : ses dégâts (et ses enchantements) s'ajoutent ; Haki de l'Armement : poing
+				// (ou sabre recouvert) durci, bonus selon la maîtrise, et le coup touche le vrai corps des Logia
+				ItemStack weapon = p.getMainHandItem();
+				boolean armed = Busoshoku.isWeapon(weapon);
+				boolean haki = HakiData.has(p, HakiData.F_ARM) && Busoshoku.coatsMainHand(p);
+				DamageSource src = p.damageSources().playerAttack(p);
+				float dmg = (float) c.rocketDamage;
+				if (armed) {
+					dmg += (float) (Math.max(0.0, p.getAttributeValue(Attributes.ATTACK_DAMAGE) - 1.0) * c.rocketWeaponFactor);
+					dmg = EnchantmentHelper.modifyDamage(level, weapon, target, src, dmg);
+				}
+				if (haki) {
+					double[] mult = HakiConfig.get().armFistDamageMultiplier;
+					int m = HakiData.mastery(p, HakiData.ARM);
+					dmg *= (float) (1.0 + mult[Math.max(0, Math.min(mult.length - 1, m - 1))]);
+				}
+				if (target.hurtServer(level, src, dmg)) {
+					double kb = armed ? 1.3 : 1.1;
+					target.push(dir.x * kb, 0.38, dir.z * kb);
 					target.needsSync = true;
+					if (armed) weapon.hurtAndBreak(1, p, EquipmentSlot.MAINHAND);
+					if (haki) HakiData.addXp(p, HakiData.ARM, 1);
 				}
 				level.sendParticles(ParticleTypes.CRIT, fist.x, fist.y, fist.z, 18, 0.3, 0.3, 0.3, 0.5);
 				sound(level, fist, SoundEvents.PLAYER_ATTACK_STRONG, 1.2F, 0.85F);
 				sound(level, fist, SoundEvents.MACE_SMASH_AIR, 1.0F, 1.25F);
+				if (armed) {
+					level.sendParticles(ParticleTypes.SWEEP_ATTACK, fist.x, fist.y, fist.z, 1, 0, 0, 0, 0);
+					sound(level, fist, SoundEvents.PLAYER_ATTACK_SWEEP, 1.1F, 0.8F);
+					sound(level, fist, SoundEvents.PLAYER_ATTACK_CRIT, 1.0F, 0.9F);
+				}
+				if (haki) {
+					sound(level, fist, SoundEvents.HEAVY_CORE_HIT, 1.0F, 0.6F);
+					sound(level, fist, SoundEvents.IRON_GOLEM_ATTACK, 0.8F, 0.75F);
+					// impact durci (onde noire, éclats) : le même effet que les coups de poing en Haki, chez tous les joueurs proches
+					java.util.Set<ServerPlayer> to = new java.util.HashSet<>(PlayerLookup.tracking(target));
+					to.add(p);
+					for (ServerPlayer r : to) {
+						ServerPlayNetworking.send(r, new BusoImpactPayload((float) fist.x, (float) fist.y, (float) fist.z, (float) dir.x, (float) dir.y,
+								(float) dir.z, BusoImpactPayload.STRONG | BusoImpactPayload.CRIT, r == p ? 1 : 0));
+					}
+				}
 			} else {
 				level.sendParticles(ParticleTypes.SMOKE, fist.x, fist.y, fist.z, 3, 0.08, 0.08, 0.08, 0.01);
 				sound(level, fist, SoundEvents.PLAYER_ATTACK_WEAK, 0.9F, 0.8F);
@@ -273,18 +358,34 @@ public final class BaraAbilities {
 		}
 	}
 
-	/** Retourne vrai si le Corps morcelé vient de se terminer (l'entrée a été remplacée). */
-	private static boolean tickScatter(ServerPlayer p, ServerLevel level, Active a, int t, int length, BaraConfig c) {
+	/** Le haut du corps reste lié aux pieds : au-delà du rayon du Corps morcelé, il est ramené vers l'ancre. */
+	private static void tether(ServerPlayer p, Active a, BaraConfig c) {
 		Vec3 anchor = new Vec3(a.state.ax(), a.state.ay(), a.state.az());
 		double d = p.position().distanceTo(anchor);
 		if (d > c.scatterRadius) {
-			// le haut du corps reste lié aux pieds : il est ramené dans la zone
 			Vec3 pull = anchor.subtract(p.position()).normalize().scale(0.25 + (d - c.scatterRadius) * 0.2);
 			p.setDeltaMovement(p.getDeltaMovement().scale(0.5).add(pull));
 			p.needsSync = true;
 			if (d > c.scatterRadius + 3) p.teleportTo(anchor.x, anchor.y + 1.0, anchor.z);
 		}
 		p.resetFallDistance();
+	}
+
+	/** Fin d'un Poing fusée ou d'un Festival lancé en vol : le Corps morcelé reprend (ou se termine si son temps est écoulé). */
+	private static void resumeScatter(ServerPlayer p, ServerLevel level, Active a, BaraConfig c) {
+		if (level.getGameTime() - a.scatter.start() >= c.scatterTicks) {
+			endScatter(p, a);
+			return;
+		}
+		a.state = a.scatter;
+		a.scatter = null;
+		p.setAttached(ModAttachments.BARA, a.state);
+		sound(level, p.position(), SoundEvents.ITEM_PICKUP, 0.6F, 1.1F);
+	}
+
+	/** Retourne vrai si le Corps morcelé vient de se terminer (l'entrée a été remplacée). */
+	private static boolean tickScatter(ServerPlayer p, ServerLevel level, Active a, int t, int length, BaraConfig c) {
+		tether(p, a, c);
 		// percussion : le haut du corps lancé à pleine vitesse percute les créatures sur son passage
 		Vec3 move = a.last == null ? Vec3.ZERO : p.position().subtract(a.last);
 		double speed = move.length();
@@ -366,6 +467,7 @@ public final class BaraAbilities {
 		ServerLevel level = (ServerLevel) p.level();
 		Vec3 anchor = new Vec3(a.state.ax(), a.state.ay(), a.state.az());
 		restoreFlight(p, a);
+		a.scatter = null;
 		// le haut du corps rejoint les pieds : tout se rassemble
 		p.teleportTo(anchor.x, anchor.y, anchor.z);
 		p.resetFallDistance();
@@ -378,7 +480,7 @@ public final class BaraAbilities {
 	}
 
 	private static void restoreFlight(ServerPlayer p, Active a) {
-		if (a.state.action() != BaraState.SCATTER) return;
+		if (!a.scattering()) return;
 		if (!p.isCreative() && !p.isSpectator()) {
 			p.getAbilities().mayfly = a.hadFlight;
 			p.getAbilities().flying = a.hadFlight && a.wasFlying;
@@ -387,7 +489,7 @@ public final class BaraAbilities {
 	}
 
 	private static void restore(ServerPlayer p, Active a) {
-		if (a.state.action() == BaraState.SCATTER) {
+		if (a.scattering()) {
 			restoreFlight(p, a);
 			FruitAbilities.startCooldown(p, SLOT_SCATTER, DevilFruit.BARA_BARA_NO_MI.cooldownTicks(SLOT_SCATTER));
 		}

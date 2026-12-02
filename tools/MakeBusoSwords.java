@@ -30,7 +30,7 @@ public class MakeBusoSwords {
 	static final String ASSETS = "src/client/resources/assets/minepiece/";
 	static final String TEX = ASSETS + "textures/item/";
 	static final String[] SWORDS = {};   // (anciens masques tools/buso_masks : les sabres viennent maintenant de MakeSwordModels)
-	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu"};
+	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "marine_saber"};
 	/** Nombre d'images de la propagation. */
 	public static final int FRAMES = 12;
 	/** Largeur du front de la vague (part de la longueur de la lame). */

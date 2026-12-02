@@ -6,26 +6,39 @@ import java.util.List;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import minepiece.noah.ability.doku.DokuAbilities;
-import minepiece.noah.client.doku.DokuMesh.Frame;
 import minepiece.noah.client.doku.DokuMesh.Pal;
+import minepiece.noah.client.doku.VenomBody.Mesh;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
 /**
- * C Hydra : têtes de dragon en poison, modèles 3D calculés à chaque image. Crâne allongé, museau, arcades sourcilières,
- * deux cornes recourbées, mâchoire inférieure articulée (elle s'ouvre, siffle, claque), gueule sombre, crocs en haut et en
- * bas, deux grands crochets, yeux qui luisent ; long cou de poison qui ondule et part du dos du joueur.
- * Au repos : une tête à gauche, une au-dessus, une à droite ; elles se balancent et regardent là où vise le joueur.
+ * C Hydra : têtes de dragon dans le même style que le Venom Demon (HydraShape) : sculptées dans le poison, fondues d'un
+ * seul bloc, tête de serpent sans yeux aussi épaisse que le cou, grandes mâchoires bordées de crocs en dents de scie ;
+ * cou en tube de poison (dos pourpre, pics, coulures) qui ondule comme un serpent. Violettes en temps normal, rouge corail
+ * et pourpre pendant le Venom Demon. Mêmes couleurs, reflets et fin contour que le démon (VenomShape).
+ * Au repos : une tête à gauche, une au-dessus, une à droite, très haut au-dessus du joueur (ou sur le dos du démon) ; elles
+ * se balancent, sifflent, rugissent à tour de rôle et regardent vers le viseur.
  */
 final class Hydra {
-	/** Position de repos de chaque tête (droite, haut, avant) par rapport aux pieds du joueur. */
-	static final float[][] REST = {{-1.25F, 2.4F, -0.45F}, {0.0F, 3.0F, -0.8F}, {1.25F, 2.4F, -0.45F}};
+	/** Échelle de la tête (unités de HydraShape -> blocs) : la tête fait ~2 unités de long, soit ~4 blocs. */
+	static final float SCALE = 2.0F;
+	/** Position de repos de chaque tête (droite, haut, avant) par rapport aux pieds du joueur : très haut et très écartées, au
+	 * bout de longs cous, comme Magellan (le serveur fait partir les morsures de là : DokuAbilities.HYDRA_REST). */
+	static final float[][] REST = DokuAbilities.HYDRA_REST;
 	/** Point du dos d'où part chaque cou. */
-	static final float[][] ANCHOR = {{-0.18F, 1.32F, -0.18F}, {0.0F, 1.45F, -0.2F}, {0.18F, 1.32F, -0.18F}};
+	static final float[][] ANCHOR = {{-0.16F, 1.08F, -0.17F}, {0.0F, 1.18F, -0.18F}, {0.16F, 1.08F, -0.17F}};
+	/**
+	 * Pendant le Venom Demon : les cous sortent du dos du démon (sa bosse, entre les ailes) et les têtes se dressent
+	 * au-dessus et en arrière de sa tête ; elles sont plus grosses (DEMON_SCALE).
+	 */
+	static final float[][] REST_DEMON = DokuAbilities.HYDRA_REST_DEMON;
+	static final float[][] ANCHOR_DEMON = {{-1.4F, 8.4F, -3.6F}, {0.0F, 8.8F, -3.8F}, {1.4F, 8.4F, -3.6F}};
+	static final float DEMON_SCALE = 1.6F;
+	/** Du point d'attache du cou au bout du museau, en blocs pour une échelle de 1 (30 pixels). */
+	static final float SNOUT = 1.85F;
 
 	private Hydra() {}
 
@@ -34,9 +47,11 @@ final class Hydra {
 		Player owner;
 		int index;
 		Vec3 pos, fwd, anchor;
-		float scale, jaw, alpha = 1.0F, melt;
+		float scale, jaw, alpha = 1.0F, melt, time;
+		/** Temps (s) dans l'animation « roar » ou « bite » du modèle (-1 : aucune) ; roulis de la tête (radians). */
+		float roarT = -1, biteT = -1, roll;
 		Pal pal;
-		boolean strike;
+		boolean strike, red;
 	}
 
 	/** Point local (droite, haut, avant) du joueur, d'après l'orientation de son corps. */
@@ -48,159 +63,166 @@ final class Hydra {
 	}
 
 	static Vec3 anchor(Player p, int i, float partial) {
-		float[] a = ANCHOR[Mth.clamp(i, 0, 2)];
+		float[] a = (DokuFx.demon(p) ? ANCHOR_DEMON : ANCHOR)[Mth.clamp(i, 0, 2)];
 		return local(p, partial, a[0], a[1], a[2]);
 	}
 
-	/** Tête au repos n° i (sortie du dos, balancement, regard vers le viseur). */
+	/** Tête au repos n° i (elle jaillit du dos, se balance, regarde vers le viseur). */
 	static Head rest(Player p, DokuFx.State s, int i, long now, float partial, float time) {
 		float age = now - s.headBorn[i] + partial;
 		float e = Mth.clamp(age / DokuAbilities.HYDRA_EMERGE, 0, 1);
 		Vec3 a = anchor(p, i, partial);
-		float[] r = REST[i];
-		Vec3 rest = local(p, partial, r[0] + Mth.sin(time * 0.07F + i * 2.0F) * 0.1F, r[1] + Mth.sin(time * 0.12F + i * 2.1F) * 0.1F,
-				r[2] + Mth.sin(time * 0.09F + i) * 0.06F);
+		boolean onDemon = DokuFx.demon(p);
+		float[] r = (onDemon ? REST_DEMON : REST)[i];
+		float sw = onDemon ? 2.6F : 1.7F;
+		Vec3 rest = local(p, partial, r[0] + Mth.sin(time * 0.06F + i * 2.0F) * 0.3F * sw, r[1] + Mth.sin(time * 0.1F + i * 2.1F) * 0.3F * sw,
+				r[2] + Mth.sin(time * 0.08F + i) * 0.2F * sw);
 		Head h = new Head();
 		h.owner = p;
 		h.index = i;
 		h.anchor = a;
 		h.pos = a.lerp(rest, DokuFx.easeOutBack(e));
-		float yaw = p.getViewYRot(partial) + (i - 1) * 24.0F + Mth.sin(time * 0.05F + i * 1.3F) * 6.0F;
-		float pitch = Mth.clamp(p.getViewXRot(partial) + 10.0F, -60.0F, 60.0F);
+		// les têtes fouettent l'air : grand balancement, tête qui se tord (lacet, tangage, roulis)
+		float yaw = p.getViewYRot(partial) + (i - 1) * 20.0F + Mth.sin(time * 0.07F + i * 1.3F) * 16.0F + Mth.sin(time * 0.19F + i) * 5.0F
+				+ Mth.sin(time * 1.7F + i * 3.0F) * 2.5F;
+		float pitch = Mth.clamp(p.getViewXRot(partial) + 26.0F + Mth.sin(time * 0.11F + i * 2.2F) * 10.0F, -50.0F, 70.0F);
 		Vec3 look = Vec3.directionFromRotation(pitch, yaw);
 		h.fwd = new Vec3(0, 1, 0).lerp(look, DokuFx.smooth(e * 1.4F)).normalize();
-		h.scale = 0.82F * (s.headsDemon ? 1.2F : 1.0F) * (0.25F + 0.75F * e);
-		// sifflement : la gueule s'entrouvre en rythme, avec de brusques claquements
-		float hiss = 0.2F + 0.16F * Mth.sin(time * 0.21F + i * 1.7F);
-		float snap = Math.max(0, Mth.sin(time * 0.045F + i * 2.4F) - 0.85F) / 0.15F;
-		h.jaw = Mth.clamp(hiss + snap * 0.8F, 0, 1) * (0.4F + 0.6F * e);
-		h.pal = DokuMesh.pal(s.headsDemon);
+		h.scale = SCALE * (onDemon ? DEMON_SCALE : s.headsDemon ? 1.2F : 1.0F) * (0.2F + 0.8F * e);
+		h.time = time;
+		h.roll = Mth.sin(time * 0.09F + i * 1.9F) * 0.22F + Mth.sin(time * 2.3F + i) * 0.05F;
+		// rage : gueule grande ouverte sur les crocs (elle siffle), tremblement, claquements fréquents (la gueule se referme d'un coup) et coups de tête en avant
+		float hiss = 0.74F + 0.14F * Mth.sin(time * 0.23F + i * 1.7F);
+		float snap = Math.max(0, Mth.sin(time * 0.085F + i * 2.4F) - 0.72F) / 0.28F;
+		h.jaw = Mth.clamp(hiss - snap * 0.9F, 0, 1) * (0.4F + 0.6F * e);
+		h.pos = h.pos.add(h.fwd.scale(snap * 0.75 * h.scale));
+		// rugissement (animation « roar » du modèle) : chaque tête à son tour recule, se dresse, rugit et se rabat
+		float cycle = 80.0F;
+		float rt = ((time + i * cycle / 3.0F) % cycle) / 20.0F;
+		if (e >= 1 && rt < 1.4F) {
+			h.roarT = rt;
+			float k = Mth.sin((float) Math.PI * Mth.clamp(rt / 1.0F, 0, 1));
+			h.pos = h.pos.add(0, k * 0.3 * h.scale, 0).subtract(h.fwd.scale(k * 0.35 * h.scale));
+		}
+		h.pal = DokuMesh.hydra(s.headsDemon);
+		h.red = s.headsDemon;
 		return h;
 	}
 
-	/** Points du cou, du dos du joueur jusqu'à l'arrière du crâne. */
+	/** Points du cou, du dos du joueur jusqu'à l'arrière du crâne : il monte, ondule comme un serpent. */
 	static List<Vec3> neck(Head h, int n) {
 		Vec3 a = h.anchor, d = h.pos;
 		double dist = a.distanceTo(d);
-		Vec3 flat = new Vec3(h.fwd.x, 0, h.fwd.z);
-		flat = flat.lengthSqr() < 1.0E-4 ? Vec3.ZERO : flat.normalize();
-		Vec3 b = a.add(0, 0.5 + dist * 0.28, 0).subtract(flat.scale(0.35 + dist * 0.05));
-		Vec3 c = d.subtract(h.fwd.scale(Math.min(1.8, 0.45 + dist * 0.3))).add(0, h.strike ? 0.6 : -0.05, 0);
+		// le cou monte d'abord à la verticale, s'écarte vers sa tête, puis s'incurve pour arriver par l'arrière du crâne
+		Vec3 side = new Vec3(d.x - a.x, 0, d.z - a.z).scale(0.45);
+		Vec3 b = a.add(0, 1.2 + dist * 0.35, 0).add(side);
+		Vec3 c = d.subtract(h.fwd.scale(Math.min(5.0, 1.2 + dist * 0.35))).add(0, h.strike ? 1.8 : -0.3, 0);
 		if (h.melt > 0) {
-			b = b.add(0, -h.melt * 1.6, 0);
-			c = c.add(0, -h.melt * 1.2, 0);
+			b = b.add(0, -h.melt * 3.0, 0);
+			c = c.add(0, -h.melt * 2.4, 0);
 		}
+		// ondulation de serpent : une vague parcourt le cou (nulle aux deux bouts)
+		Vec3 dir = d.subtract(a);
+		Vec3 perp = new Vec3(-dir.z, 0, dir.x);
+		perp = perp.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : perp.normalize();
+		double amp = 0.5 * h.scale * (h.strike ? 0.5 : 1.0);
 		List<Vec3> out = new ArrayList<>(n);
 		for (int i = 0; i < n; i++) {
-			out.add(DokuFx.bez(a, b, c, d, i / (float) (n - 1)));
+			float t = i / (float) (n - 1);
+			double w = amp * Mth.sin((float) Math.PI * t) * Mth.sin(t * 8.0F - h.time * 0.2F + h.index * 2.0F);
+			double wy = amp * 0.55 * Mth.sin((float) Math.PI * t) * Mth.sin(t * 6.0F - h.time * 0.16F + h.index);
+			out.add(DokuFx.bez(a, b, c, d, t).add(perp.scale(w)).add(0, wy, 0));
 		}
 		return out;
 	}
 
-	/** Cou + tête. */
-	static void drawRest(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam, Head h, float time) {
+	/**
+	 * Rayon du cou au point t (0 : dos du joueur, 1 : crâne), à s blocs de l'attache le long du cou : fin sur les premiers
+	 * blocs (il ne bouche pas la vue, ni à la 1re personne ni de dos), puis aussi épais que la tête. Pendant une morsure,
+	 * le cou s'épaissit plus tôt.
+	 */
+	static float neckRadius(Head h, float t, float s, float time) {
+		float swell = h.strike ? DokuMesh.step(1.0F, 4.0F, s) : DokuMesh.step(3.0F, 8.0F, s);
+		return h.scale * ((h.strike ? 0.14F : 0.1F) + (h.strike ? 0.32F : 0.36F) * swell + 0.03F * Mth.sin((float) Math.PI * t));
+	}
+
+	static float hash(int i) {
+		int x = i * 374761393 + 668265263;
+		x = (x ^ (x >>> 13)) * 1274126177;
+		return ((x ^ (x >>> 16)) & 0xFFFF) / 65535.0F;
+	}
+
+	/** Maillage du cou et vue préparée de l'image en cours (fil de rendu seulement). */
+	private static final Mesh NECK = new Mesh();
+	private static final VenomShape.View VIEW = new VenomShape.View();
+	private static final float[] ZERO = {0, 0, 0}, EX = {1, 0, 0}, EY = {0, 1, 0}, EZ = {0, 0, 1};
+
+	/** Ouverture de la mâchoire (0..1) : sifflement, rugissement (grande ouverte), morsure (ouverte puis claque). */
+	static float jaw(Head h) {
+		float j = h.jaw;
+		if (h.roarT >= 0) {
+			j = Math.max(j, Mth.sin((float) Math.PI * Mth.clamp(h.roarT / 1.3F, 0, 1)));
+		}
+		if (h.biteT >= 0) {
+			j = h.biteT < 0.25F ? 1.0F : Math.max(0.05F, 1.0F - (h.biteT - 0.25F) / 0.12F);
+		}
+		return Mth.clamp(j, 0, 1);
+	}
+
+	/** Cou (tube de poison) puis tête sculptée : mêmes passes, couleurs et contour que le Venom Demon. */
+	static void draw(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam, Head h, float time) {
 		Minecraft mc = Minecraft.getInstance();
-		float k = DokuMesh.light(mc.level, h.pos);
-		List<Vec3> neck = neck(h, 20);
-		List<Vector3f> pts = new ArrayList<>();
-		float[] radii = new float[neck.size()];
-		float[] fade = null;
 		boolean fp = h.owner == mc.player && mc.options.getCameraType().isFirstPerson();
-		if (fp) {
-			fade = new float[neck.size()];
-		}
-		for (int i = 0; i < neck.size(); i++) {
-			float t = i / (float) (neck.size() - 1);
-			pts.add(DokuFx.rel(neck.get(i), cam));
-			// cou épais qui s'affine vers le dos, gonflé au milieu, des bourrelets de poison qui glissent
-			radii[i] = h.scale * (0.17F + 0.15F * t + 0.06F * Mth.sin((float) Math.PI * t)) * (1 + 0.08F * Mth.sin(t * 14 - time * 0.4F));
-			if (fp) {
-				fade[i] = Mth.clamp((pts.get(i).length() - 0.8F) / 0.8F, 0, 1);
+		VenomShape.Paint pal = h.red ? VenomShape.RED : VenomShape.VIOLET;
+		float k = DokuMesh.light(mc.level, h.pos);
+		VenomShape.Sink sink = (p, c, uv) -> Demon.quad(vc, pose, p, c, uv);
+		// repère de la tête (avant = fwd, haut = le plus proche du haut du monde, puis roulis) : le dos du cou prolonge le
+		// dessus du crâne
+		Vec3 f = h.fwd.lengthSqr() < 1.0E-8 ? new Vec3(0, 0, 1) : h.fwd.normalize();
+		Vec3 up = Math.abs(f.y) > 0.98 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
+		Vec3 x = up.cross(f).normalize();
+		Vec3 y = f.cross(x);
+		float c = Mth.cos(h.roll), s = Mth.sin(h.roll);
+		Vec3 xr = x.scale(c).add(y.scale(s)), yr = y.scale(c).subtract(x.scale(s));
+		float[] headUp = {(float) yr.x, (float) yr.y, (float) yr.z};
+		// cou : de l'attache jusqu'à l'arrière du crâne (en 1re personne, il commence loin de la caméra)
+		List<Vec3> pts = neck(h, 40);
+		List<float[]> keep = new ArrayList<>();
+		List<Float> rad = new ArrayList<>();
+		float along = 0;
+		for (int i = 0; i < pts.size(); i++) {
+			if (i > 0) {
+				along += (float) pts.get(i).distanceTo(pts.get(i - 1));
 			}
-		}
-		DokuMesh.tube(vc, pose, pts, radii, 12, h.pal, k, h.alpha, fade, time * 1.4F, 0.1F, h.index * 3.1F);
-		Frame f = new Frame(DokuFx.rel(h.pos, cam), new Vector3f((float) h.fwd.x, (float) h.fwd.y, (float) h.fwd.z), new Vector3f(0, 1, 0),
-				h.scale);
-		head(vc, pose, f, h.jaw, time, h.index * 3.1F, h.pal, k, h.alpha);
-	}
-
-	static Pal maw(Pal p) {
-		return new Pal(p.maw(), DokuMesh.mix(p.maw(), p.glow(), 0.22F), p.light(), p.glow(), p.glow(), 0, 0, 0, 0);
-	}
-
-	static Pal horn(Pal p) {
-		return new Pal(DokuMesh.scale(p.dark(), 0.5F), DokuMesh.mix(p.dark(), p.mid(), 0.35F), p.light(), p.rim(), p.glow(), 0, 0, 0, 0);
-	}
-
-	/** Tête de dragon dans le repère f (avant = z, haut = y) ; jaw 0..1 : ouverture de la gueule. */
-	static void head(VertexConsumer vc, PoseStack.Pose pose, Frame f, float jaw, float time, float seed, Pal pal, float k, float alpha) {
-		float t = time * 1.3F;
-		Pal horn = horn(pal);
-		int tooth = DokuMesh.mix(pal.light(), 0xFFF6E8, 0.5F);
-		// crâne, museau, arcades
-		DokuMesh.blob(vc, pose, f, new Vector3f(0, 0.1F, 0.48F), 0.42F, 0.3F, 0.6F, 0.05F, t, seed, null, null, pal, k, alpha, 18, 12, 0);
-		DokuMesh.blob(vc, pose, f, new Vector3f(0, 0.03F, 1.0F), 0.27F, 0.17F, 0.36F, 0.04F, t, seed + 1, null, null, pal, k, alpha, 14, 9, 0);
-		for (int sd = -1; sd <= 1; sd += 2) {
-			DokuMesh.blob(vc, pose, f, new Vector3f(0.22F * sd, 0.3F, 0.62F), 0.15F, 0.085F, 0.26F, 0.03F, t, seed + 2 + sd, null, null, pal, k,
-					alpha, 10, 7, 0);
-			// cornes recourbées vers l'arrière
-			List<Vector3f> hp = new ArrayList<>();
-			float[] hr = {0.12F, 0.1F, 0.075F, 0.05F, 0.028F, 0.005F};
-			float[][] hl = {{0.2F, 0.3F, 0.3F}, {0.3F, 0.46F, 0.12F}, {0.38F, 0.6F, -0.1F}, {0.44F, 0.7F, -0.36F}, {0.46F, 0.74F, -0.6F},
-					{0.44F, 0.72F, -0.8F}};
-			for (float[] q : hl) {
-				hp.add(f.at(q[0] * sd, q[1], q[2]));
+			Vector3f rel = DokuFx.rel(pts.get(i), cam);
+			if (fp && keep.isEmpty() && rel.length() < 3.5F) {
+				continue;
 			}
-			for (int i = 0; i < hr.length; i++) {
-				hr[i] *= f.s;
+			keep.add(new float[] {rel.x, rel.y, rel.z});
+			rad.add(neckRadius(h, i / (pts.size() - 1.0F), along, time) * (1 - h.melt * 0.5F));
+		}
+		if (keep.size() >= 3) {
+			float[] r = new float[rad.size()];
+			for (int i = 0; i < r.length; i++) {
+				r[i] = rad.get(i);
 			}
-			DokuMesh.tube(vc, pose, hp, hr, 8, horn, k, alpha, null, 0, 0, 0);
-			// petits piquants sur la crête
+			NECK.verts = 0;
+			NECK.quadCount = 0;
+			NECK.tipCount = 0;
+			HydraShape.neck(NECK, keep.toArray(new float[0][]), r, time, h.index, headUp);
+			VenomShape.prepare(NECK, ZERO, EX, EY, EZ, 1, k, 1, VIEW, pal);
+			VenomShape.emit(VIEW, 0, time, true, sink);
+			VenomShape.emit(VIEW, 1, time, true, sink);
 		}
-		for (int i = 0; i < 3; i++) {
-			float z = 0.25F - i * 0.28F;
-			DokuMesh.cone(vc, pose, f.at(0, 0.36F - i * 0.04F, z), f.at(0, 0.58F - i * 0.06F, z - 0.18F), 0.06F * f.s,
-					DokuMesh.mix(horn.mid(), horn.light(), 0.15F), alpha);
+		// tête : échelle, mâchoire
+		Mesh head = HydraShape.ready(jaw(h));
+		if (head == null) {
+			return;
 		}
-		// mâchoire inférieure articulée + gueule sombre
-		Matrix3f rot = DokuMesh.rotX(0.06F + jaw * 0.78F);
-		Matrix3f half = DokuMesh.rotX(0.03F + jaw * 0.36F);
-		Vector3f pivot = new Vector3f(0, -0.03F, 0.1F);
-		DokuMesh.blob(vc, pose, f, new Vector3f(0, -0.03F, 0.52F), 0.3F, 0.07F, 0.48F, 0.0F, t, seed, half, pivot, maw(pal), k, alpha, 12, 6, 0);
-		DokuMesh.blob(vc, pose, f, new Vector3f(0, -0.14F, 0.6F), 0.33F, 0.1F, 0.56F, 0.04F, t, seed + 4, rot, pivot, pal, k, alpha, 14, 8, 0.4F);
-		// crocs du haut, du bas, et deux grands crochets
-		for (int sd = -1; sd <= 1; sd += 2) {
-			for (int i = 0; i < 3; i++) {
-				float z = 0.55F + i * 0.2F, x = sd * (0.25F - i * 0.04F);
-				DokuMesh.cone(vc, pose, f.at(x, -0.04F, z), f.at(x * 0.95F, -0.17F, z + 0.02F), 0.035F * f.s, tooth, alpha);
-				Vector3f b = DokuMesh.local(new Vector3f(x * 0.92F, -0.08F, z + 0.05F), rot, pivot);
-				Vector3f tp = DokuMesh.local(new Vector3f(x * 0.9F, 0.04F, z + 0.06F), rot, pivot);
-				DokuMesh.cone(vc, pose, f.at(b), f.at(tp), 0.03F * f.s, tooth, alpha);
-			}
-			DokuMesh.cone(vc, pose, f.at(sd * 0.13F, -0.03F, 1.12F), f.at(sd * 0.12F, -0.3F, 1.16F), 0.05F * f.s, tooth, alpha);
-		}
-		// yeux
-		for (int sd = -1; sd <= 1; sd += 2) {
-			DokuMesh.glowBlob(vc, pose, f, new Vector3f(0.27F * sd, 0.2F, 0.75F), 0.075F, 0.05F, 0.09F, pal.eye(), alpha, null, null);
-		}
-	}
-
-	/** Lueur des yeux (passe glow). */
-	static void eyes(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam, Head h) {
-		Frame f = new Frame(DokuFx.rel(h.pos, cam), new Vector3f((float) h.fwd.x, (float) h.fwd.y, (float) h.fwd.z), new Vector3f(0, 1, 0),
-				h.scale);
-		for (int sd = -1; sd <= 1; sd += 2) {
-			Vector3f p = f.at(0.3F * sd, 0.2F, 0.78F);
-			Vector3f[] ax = DokuMesh.axes(p, 0);
-			float s = 0.32F * h.scale;
-			DokuMesh.sprite(vc, pose, p, ax[0].mul(s), ax[1].mul(s), DokuMesh.argb(0.85F * h.alpha, h.pal.eye()));
-		}
-		// lueur au fond de la gueule ouverte
-		if (h.jaw > 0.3F) {
-			Vector3f p = f.at(0, -0.05F, 0.6F);
-			Vector3f[] ax = DokuMesh.axes(p, 0);
-			float s = 0.45F * h.scale * h.jaw;
-			DokuMesh.sprite(vc, pose, p, ax[0].mul(s), ax[1].mul(s), DokuMesh.argb(0.5F * h.alpha, h.pal.glow()));
-		}
+		Vector3f o = DokuFx.rel(h.pos, cam);
+		VenomShape.prepare(head, new float[] {o.x, o.y, o.z}, new float[] {(float) xr.x, (float) xr.y, (float) xr.z}, headUp, new float[] {(float) f.x, (float) f.y,
+				(float) f.z}, h.scale * (1 - h.melt * 0.4F), k, 1, VIEW, pal);
+		VenomShape.emit(VIEW, 0, time, true, sink);
+		VenomShape.emit(VIEW, 1, time, true, sink);
 	}
 }

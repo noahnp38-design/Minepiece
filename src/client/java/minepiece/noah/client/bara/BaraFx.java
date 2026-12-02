@@ -44,6 +44,8 @@ public final class BaraFx {
 	private static final int FULL_BRIGHT = 0xF000F0;
 
 	static final int RED = 0xD8301E, ORANGE = 0xFF8A2A, YELLOW = 0xFFD23A, CREAM = 0xFFF1DC;
+	/** Haki de l'Armement : noir violacé et rouge sombre. */
+	static final int HAKI_DARK = 0x140C1C, HAKI_RED = 0xA0142C;
 	private static final int[] CONFETTI_COLORS = {0xFFD23A, 0x4FA8FF, 0xFFFFFF, 0x5AD86A, 0xFF5AA8, 0xFF5A3A, 0xB57CFF};
 	private static final int[] PARTS = {BaraAnim.HEAD, BaraAnim.RARM, BaraAnim.LARM, BaraAnim.RLEG, BaraAnim.LLEG};
 
@@ -90,7 +92,7 @@ public final class BaraFx {
 
 	/** Appelé à chaque tick pour chaque joueur visible : garde les positions récentes du haut du corps morcelé. */
 	static void history(Player p, BaraState s) {
-		if (s == null || s.action() != BaraState.SCATTER) {
+		if (s == null || !s.legsAnchored()) {
 			HISTORY.remove(p.getId());
 			return;
 		}
@@ -207,6 +209,9 @@ public final class BaraFx {
 	private static final class Frame {
 		final Batch trail = new Batch(), swirl = new Batch(), ring = new Batch(), star = new Batch(), flat = new Batch();
 		final Batch arena = new Batch(), wind = new Batch();
+		LevelRenderContext ctx;
+		/** Couverture du Haki de l'Armement du joueur en cours (0..1). */
+		float haki;
 		Vec3 cam;
 		double now;
 		float partial;
@@ -220,6 +225,7 @@ public final class BaraFx {
 		if (level == null || mc.player == null) return;
 		var ls = ctx.levelState();
 		Frame f = new Frame();
+		f.ctx = ctx;
 		f.partial = ls.worldPartialTicks;
 		f.now = level.getGameTime() + f.partial;
 		f.cam = ls.cameraRenderState.pos;
@@ -245,6 +251,8 @@ public final class BaraFx {
 		BaraAnim.View v = BaraAnim.view(p, s, f.partial, body);
 		BaraAnim.Pose pose = BaraAnim.compute(v);
 		float t = v.t();
+		// Haki de l'Armement : poings durcis (le skin noircit déjà) -> traînées et hélice des bras en noir et rouge sombre
+		f.haki = minepiece.noah.client.haki.buso.BusoVisual.coverage(p, f.partial) / minepiece.noah.haki.BusoTimeline.FULL;
 
 		// ---- spirales de coupure (sur le morceau et sur le torse)
 		for (int part : PARTS) {
@@ -276,7 +284,9 @@ public final class BaraFx {
 				if (k > 0.02F) {
 					float kB = ease((t - BaraState.FESTIVAL_ALL + 4) / 10.0F);
 					double radius = v.dist() / 0.75 * (0.6 + 0.4 * kB) + 0.6;
-					groundRing(f, feet.add(0, 0.06, 0), (float) radius, (float) (f.now * 0.06), (int) (225 * k) << 24);
+					// Festival lancé en vol (Corps morcelé) : la piste reste au sol, sous le haut du corps
+					Vec3 ground = s.scattered() ? new Vec3(feet.x, s.ay(), feet.z) : feet;
+					groundRing(f, ground.add(0, 0.06, 0), (float) radius, (float) (f.now * 0.06), (int) (225 * k) << 24);
 				}
 			}
 			case BaraState.SCATTER -> scatter(f, p, s, feet, t, self);
@@ -289,6 +299,9 @@ public final class BaraFx {
 			}
 			default -> {}
 		}
+		// W / X lancés pendant le Corps morcelé : les jambes sont restées au sol, le lien et la traînée restent visibles
+		if (s.scattered()) scatter(f, p, s, feet, 100.0F, self);
+		if (s.action() == BaraState.ROCKET && self) BaraArmView.submit(f.ctx, p, s, v, pose, feet, body, f.partial);
 	}
 
 	/** Poing fusée : traînée, hélice autour de la trajectoire, traits de vitesse. */
@@ -319,8 +332,8 @@ public final class BaraFx {
 				double r = 0.16 + 0.1 * (d / len);
 				pts.add(start.add(dir.scale(d)).add(side.scale(Math.cos(ang) * r)).add(up.scale(Math.sin(ang) * r)));
 			}
-			int c = strand == 0 ? RED : ORANGE;
-			ribbon(f.trail, f.cam, pts, 0.03F, 0.09F, 0, (int) (220 * fade), c, c);
+			int c = f.haki > 0.5F ? (strand == 0 ? HAKI_DARK : HAKI_RED) : (strand == 0 ? RED : ORANGE);
+			ribbon(f.trail, f.cam, pts, 0.03F, f.haki > 0.5F ? 0.12F : 0.09F, 0, (int) (220 * fade), c, c);
 		}
 		// traits de vitesse : fines lignes blanches autour du sillage
 		long seed = s.start() * 31L + p.getId();
@@ -424,7 +437,7 @@ public final class BaraFx {
 		for (int i = 0; i <= n; i++) {
 			float tt = v.t() - i * 0.5F;
 			if (tt < 0) break;
-			BaraAnim.View past = new BaraAnim.View(v.action(), tt, v.aimYaw(), v.aimPitch(), v.dist(), v.legX(), v.legY(), v.legZ(), v.age() - i * 0.5F);
+			BaraAnim.View past = v.at(tt, v.age() - i * 0.5F);
 			Vec3 w = at(feet, BaraAnim.tip(BaraAnim.compute(past), part), body);
 			if (last != null) length += w.distanceTo(last);
 			pts.add(w);
@@ -432,6 +445,12 @@ public final class BaraFx {
 		}
 		if (pts.size() < 3 || length < 0.4) return;
 		int a = (int) (255 * alpha * Mth.clamp((float) (length - 0.4) / 0.8F, 0, 1));
+		if (f.haki > 0.5F && (part == BaraAnim.RARM || part == BaraAnim.LARM)) {
+			// poing durci : sillage noir aux reflets rouge sombre
+			ribbon(f.trail, f.cam, pts, width * 1.05F, 0.0F, a, 0, HAKI_RED, HAKI_DARK);
+			ribbon(f.trail, f.cam, pts, width * 0.4F, 0.0F, Math.min(255, a + 40), 0, HAKI_DARK, HAKI_DARK);
+			return;
+		}
 		ribbon(f.trail, f.cam, pts, width * 0.95F, 0.0F, a, 0, ORANGE, RED);
 		ribbon(f.trail, f.cam, pts, width * 0.35F, 0.0F, Math.min(255, a + 30), 0, CREAM, YELLOW);
 	}

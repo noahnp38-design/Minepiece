@@ -47,6 +47,8 @@ public final class DokuFx {
 		int pose;
 		long poseStart;
 		int poseLen;
+		/** Corps teinté de violet pendant les attaques (forme normale) : début de la teinte et fin de l'attaque en cours. */
+		long tintStart = Long.MIN_VALUE, tintUntil = Long.MIN_VALUE;
 	}
 
 	static final Map<Integer, State> STATES = new HashMap<>();
@@ -91,6 +93,7 @@ public final class DokuFx {
 		EFFECTS.clear();
 		STATES.clear();
 		SPRITES.clear();
+		Demon.clear();
 	}
 
 	static boolean hasDoku(Entity e) {
@@ -107,11 +110,62 @@ public final class DokuFx {
 		return s != null && p.level().getGameTime() < s.demonUntil;
 	}
 
+	/**
+	 * Corps du joueur en poison (0..1) pendant le Venom Demon : monte avec l'apparition du démon, retombe quand il fond.
+	 */
+	public static float poisonBody(Player p, float partial) {
+		State s = STATES.get(p.getId());
+		if (s == null || s.demonStart == Long.MIN_VALUE) {
+			return 0;
+		}
+		double now = p.level().getGameTime() + partial;
+		if (now < s.demonStart) {
+			return 0;
+		}
+		float form = Mth.clamp((float) ((now - s.demonStart) / DokuAbilities.DEMON_RISE), 0, 1);
+		if (now >= s.demonUntil) {
+			if (s.demonEnd == Long.MIN_VALUE) {
+				return 0;
+			}
+			form *= 1 - Mth.clamp((float) ((now - s.demonEnd) / 16.0), 0, 1);
+		}
+		return form;
+	}
+
+	/**
+	 * Corps teinté de violet (0..1) pendant les attaques en forme normale : la teinte monte en 4 ticks quand une attaque
+	 * part (Chloro Ball, Souffle, Hydra), reste tant que l'attaque dure (têtes d'hydre sorties comprises), puis s'efface en
+	 * 1,2 s. Jamais pendant le Venom Demon (le corps y est rouge corail : poisonBody).
+	 */
+	public static float violetBody(Player p, float partial) {
+		State s = STATES.get(p.getId());
+		if (s == null || demon(p) || poisonBody(p, partial) > 0.01F) {
+			return 0;
+		}
+		double now = p.level().getGameTime() + partial;
+		float on = s.heads > 0 ? 1 : 0;
+		if (s.tintStart != Long.MIN_VALUE) {
+			float rise = Mth.clamp((float) ((now - s.tintStart) / 4.0), 0, 1);
+			float fall = 1 - Mth.clamp((float) ((now - s.tintUntil) / 24.0), 0, 1);
+			on = Math.max(on, rise * fall);
+		}
+		return on;
+	}
+
+	/** Une attaque de ce joueur part (ou dure jusqu'à until) : son corps se teinte de violet. */
+	private static void tint(int owner, long now, long until) {
+		State s = state(owner);
+		if (s.tintStart == Long.MIN_VALUE || now > s.tintUntil + 24) {
+			s.tintStart = now;
+		}
+		s.tintUntil = Math.max(s.tintUntil, until);
+	}
+
 	/** Secondes restantes du Venom Demon (0 : inactif). */
 	public static int demonSeconds(Player p) {
 		State s = STATES.get(p.getId());
-		if (s == null) {
-			return 0;
+		if (s == null || s.demonUntil == Long.MIN_VALUE) {
+			return 0;   // jamais transformé (MIN_VALUE - temps déborderait en un nombre énorme)
 		}
 		long left = s.demonUntil - p.level().getGameTime();
 		return left <= 0 ? 0 : (int) ((left + 19) / 20);
@@ -143,8 +197,21 @@ public final class DokuFx {
 		Vec3 a = new Vec3(p.x(), p.y(), p.z()), b = new Vec3(p.x2(), p.y2(), p.z2());
 		boolean demon = p.b() > 0.5F;
 		Pal pal = DokuMesh.pal(demon);
+		// les attaques teintent le corps de leur lanceur en violet (forme normale)
 		switch (p.kind()) {
-			case DokuFxPayload.BALL -> EFFECTS.add(new Ball(now, p.owner(), (int) p.c(), a, b, p.a(), pal));
+			case DokuFxPayload.BALL -> tint(p.owner(), now, now + 10);
+			case DokuFxPayload.BREATH -> tint(p.owner(), now, now + p.ticks());
+			case DokuFxPayload.HYDRA_STRIKE -> tint(p.owner(), now, now + p.ticks() + 10);
+			case DokuFxPayload.HYDRA_GROW -> {
+				if (p.a() > 0) {
+					tint(p.owner(), now, now + 10);
+				}
+			}
+			default -> {
+			}
+		}
+		switch (p.kind()) {
+			case DokuFxPayload.BALL -> EFFECTS.add(new Ball(now, p.owner(), (int) p.c(), a, b, p.a(), DokuMesh.hydra(demon)));
 			case DokuFxPayload.SPLASH -> {
 				int id = (int) p.c();
 				if (id >= 0) {
@@ -175,8 +242,17 @@ public final class DokuFx {
 					}
 					s.heads = n;
 					s.headsDemon = demon;
+					// celui qui charge voit combien de têtes partiront s'il relâche maintenant (1, 2 ou 3)
+					Minecraft mc = Minecraft.getInstance();
+					if (mc.player != null && mc.player.getId() == p.owner()) {
+						String key = minepiece.noah.client.AbilityKeys.label(2);
+						mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal((demon ? "§c" : "§5") + "Hydra : " + (demon ? "§c" : "§d")
+								+ "●".repeat(n) + "§8" + "○".repeat(3 - n) + (n < 3 ? " §7— relâche " + key + " pour lancer " + n + (n > 1 ? " têtes" : " tête")
+										: " §7— 3 têtes ! relâche " + key)));
+					}
 					Entity e = level.getEntity(p.owner());
-					if (e instanceof Player pl) {
+					// (à la 1re personne, pas de fumée dans le dos : elle serait collée à la caméra et cacherait tout)
+					if (e instanceof Player pl && !(pl == mc.player && mc.options.getCameraType().isFirstPerson())) {
 						Vec3 back = pl.position().add(0, 1.4, 0);
 						burst(back, S_DROP, 14, 0.12F, 0.08F, pal.mid(), pal.dark(), 22, 0.18F, 0.035F);
 						burst(back, S_SMOKE, 6, 0.4F, 1.1F, pal.smokeA(), pal.dark(), 30, 0.05F, -0.004F);
@@ -195,7 +271,7 @@ public final class DokuFx {
 					}
 				}
 				s.launched[i] = true;
-				EFFECTS.add(new Strike(now, p.ticks(), p.owner(), p.target(), i, from, b, p.a(), pal));
+				EFFECTS.add(new Strike(now, p.ticks(), p.owner(), p.target(), i, from, b, p.a(), DokuMesh.hydra(demon)));
 			}
 			case DokuFxPayload.DEMON -> {
 				State s = state(p.owner());
@@ -210,9 +286,9 @@ public final class DokuFx {
 						s.demonEnd = Long.MIN_VALUE;
 						if (p.a() > 0.5F) {
 							Vec3 c = a.add(0, 1.0, 0);
-							burst(c, S_DROP, 70, 0.11F, 0.08F, DokuMesh.DEMON.mid(), DokuMesh.DEMON.dark(), 30, 0.55F, 0.04F);
-							burst(c, S_SMOKE, 24, 0.6F, 2.2F, DokuMesh.DEMON.smokeA(), DokuMesh.DEMON.dark(), 50, 0.12F, -0.006F);
-							burst(c, S_GLOW, 12, 0.6F, 0.1F, DokuMesh.DEMON.glow(), DokuMesh.DEMON.rim(), 14, 0.3F, 0.0F);
+							burst(c, S_DROP, 70, 0.11F, 0.08F, Demon.PAL.mid(), Demon.PAL.dark(), 30, 0.55F, 0.04F);
+							burst(c, S_SMOKE, 24, 0.6F, 2.2F, Demon.PAL.smokeA(), Demon.PAL.dark(), 50, 0.12F, -0.006F);
+							burst(c, S_GLOW, 12, 0.6F, 0.1F, Demon.PAL.glow(), Demon.PAL.rim(), 14, 0.3F, 0.0F);
 							shake(a, 1.5F);
 						}
 					}
@@ -339,11 +415,14 @@ public final class DokuFx {
 				}
 				Hydra.Head h = Hydra.rest(p, s, i, now, 0, time);
 				if (h != null) {
-					Pal pal = DokuMesh.pal(s.headsDemon);
-					Vec3 chin = h.pos.add(h.fwd.scale(0.9 * h.scale)).add(0, -0.25 * h.scale, 0);
-					drop(chin, pal, 0.07F + RND.nextFloat() * 0.05F, 0, -0.02, 0);
+					Pal pal = h.pal;
+					// gouttes qui tombent des coulures de la gueule et du cou
+					Vec3 chin = h.pos.add(h.fwd.scale((0.5 + RND.nextDouble() * 1.3) * h.scale)).add(0, -0.45 * h.scale, 0);
+					drop(chin, pal, 0.05F + RND.nextFloat() * 0.04F, 0, -0.03, 0);
+					List<Vec3> neck = Hydra.neck(h, 10);
+					drop(neck.get(3 + RND.nextInt(6)).add(0, -0.3 * h.scale, 0), pal, 0.045F + RND.nextFloat() * 0.035F, 0, -0.03, 0);
 					if (RND.nextFloat() < 0.3F) {
-						fume(h.pos.add(0, 0.3, 0), pal, 0.25F, 0.8F, 26, 0.02);
+						fume(h.pos.add(0, 0.4 * h.scale, 0), pal, 0.5F, 1.6F, 26, 0.02).alpha = 0.35F;
 					}
 				}
 			}
@@ -469,22 +548,32 @@ public final class DokuFx {
 				fxs.add(fx);
 			}
 		}
+		// hydres (modèle Blockbench) : têtes au repos + têtes lancées, texture violette ou rouge
+		for (Fx fx : fxs) {
+			if (fx instanceof Strike st) {
+				Hydra.Head h = st.head(level, (float) (now - fx.born), partial, time);
+				if (h != null) {
+					heads.add(h);
+				}
+			}
+		}
+		// hydres : poison sculpté comme le Venom Demon (violettes, ou rouges pendant la transformation)
+		if (!heads.isEmpty()) {
+			col.submitCustomGeometry(ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(DokuMesh.WHITE), (pose, vc) -> {
+				for (Hydra.Head h : heads) {
+					Hydra.draw(vc, pose, cam, h, time);
+				}
+			});
+		}
+		// Venom Demon (modèle 3D arrondi) : opaque, ou translucide pour son propre joueur vu de dos
+		Demon.submit(col, ps, cam, demons);
 		if (!heads.isEmpty() || !demons.isEmpty() || !fxs.isEmpty()) {
 			col.submitCustomGeometry(ps, DokuMesh.goo(), (pose, vc) -> {
-				for (Hydra.Head h : heads) {
-					Hydra.drawRest(vc, pose, cam, h, time);
-				}
-				for (Demon.Draw d : demons) {
-					Demon.goo(vc, pose, cam, d);
-				}
 				for (Fx fx : fxs) {
 					fx.goo(vc, pose, cam, (float) (now - fx.born), partial);
 				}
 			});
 			col.submitCustomGeometry(ps, DokuMesh.soft(DokuMesh.GLOW), (pose, vc) -> {
-				for (Hydra.Head h : heads) {
-					Hydra.eyes(vc, pose, cam, h);
-				}
 				for (Demon.Draw d : demons) {
 					Demon.glow(vc, pose, cam, d);
 				}
@@ -492,15 +581,6 @@ public final class DokuFx {
 					fx.glow(vc, pose, cam, (float) (now - fx.born), partial);
 				}
 			});
-			// son propre Venom Demon vu de dos : translucide (sinon il cache tout l'écran)
-			List<Demon.Draw> ghosts = demons.stream().filter(Demon.Draw::ghost).toList();
-			if (!ghosts.isEmpty()) {
-				col.submitCustomGeometry(ps, DokuMesh.soft(DokuMesh.WHITE), (pose, vc) -> {
-					for (Demon.Draw d : ghosts) {
-						Demon.body(vc, pose, cam, d, Demon.GHOST);
-					}
-				});
-			}
 		}
 		renderSprites(ps, col, cam, partial);
 	}
@@ -576,6 +656,10 @@ public final class DokuFx {
 				drop(at, pal, size * (0.12F + RND.nextFloat() * 0.1F), vel.x * 0.2, -0.02, vel.z * 0.2);
 			}
 			fume(prev, pal, size * 0.7F, size * 2.0F, 24, 0.01);
+			// vapeur blanche qui s'échappe de la boule (comme dans l'anime)
+			Spr st = spr(prev.x, prev.y + size * 0.3, prev.z, S_SMOKE, size * 0.5F, size * 1.8F, 0xF4EEFF, 0xB8A6D8, 22);
+			st.vy = 0.03;
+			st.alpha = 0.4F;
 		}
 
 		@Override
@@ -587,11 +671,14 @@ public final class DokuFx {
 			Frame f = new Frame(rel(at, cam), fwd, new Vector3f(0, 1, 0), size);
 			float st = 1.0F + Math.min(0.45F, speed * 0.25F);
 			float k = DokuMesh.light(Minecraft.getInstance().level, at);
-			DokuMesh.blob(vc, pose, f, new Vector3f(0, 0, 0), 1.0F / (float) Math.sqrt(st), 1.0F / (float) Math.sqrt(st), st, 0.11F,
-					age * 1.6F, id * 1.7F, null, null, pal, k, 1.0F, 18, 12, 0.0F);
-			// petit cœur plus clair qui roule à l'intérieur (reflet secondaire)
-			DokuMesh.blob(vc, pose, f, new Vector3f(0.25F, 0.3F, 0.2F), 0.22F, 0.18F, 0.22F, 0.2F, age * 2.0F, id, null, null,
-					new Pal(pal.mid(), DokuMesh.mix(pal.mid(), pal.light(), 0.4F), pal.light(), pal.rim(), pal.glow(), 0, 0, 0, 0), k, 1.0F, 8, 6, 0);
+			// orbe de poison en style dessin animé (aplats indigo, liseré lilas lumineux), qui tremble et s'étire en vol
+			DokuMesh.style = 1;
+			try {
+				DokuMesh.blob(vc, pose, f, new Vector3f(0, 0, 0), 1.0F / (float) Math.sqrt(st), 1.0F / (float) Math.sqrt(st), st, 0.11F,
+						age * 1.6F, id * 1.7F, null, null, pal, k, 1.0F, 20, 14, 0.0F);
+			} finally {
+				DokuMesh.style = 0;
+			}
 		}
 
 		@Override
@@ -711,6 +798,10 @@ public final class DokuFx {
 		}
 
 		Vec3 mouth(Player p, float partial) {
+			if (demon(p)) {
+				// pendant le Venom Demon, le torrent sort de la gueule du démon
+				return Hydra.local(p, partial, 0, 8.1, 0.7);
+			}
 			Vec3 look = p.getViewVector(partial);
 			return p.getEyePosition(partial).add(look.scale(0.32)).add(0, -0.12, 0);
 		}
@@ -863,37 +954,60 @@ public final class DokuFx {
 			Vec3 to = dest(level, partial);
 			Vec3 anchor = Hydra.anchor(p, index, partial);
 			float k = Mth.clamp(age / travel, 0, 1);
-			float e = smooth(k);
+			float melt = Mth.clamp((age - travel - HOLD) / MELT, 0, 1);
+			float sc = size * Hydra.SCALE * (1 - melt * 0.45F);
 			Vec3 dir = to.subtract(from);
 			double dist = dir.length();
 			Vec3 dn = dist < 1.0E-3 ? new Vec3(0, 0, 1) : dir.scale(1 / dist);
-			Vec3 c1 = from.add(0, 1.2 + dist * 0.12, 0).add(dn.scale(dist * 0.25));
-			Vec3 c2 = to.add(0, 1.0 + dist * 0.08, 0).subtract(dn.scale(dist * 0.25));
-			Vec3 pos = bez(from, c1, c2, to, e);
-			Vec3 ahead = bez(from, c1, c2, to, Math.min(1, e + 0.05F));
-			Vec3 fwd = ahead.subtract(pos);
-			if (fwd.lengthSqr() < 1.0E-5 || k >= 1) {
-				fwd = to.subtract(anchor).multiply(1, 0.35, 1);
+			Vec3 end = to.subtract(dn.scale(Hydra.SNOUT * size * Hydra.SCALE)).add(0, 0.6, 0);
+			// élan : la tête recule et se dresse (premier quart du vol), puis se détend d'un coup jusqu'à la cible
+			float wind = 0.28F;
+			Vec3 back = from.add(0, 1.4 * sc / 2, 0).subtract(dn.multiply(1, 0, 1).scale(1.6 * sc / 2));
+			Vec3 pos, fwd;
+			if (k < wind) {
+				float w = smooth(k / wind);
+				pos = from.lerp(back, w);
+				fwd = dn.add(0, 0.9 * w, 0).normalize();
+			} else {
+				float f = (k - wind) / (1 - wind);
+				float e = f * f * (1.6F - 0.6F * f);   // part lentement, arrive très vite
+				Vec3 c1 = back.add(0, 1.5 + dist * 0.1, 0).add(dn.scale(dist * 0.2));
+				Vec3 c2 = end.add(0, 1.2 + dist * 0.08, 0).subtract(dn.scale(dist * 0.2));
+				pos = bez(back, c1, c2, end, e);
+				Vec3 ahead = bez(back, c1, c2, end, Math.min(1, e + 0.05F));
+				fwd = k >= 1 ? to.subtract(pos) : ahead.subtract(pos);
+			}
+			if (fwd.lengthSqr() < 1.0E-5) {
+				fwd = dn;
 			}
 			fwd = fwd.normalize();
-			float jaw = k < 0.82F ? 1.0F : k < 1 ? 1.0F - (k - 0.82F) / 0.18F : 0.0F;
-			float melt = Mth.clamp((age - travel - HOLD) / MELT, 0, 1);
+			float jaw = k < wind ? smooth(k / wind) : 1.0F;
+			float roll = 0;
 			if (k >= 1) {
-				// la tête mord : elle s'enfonce dans la cible et la secoue
-				pos = to.subtract(fwd.scale(0.55 * size)).add(Mth.sin(age * 2.7F) * 0.05, Mth.sin(age * 3.3F) * 0.04 - melt * 0.6, 0);
+				// la tête mord : elle secoue sa proie de droite à gauche, puis s'affaisse en fondant
+				float a = age - travel;
+				float thrash = Math.max(0, 1 - a / (HOLD + 4.0F));
+				roll = Mth.sin(a * 1.9F) * 0.6F * thrash;
+				pos = end.add(Mth.sin(a * 2.3F) * 0.45 * thrash, Mth.sin(a * 3.1F) * 0.22 * thrash - melt * 1.6, 0);
 			}
 			Hydra.Head h = new Hydra.Head();
+			h.roll = roll;
+			// animation « bite » du modèle : la gueule s'ouvre encore et claque juste à l'arrivée
+			float bt = (age - (travel - 4.4F)) / 20.0F;
+			h.biteT = bt >= 0 && bt <= 0.9F ? bt : -1;
 			h.owner = p;
 			h.index = index;
-			h.pos = pos.subtract(fwd.scale(0.9 * size * 0.9));
+			h.pos = pos;
 			h.fwd = fwd;
-			h.scale = size * 0.82F * (1 - melt * 0.45F);
+			h.scale = sc;
 			h.jaw = jaw;
 			h.pal = pal;
 			h.alpha = 1 - melt;
 			h.anchor = anchor;
 			h.melt = melt;
 			h.strike = true;
+			h.red = pal == DokuMesh.HYDRA_RED;
+			h.time = time;
 			return h;
 		}
 
@@ -904,38 +1018,26 @@ public final class DokuFx {
 				return;
 			}
 			if (age < travel) {
-				fume(h.pos, pal, 0.3F, 1.0F, 20, 0.0);
-				drop(h.pos.add(0, -0.25 * h.scale, 0), pal, 0.1F, 0, -0.02, 0);
+				fume(h.pos, pal, 0.6F, 2.0F, 20, 0.0);
+				for (int i = 0; i < 3; i++) {
+					Vec3 at = h.pos.add(h.fwd.scale(RND.nextDouble() * h.scale)).add(0, -0.3 * h.scale, 0);
+					drop(at, pal, 0.14F + RND.nextFloat() * 0.1F, 0, -0.03, 0);
+				}
 			}
 			if (h.melt > 0) {
 				// le cou fond : il pleut du poison tout le long
 				List<Vec3> neck = Hydra.neck(h, 16);
-				for (int i = 0; i < 6; i++) {
+				for (int i = 0; i < 10; i++) {
 					Vec3 at = neck.get(RND.nextInt(neck.size()));
-					drop(at, pal, 0.1F + RND.nextFloat() * 0.08F, (RND.nextDouble() - 0.5) * 0.04, -0.05, (RND.nextDouble() - 0.5) * 0.04);
+					drop(at, pal, 0.14F + RND.nextFloat() * 0.12F, (RND.nextDouble() - 0.5) * 0.04, -0.05, (RND.nextDouble() - 0.5) * 0.04);
 				}
-				if (RND.nextFloat() < 0.5F) {
-					fume(neck.get(RND.nextInt(neck.size())), pal, 0.4F, 1.4F, 30, 0.01);
+				if (RND.nextFloat() < 0.6F) {
+					fume(neck.get(RND.nextInt(neck.size())), pal, 0.6F, 2.0F, 30, 0.01).alpha = 0.35F;
 				}
 			}
 		}
 
-		@Override
-		void goo(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam, float age, float partial) {
-			float time = (float) ((Minecraft.getInstance().level.getGameTime() + partial) % 100000.0);
-			Hydra.Head h = head(Minecraft.getInstance().level, age, partial, time);
-			if (h != null) {
-				Hydra.drawRest(vc, pose, cam, h, time);
-			}
-		}
-
-		@Override
-		void glow(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam, float age, float partial) {
-			Hydra.Head h = head(Minecraft.getInstance().level, age, partial, age);
-			if (h != null) {
-				Hydra.eyes(vc, pose, cam, h);
-			}
-		}
+		// tête et yeux dessinés par la passe des hydres de DokuFx.render (avec les têtes au repos)
 	}
 
 	static Vec3 bez(Vec3 a, Vec3 b, Vec3 c, Vec3 d, float t) {

@@ -165,6 +165,85 @@ public class BaraVisualTest implements FabricClientGameTest {
 				ctx.waitTicks(20);
 			}
 
+			if (SCENES.contains("h")) {
+				// Haki de l'Armement : poing nu durci, puis épée en diamant (l'arme part avec le bras, dégâts en plus)
+				server.runCommand("haki set @p armement 3");
+				for (int pass = 0; pass < 3; pass++) {
+					final int k = pass;
+					String tag = k == 0 ? "sans_haki_epee" : k == 1 ? "haki_poing" : "haki_epee";
+					reset(ctx, server);
+					server.runOnServer(s -> {
+						ServerPlayer p = player(s);
+						p.setItemSlot(EquipmentSlot.MAINHAND, k == 1 ? ItemStack.EMPTY : new ItemStack(Items.DIAMOND_SWORD));
+						haki(p, k > 0);
+					});
+					summon(server, 0.3, 9.0);
+					ctx.waitTicks(45);   // le Haki recouvre le poing et l'avant-bras
+					camera(ctx, cx + 4.2, cy + 2.0, cz + 2.6, cx, cy + 1.3, cz + 4.0);
+					stills(ctx, server, 0, "bara_h_" + tag, 10, 13);
+					logTargets(server, "Poing fusee (" + tag + ")");
+				}
+				// 1re personne, épée + Haki, vraie touche W
+				TestCamera.active = false;
+				reset(ctx, server);
+				server.runOnServer(s -> {
+					ServerPlayer p = player(s);
+					p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+					haki(p, true);
+				});
+				summon(server, 0.5, 8.0);
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				ctx.waitTicks(45);
+				ctx.getInput().pressKey(InputConstants.KEY_Z);
+				ctx.waitTicks(9);
+				ctx.takeScreenshot("bara_h_1re_personne_epee_vol");
+				ctx.waitTicks(3);
+				ctx.takeScreenshot("bara_h_1re_personne_epee_impact");
+				ctx.waitTicks(30);
+				logTargets(server, "Poing fusee 1re personne (haki + epee)");
+				server.runOnServer(s -> {
+					ServerPlayer p = player(s);
+					haki(p, false);
+					p.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+				});
+			}
+
+			if (SCENES.contains("m")) {
+				// Corps morcelé, puis W et X lancés en vol (vraies touches) ; les jambes restent au sol
+				reset(ctx, server);
+				summon(server, 0.5, 6.0);
+				summon(server, 2.5, 2.5);
+				camera(ctx, cx + 7.0, cy + 3.8, cz - 1.5, cx, cy + 1.8, cz + 3.0);
+				ctx.getInput().pressKey(InputConstants.KEY_C);
+				ctx.waitTicks(10);
+				server.runOnServer(s -> player(s).teleportTo((ServerLevel) player(s).level(), cx + 0.5, cy + 2.2, cz + 1.0,
+						java.util.Set.of(), 0.0F, 26.0F, true));
+				ctx.waitTicks(10);
+				logState(server, "Corps morcele", BaraState.SCATTER);
+				ctx.getInput().pressKey(InputConstants.KEY_Z);
+				ctx.waitTicks(3);
+				logScattered(server, "touche W pendant le Corps morcele", BaraState.ROCKET);
+				ctx.waitTicks(7);
+				ctx.takeScreenshot("bara_m_poing_en_vol");
+				ctx.waitTicks(18);
+				logState(server, "apres le Poing fusee (le Corps morcele reprend)", BaraState.SCATTER);
+				ctx.getInput().pressKey(InputConstants.KEY_X);
+				ctx.waitTicks(3);
+				logScattered(server, "touche X pendant le Corps morcele", BaraState.FESTIVAL);
+				ctx.waitTicks(18);
+				ctx.takeScreenshot("bara_m_festival_en_vol_bras");
+				ctx.waitTicks(22);
+				ctx.takeScreenshot("bara_m_festival_en_vol_tout");
+				ctx.waitTicks(40);
+				logState(server, "apres le Festival (le Corps morcele reprend)", BaraState.SCATTER);
+				ctx.takeScreenshot("bara_m_retour_corps_morcele");
+				ctx.getInput().pressKey(InputConstants.KEY_C);
+				ctx.waitTicks(3);
+				logState(server, "touche C (rassemblement)", BaraState.REASSEMBLE);
+				logTargets(server, "W et X pendant le Corps morcele");
+				ctx.waitTicks(20);
+			}
+
 			if (SCENES.contains("f")) {
 				TestCamera.active = false;
 				reset(ctx, server);
@@ -283,6 +362,26 @@ public class BaraVisualTest implements FabricClientGameTest {
 			int a = st == null ? 0 : st.action();
 			System.out.println("[BaraVisualTest] " + label + " : technique = " + a + (a == expected ? " -> OK" : " -> ERREUR (attendu " + expected + ")"));
 		});
+	}
+
+	private static void logScattered(TestServerContext server, String label, int expected) {
+		server.runOnServer(s -> {
+			BaraState st = player(s).getAttached(ModAttachments.BARA);
+			boolean ok = st != null && st.action() == expected && st.scattered();
+			ServerPlayer p = player(s);
+			System.out.println("[BaraVisualTest] " + label + " : technique = " + (st == null ? 0 : st.action()) + ", jambes au sol = "
+					+ (st != null && st.scattered()) + (ok ? " -> OK" : " -> ERREUR")
+					+ String.format(" (haut du corps %.2f %.2f %.2f, visee yaw %.1f pitch %.1f)", p.getX() - cx, p.getY() - cy, p.getZ() - cz,
+							st == null ? 0 : st.yaw(), st == null ? 0 : st.pitch()));
+		});
+	}
+
+	/** Haki de l'Armement allumé (poings déjà recouverts) ou éteint. */
+	private static void haki(ServerPlayer p, boolean on) {
+		boolean was = minepiece.noah.haki.HakiData.has(p, minepiece.noah.haki.HakiData.F_ARM);
+		minepiece.noah.haki.HakiData.setFlag(p, minepiece.noah.haki.HakiData.F_ARM, on);
+		if (was != on) p.setAttached(ModAttachments.HAKI_ARM_TIME, p.level().getGameTime() - 200);
+		p.setAttached(ModAttachments.HAKI_ENERGY, 100.0F);
 	}
 
 	@SuppressWarnings("unchecked")

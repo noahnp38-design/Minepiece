@@ -59,7 +59,7 @@ public final class BaraClientFx {
 				int t = (int) (level.getGameTime() - s.start());
 				int from;
 				if (last == null || last[0] != s.start() || last[1] != s.action()) {
-					from = 0;
+					from = Math.max(0, t - 3);   // nouvelle technique (ou reprise du Corps morcelé) : pas de rattrapage des vieux moments
 				} else {
 					from = (int) last[2] + 1;
 				}
@@ -83,7 +83,7 @@ public final class BaraClientFx {
 
 	private static BaraAnim.Pose pose(Player p, BaraState s, float t) {
 		BaraAnim.View v = BaraAnim.view(p, s, 0.0F, p.yBodyRot);
-		return BaraAnim.compute(new BaraAnim.View(v.action(), t, v.aimYaw(), v.aimPitch(), v.dist(), v.legX(), v.legY(), v.legZ(), v.age()));
+		return BaraAnim.compute(v.at(t, v.age()));
 	}
 
 	/** Moments clés (une seule fois chacun). */

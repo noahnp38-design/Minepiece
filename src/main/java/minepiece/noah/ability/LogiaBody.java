@@ -10,16 +10,19 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Corps élémentaire des Logia Mera Mera no Mi (feu) et Goro Goro no Mi (foudre), même mécanisme que le trou du Mochi
- * (MochiAbilities.hole) et la brisure du Hie : là où un coup ou un projectile traverse le corps — tête, torse, bras ou
- * jambe —, la partie touchée s'ouvre et devient l'élément (flammes d'Ace, éclairs bleu-blanc d'Enel), puis le corps se
- * reforme. Les ouvertures sont synchronisées à tous (ModAttachments.LOGIA_BODY) ; rendu : client/logia/LogiaBodyLayer.
+ * Corps élémentaire des Logia Mera Mera no Mi (feu), Goro Goro no Mi (foudre) et Moku Moku no Mi (fumée), même
+ * mécanisme que le trou du Mochi (MochiAbilities.hole) et la brisure du Hie : là où un coup ou un projectile traverse le
+ * corps — tête, torse, bras ou jambe —, la partie touchée s'ouvre et devient l'élément (flammes d'Ace, éclairs bleu-blanc
+ * d'Enel, fumée blanche de Smoker), puis le corps se reforme. Les ouvertures sont synchronisées à tous
+ * (ModAttachments.LOGIA_BODY) ; rendu : client/logia/LogiaBodyLayer (fumée : client/logia/SmokeBody).
  */
 public final class LogiaBody {
 	/** Élément de l'ouverture. */
-	public static final int FIRE = 0, LIGHTNING = 1;
+	public static final int FIRE = 0, LIGHTNING = 1, SMOKE = 2;
 	/** Durée d'une ouverture (s'ouvre, reste ouverte, se reforme), en ticks. */
 	public static final int TICKS = 18;
+	/** Fumée : plus longue, elle se dissipe puis revient lentement se reformer. */
+	public static final int SMOKE_TICKS = 30;
 	/** Ouvertures en même temps au plus. */
 	public static final int MAX_OPEN = 6;
 	/** Parties du corps (mêmes numéros que le Mochi et le Hie). */
@@ -34,6 +37,11 @@ public final class LogiaBody {
 			{2, 6, 1.5F, 0, 4.0F}};
 
 	private LogiaBody() {}
+
+	/** Durée d'une ouverture de cet élément, en ticks. */
+	public static int ticks(int element) {
+		return element == SMOKE ? SMOKE_TICKS : TICKS;
+	}
 
 	public static float maxR(int part) {
 		return PARTS[Mth.clamp(part, 0, PARTS.length - 1)][2];
@@ -78,7 +86,7 @@ public final class LogiaBody {
 		if (cur != null) {
 			for (long h : cur) {
 				long age = now - time(h);
-				if (age < 0 || age >= TICKS) {
+				if (age < 0 || age >= ticks(element(h))) {
 					continue;
 				}
 				float ex = x(h) - dx, ey = y(h) - dy, rr = r(h) + r;
@@ -100,17 +108,17 @@ public final class LogiaBody {
 	}
 
 	/**
-	 * Une ouverture codée sur un long : temps de jeu (40 bits), écart au centre de la face avant (x vers la gauche du joueur,
-	 * y vers le bas, quarts de pixel), rayon (huitièmes de pixel), partie (3 bits), sens du coup (1 bit), élément (1 bit).
+	 * Une ouverture codée sur un long : temps de jeu (39 bits), sens du coup (1 bit), écart au centre de la face avant (x
+	 * vers la gauche du joueur, y vers le bas, quarts de pixel), rayon (huitièmes de pixel), partie (3 bits), élément (2 bits).
 	 */
 	public static long pack(long time, int part, float x, float y, float r, int element, boolean back) {
 		long xq = Mth.clamp(Math.round((x + 8.0F) * 4.0F), 0, 127), yq = Mth.clamp(Math.round((y + 16.0F) * 4.0F), 0, 127);
 		long rq = Mth.clamp(Math.round(r * 8.0F), 0, 31), pq = Mth.clamp(part, 0, 7);
-		return (time & ((1L << 40) - 1)) | xq << 40 | yq << 47 | rq << 54 | pq << 59 | (back ? 1L : 0L) << 62 | (long) (element & 1) << 63;
+		return (time & ((1L << 39) - 1)) | (back ? 1L : 0L) << 39 | xq << 40 | yq << 47 | rq << 54 | pq << 59 | (long) (element & 3) << 62;
 	}
 
 	public static long time(long h) {
-		return h & ((1L << 40) - 1);
+		return h & ((1L << 39) - 1);
 	}
 
 	public static float x(long h) {
@@ -130,10 +138,10 @@ public final class LogiaBody {
 	}
 
 	public static boolean back(long h) {
-		return (h >>> 62 & 1) != 0;
+		return (h >>> 39 & 1) != 0;
 	}
 
 	public static int element(long h) {
-		return (int) (h >>> 63 & 1);
+		return (int) (h >>> 62 & 3);
 	}
 }

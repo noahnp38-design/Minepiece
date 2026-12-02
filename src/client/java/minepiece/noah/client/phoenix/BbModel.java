@@ -137,7 +137,12 @@ public final class BbModel {
 	// ------------------------------------------------------------------ chargement
 
 	public static BbModel load(String file) {
-		Identifier id = MinePiece.id("phoenix/" + file + ".bbmodel");
+		return load("phoenix", file);
+	}
+
+	/** Idem, dans assets/minepiece/&lt;folder&gt;/ (ex. « doku » pour les hydres du Doku Doku no Mi). */
+	public static BbModel load(String folder, String file) {
+		Identifier id = MinePiece.id(folder + "/" + file + ".bbmodel");
 		try {
 			InputStream in = null;
 			var rm = Minecraft.getInstance().getResourceManager();
@@ -146,7 +151,7 @@ public final class BbModel {
 				in = res.get().open();
 			}
 			if (in == null) {
-				in = BbModel.class.getResourceAsStream("/assets/minepiece/phoenix/" + file + ".bbmodel");
+				in = BbModel.class.getResourceAsStream("/assets/minepiece/" + folder + "/" + file + ".bbmodel");
 			}
 			if (in == null) {
 				throw new IllegalStateException("introuvable : " + id);

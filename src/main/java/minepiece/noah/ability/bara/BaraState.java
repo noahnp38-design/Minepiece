@@ -7,9 +7,11 @@ import net.minecraft.network.codec.StreamCodec;
 /**
  * Bara Bara no Mi : technique en cours d'un joueur, synchronisée à tous les clients (animations du corps morcelé, effets).
  *  action : voir les constantes ; start : temps de jeu du début ; yaw / pitch : visée au lancement (Poing fusée) ;
- *  dist : distance atteinte par le poing (blocs) ; ax / ay / az : point d'ancrage des pieds (Corps morcelé).
+ *  dist : distance atteinte par le poing (blocs) ; ax / ay / az : point d'ancrage des pieds (Corps morcelé) ;
+ *  scattered : Poing fusée ou Festival lancé PENDANT le Corps morcelé (les jambes restent au sol, à l'ancre, et le haut du
+ *  corps continue de voler ; à la fin de la technique, le Corps morcelé reprend).
  */
-public record BaraState(int action, long start, float yaw, float pitch, float dist, double ax, double ay, double az) {
+public record BaraState(int action, long start, float yaw, float pitch, float dist, double ax, double ay, double az, boolean scattered) {
 	public static final int ROCKET = 1;      // W : Poing fusée (Bara Bara Hō)
 	public static final int SCATTER = 3;     // C : Corps morcelé
 	public static final int FESTIVAL = 4;    // X : Bara Bara Festival (rafale des bras, puis tout le corps)
@@ -26,12 +28,17 @@ public record BaraState(int action, long start, float yaw, float pitch, float di
 	public static final int SPLIT_LENGTH = 10;
 	public static final int REASSEMBLE_LENGTH = 12;
 
+	public BaraState(int action, long start, float yaw, float pitch, float dist, double ax, double ay, double az) {
+		this(action, start, yaw, pitch, dist, ax, ay, az, false);
+	}
+
 	public static final StreamCodec<ByteBuf, BaraState> STREAM_CODEC = new StreamCodec<>() {
 		@Override
 		public BaraState decode(ByteBuf buf) {
 			return new BaraState(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
 					ByteBufCodecs.FLOAT.decode(buf), ByteBufCodecs.FLOAT.decode(buf), ByteBufCodecs.FLOAT.decode(buf),
-					ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf));
+					ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf), ByteBufCodecs.DOUBLE.decode(buf),
+					ByteBufCodecs.BOOL.decode(buf));
 		}
 
 		@Override
@@ -44,11 +51,17 @@ public record BaraState(int action, long start, float yaw, float pitch, float di
 			ByteBufCodecs.DOUBLE.encode(buf, s.ax());
 			ByteBufCodecs.DOUBLE.encode(buf, s.ay());
 			ByteBufCodecs.DOUBLE.encode(buf, s.az());
+			ByteBufCodecs.BOOL.encode(buf, s.scattered());
 		}
 	};
 
 	public BaraState withDist(float d) {
-		return new BaraState(action, start, yaw, pitch, d, ax, ay, az);
+		return new BaraState(action, start, yaw, pitch, d, ax, ay, az, scattered);
+	}
+
+	/** Vrai si les jambes sont restées au sol, à l'ancre (Corps morcelé, ou W / X lancés pendant). */
+	public boolean legsAnchored() {
+		return action == SCATTER || scattered;
 	}
 
 	/** Durée totale (le Corps morcelé dure jusqu'à ce qu'il soit relâché : length = durée maximale). */

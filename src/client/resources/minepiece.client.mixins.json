@@ -24,6 +24,7 @@
 		"CameraGuraMixin",
 		"HeldWeaponMixin",
 		"FirstPersonBaraMixin",
+		"BaraHeldItemMixin",
 		"FirstPersonBusoMixin",
 		"FirstPersonMochiMixin",
 		"MochiFovMixin",
