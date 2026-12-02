@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 902615437,
+    "separation": 26,
+    "spacing": 72,
+    "exclusion_zone": {
+      "other_set": "minepiece:shells_town",
+      "chunk_count": 16
+    }
+  },
+  "structures": [
+    {
+      "structure": "minepiece:arlong_park",
+      "weight": 1
+    }
+  ]
+}
