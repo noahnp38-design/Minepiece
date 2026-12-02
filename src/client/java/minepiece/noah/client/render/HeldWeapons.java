@@ -13,18 +13,37 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Bisento tenu par un joueur, vu en 3e personne : on dessine le même modèle que celui de Barbe Blanche (BisentoLayer),
- * accroché au vrai bras du joueur, à la place du modèle d objet : hampe verticale au repos (elle compense le
- * balancement du bras), pommeau près du sol ; pendant un coup, elle suit le bras. La vue à la 1re personne garde le
- * modèle d objet (models/item/bisento.json). ACE est tenu par son modèle d objet (comme les katanas).
+ * Armes d'hast tenues par un joueur, vues en 3e personne : bisento (même modèle que celui de Barbe Blanche,
+ * BisentoLayer) et Mogura (trident de Katakuri), dessinés en grand, accrochés au vrai bras du joueur, à la place du
+ * modèle d objet : hampe verticale au repos (elle compense le balancement du bras), embout près du sol ; pendant un
+ * coup, elle suit le bras. La vue à la 1re personne garde le modèle d objet (models/item/<arme>.json). ACE est tenu par
+ * son modèle d objet (comme les katanas).
  */
 public final class HeldWeapons {
-	private static final Identifier BISENTO_TEXTURE = MinePiece.id("textures/entity/bisento.png");
-	private static float[] bisentoQuads;
+	/**
+	 * Une arme d'hast : nom (modèle models/entity/<nom>.quads, texture textures/entity/<nom>.png, Haki item/haki/<nom>_koka_N
+	 * et entity/haki/<nom>_king_N), hauteur de la prise depuis l'embout (unités Blockbench), échelle, et quart de tour
+	 * autour de la hampe (Mogura : les pointes s'ouvrent sur le côté, vues de face).
+	 */
+	private static final class Pole {
+		final String name;
+		final float gripY, scale;
+		final boolean quarterTurn;
+		float[] quads;
+
+		Pole(String name, float gripY, float scale, boolean quarterTurn) {
+			this.name = name;
+			this.gripY = gripY;
+			this.scale = scale;
+			this.quarterTurn = quarterTurn;
+		}
+	}
+
+	private static final Pole BISENTO = new Pole("bisento", BisentoLayer.GRIP_Y, 0.48F, false);
+	/** Mogura : environ 2,2 blocs de haut, plus grand que le joueur (comme celui de Katakuri). */
+	private static final Pole MOGURA = new Pole("mogura", 20.0F, 0.47F, true);
 
 	// ---- réglages pour la taille d'un joueur (Roger et Barbe Blanche sont plus grands)
-	/** Bisento : environ 1,95 bloc de haut (plus grand que le joueur, comme celui de Barbe Blanche), pommeau au ras du sol. */
-	public static final float BISENTO_SCALE = 0.48F;
 	/** Position du poing par rapport à l'épaule (unités du modèle). */
 	public static final float HAND_X = -1.0F, HAND_Y = 10.0F;
 
@@ -32,7 +51,11 @@ public final class HeldWeapons {
 
 	/** true si cet objet est dessiné ici (et non par le rendu vanilla de l'objet en main). */
 	public static boolean handles(ItemStack stack) {
-		return stack.is(ModItems.BISENTO);   // ACE : modèle d objet, tenu comme les katanas (Wado, Kitetsu)
+		return pole(stack) != null;   // ACE : modèle d objet, tenu comme les katanas (Wado, Kitetsu)
+	}
+
+	private static Pole pole(ItemStack stack) {
+		return stack.is(ModItems.BISENTO) ? BISENTO : stack.is(ModItems.MOGURA) ? MOGURA : null;
 	}
 
 	/**
@@ -43,29 +66,31 @@ public final class HeldWeapons {
 	 */
 	public static void submit(ItemStack stack, PoseStack poseStack, SubmitNodeCollector collector, int light, ModelPart arm,
 			boolean left, float attack, float coat) {
-		if (stack.is(ModItems.BISENTO)) {
-			bisento(stack, poseStack, collector, light, arm, left, attack, coat);
+		Pole p = pole(stack);
+		if (p != null) {
+			draw(p, poseStack, collector, light, arm, left, attack, coat);
 		}
 	}
 
 	/**
-	 * Texture du bisento tenu : normale, ou recouverte de Haki (mêmes images que le modèle d objet : item/haki/bisento_koka_N,
+	 * Texture de l'arme tenue : normale, ou recouverte de Haki (mêmes images que le modèle d objet : item/haki/<nom>_koka_N,
 	 * choisies par BusoCoatProperty lors de l extraction du rendu), ou imprégnée des Rois (textures/entity/haki, animée ici).
 	 */
-	private static Identifier bisentoTexture(ItemStack stack, float coat) {
+	private static Identifier texture(Pole p, float coat) {
 		float v = coat;
 		if (v >= 1.5F) {
 			int f = (int) ((net.minecraft.client.Minecraft.getInstance().level == null ? 0 : net.minecraft.client.Minecraft.getInstance().level.getGameTime()) / 2 % 8);
-			return MinePiece.id("textures/entity/haki/bisento_king_" + f + ".png");
+			return MinePiece.id("textures/entity/haki/" + p.name + "_king_" + f + ".png");
 		}
 		int n = Math.round(v * 12.0F);
-		return n >= 1 ? MinePiece.id("textures/item/haki/bisento_koka_" + Math.min(12, n) + ".png") : BISENTO_TEXTURE;
+		return n >= 1 ? MinePiece.id("textures/item/haki/" + p.name + "_koka_" + Math.min(12, n) + ".png")
+				: MinePiece.id("textures/entity/" + p.name + ".png");
 	}
 
-	private static void bisento(ItemStack stack, PoseStack poseStack, SubmitNodeCollector collector, int light, ModelPart arm, boolean left, float attack,
+	private static void draw(Pole p, PoseStack poseStack, SubmitNodeCollector collector, int light, ModelPart arm, boolean left, float attack,
 			float coat) {
-		if (bisentoQuads == null) bisentoQuads = AceLayer.loadQuads("/assets/minepiece/models/entity/bisento.quads");
-		float[] q = bisentoQuads;
+		if (p.quads == null) p.quads = AceLayer.loadQuads("/assets/minepiece/models/entity/" + p.name + ".quads");
+		float[] q = p.quads;
 		if (q.length == 0) return;
 		poseStack.pushPose();
 		arm.translateAndRotate(poseStack);
@@ -75,14 +100,15 @@ public final class HeldWeapons {
 		poseStack.rotateDegrees(Axis.XP, -arm.xRot * upright * Mth.RAD_TO_DEG);
 		poseStack.rotateDegrees(Axis.YP, -arm.yRot * upright * Mth.RAD_TO_DEG);
 		poseStack.rotateDegrees(Axis.ZP, -arm.zRot * upright * Mth.RAD_TO_DEG);
-		float s = BISENTO_SCALE / 16.0F;
-		collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(bisentoTexture(stack, coat)), (pose, vc) -> {
+		if (p.quarterTurn) poseStack.rotateDegrees(Axis.YP, 90.0F);
+		float s = p.scale / 16.0F, gripY = p.gripY;
+		collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(texture(p, coat)), (pose, vc) -> {
 			// même passage Blockbench -> main que BisentoLayer : hampe verticale, tranchant vers l'avant
 			for (int i = 0; i < q.length; i += 23) {
 				float nx = q[i + 2], ny = -q[i + 1], nz = q[i];
 				for (int k = 0; k < 4; k++) {
 					int b = i + 3 + k * 5;
-					vc.addVertex(pose, q[b + 2] * s, -(q[b + 1] - BisentoLayer.GRIP_Y) * s, q[b] * s)
+					vc.addVertex(pose, q[b + 2] * s, -(q[b + 1] - gripY) * s, q[b] * s)
 							.setColor(-1).setUv(q[b + 3], q[b + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
 							.setNormal(pose, nx, ny, nz);
 				}

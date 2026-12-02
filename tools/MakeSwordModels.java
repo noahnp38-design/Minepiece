@@ -1777,6 +1777,103 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Mogura
+
+	static final int[] MG_GOLD = {hex(0xFFE46A), hex(0xE0B530), hex(0x7A5A10)};
+
+	/**
+	 * Mogura, le trident de Charlotte Katakuri, d'après l'anime et les répliques : longue hampe rouge sombre laquée,
+	 * embout doré arrondi, collier de quatre bagues dorées bombées, tête en W à trois pointes (la centrale plus longue,
+	 * les deux latérales écartées, encoches profondes entre elles) en acier sombre aux biseaux argentés sur tout le
+	 * contour, arête claire au milieu de chaque pointe.
+	 * Repère du bisento (lu de la même façon : MakeWeaponItem, MakeAce, HeldWeapons) : embout en y = 0, hampe jusqu'à
+	 * y = 57, bagues de 57 à 60, tête jusqu'à y = 76,6 ; pointes écartées selon x, épaisseur selon z.
+	 */
+	void mogura() {
+		int[] g = MG_GOLD;
+		// ---- tête : contour (x, y) du W
+		double[] poly = {
+				-1.05, 59.8,   // col (sur les bagues)
+				-3.0, 63.0,    // épaule
+				-4.75, 73.4,   // pointe gauche
+				-1.15, 64.3,   // encoche
+				0.0, 76.6,     // pointe centrale
+				1.15, 64.3,
+				4.75, 73.4,    // pointe droite
+				3.0, 63.0,
+				1.05, 59.8};
+		// axes des pointes (pour l'arête claire) : de la base vers chaque pointe
+		double[][] ridges = {{-1.4, 61.2, -4.6, 72.9}, {0.0, 60.6, 0.0, 76.1}, {1.4, 61.2, 4.6, 72.9}};
+		group = "Lame";
+		final double BZ = 0.36, y0 = 59.5, y1 = 76.8, x0 = -5.0, x1 = 5.0;
+		int strips = 6;
+		for (int k = 0; k < strips; k++) {
+			final double s0 = y0 + (y1 - y0) * k / strips, s1 = y0 + (y1 - y0) * (k + 1) / strips;
+			Paint head = (u, v, w, h) -> {
+				double x = x0 + u, y = s1 - v;
+				if (!inside(poly, x, y)) return CLEAR;
+				double d = edgeDist(poly, x, y);
+				if (d < 0.07) return hex(0xFFFFFF);
+				if (d < 0.42) return grain(mix(hex(0xF2F5F8), hex(0xAEB5BE), d / 0.42), x * 0.8, y * 0.8, 0.03, 71);   // biseau
+				if (d < 0.5) return hex(0x5A5F68);
+				// acier sombre, arête claire au milieu de chaque pointe
+				double best = 1e9;
+				for (double[] r : ridges) {
+					double dx = r[2] - r[0], dy = r[3] - r[1], l2 = dx * dx + dy * dy;
+					double t = Math.max(0, Math.min(1, ((x - r[0]) * dx + (y - r[1]) * dy) / l2));
+					best = Math.min(best, Math.hypot(r[0] + t * dx - x, r[1] + t * dy - y));
+				}
+				int c = mix(hex(0x24262C), hex(0x40444C), noise(x * 0.9, y * 0.5, 72));
+				if (best < 0.1) c = hex(0x8C939C);
+				else if (best < 0.22) c = mix(c, hex(0x6A7079), 0.6);
+				return grain(c, x, y, 0.08, 73);
+			};
+			box(String.format(Locale.ROOT, "Lame - tranche %d", k + 1), x0, s0, -BZ, x1, s1, BZ).ns(head);
+		}
+		// murets argent le long du contour (épaisseur vue de profil)
+		int n = poly.length / 2;
+		for (int i = 0; i < n; i++) {
+			double ax = poly[2 * i], ay = poly[2 * i + 1], bx = poly[2 * ((i + 1) % n)], by = poly[2 * ((i + 1) % n) + 1];
+			double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+			if (len < 1e-6) continue;
+			cbox(String.format(Locale.ROOT, "Lame - fil %02d", i + 1), (ax + bx) / 2, (ay + by) / 2, 0, 0.05, len / 2 + 0.03, BZ - 0.05)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared("mogura_fil", (u, v, w, h) -> grain(hex(0xD8DDE3), u, v, 0.05, 74));
+		}
+
+		// ---- collier de bagues dorées
+		group = "Bagues";
+		Paint ringP = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w))), b = Math.sin(Math.PI * Math.max(0, Math.min(1, v / h)));
+			int c = mix(g[1], g[0], 0.2 + 0.7 * t * b);
+			if (v < 0.07 || v > h - 0.07) c = mix(c, g[2], 0.6);
+			return grain(c, u * 2, v * 2, 0.05, 75);
+		};
+		for (int i = 0; i < 4; i++) {
+			double ya = 56.9 + i * 0.75, yb = ya + 0.75;
+			box("Bague " + (i + 1), -1.05, ya, -0.76, 1.05, yb, 0.76).allShared("mogura_bague", ringP);
+			box("Bague " + (i + 1) + " (arrondi)", -0.76, ya, -1.05, 0.76, yb, 1.05).allShared("mogura_bague", ringP);
+		}
+
+		// ---- hampe rouge sombre laquée (tronçons qui partagent leur texture), embout doré
+		group = "Hampe";
+		final double R = 0.6, ZR = R * 0.72;
+		Paint lac = (u, v, w, h) -> {
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			int c = mix(hex(0x5E0E16), hex(0xB02A36), 0.15 + 0.8 * t);
+			if (Math.abs(u / w - 0.35) < 0.08) c = mix(c, hex(0xD05058), 0.35);      // reflet de la laque
+			return grain(c, u * 0.5, v * 0.25, 0.04, 76);
+		};
+		double[][] segs = {{0.8, 15.0}, {15.0, 29.0}, {29.0, 43.0}, {43.0, 57.1}};
+		for (int i = 0; i < segs.length; i++) {
+			box("Hampe " + (i + 1), -R, segs[i][0], -ZR, R, segs[i][1], ZR).sharedFaces("mogura_hampe", lac, "north", "south", "east", "west");
+			box("Hampe " + (i + 1) + " (arrondi)", -ZR, segs[i][0], -R, ZR, segs[i][1], R).sharedFaces("mogura_hampe", lac, "north", "south", "east", "west");
+		}
+		Paint cap = gold(g, 0.05);
+		box("Embout", -0.75, -0.2, -0.55, 0.75, 1.0, 0.55).allShared("mogura_embout", cap);
+		box("Embout (arrondi)", -0.55, -0.2, -0.75, 0.55, 1.0, 0.75).allShared("mogura_embout", cap);
+		box("Embout (bout)", -0.45, -0.55, -0.45, 0.45, -0.15, 0.45).all(cap);
+	}
+
 	// ---------------------------------------------------------------------------------------------- Bisento
 
 	/**
@@ -2197,6 +2294,7 @@ public class MakeSwordModels {
 		SWORDS.put("kikoku", new String[] {"Kikoku_ShookPiece.bbmodel", "Kikoku - Trafalgar Law | ShookPiece"});
 		SWORDS.put("funkfreed", new String[] {"Funkfreed_ShookPiece.bbmodel", "Funkfreed - Spandam | ShookPiece"});
 		SWORDS.put("gryphon", new String[] {"Gryphon_ShookPiece.bbmodel", "Gryphon - Shanks | ShookPiece"});
+		SWORDS.put("mogura", new String[] {"Mogura_ShookPiece.bbmodel", "Mogura - Charlotte Katakuri | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -2234,6 +2332,10 @@ public class MakeSwordModels {
 			case "kikoku" -> m.kikoku();
 			case "funkfreed" -> m.funkfreed();
 			case "gryphon" -> m.gryphon();
+			case "mogura" -> {
+				m.startDensity = 30;   // hampe en tronçons : plus de détail pour la tête
+				m.mogura();
+			}
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);

@@ -31,7 +31,7 @@ public class MakeBusoSwords {
 	static final String ASSETS = "src/client/resources/assets/minepiece/";
 	static final String TEX = ASSETS + "textures/item/";
 	static final String[] SWORDS = {};   // (anciens masques tools/buso_masks : les sabres viennent maintenant de MakeSwordModels)
-	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "enma", "ame_no_habakiri", "yakuza_kasen", "shigure", "kiribachi", "kikoku", "funkfreed", "gryphon"};
+	static final String[] WEAPONS = {"ace", "bisento", "yoru", "yubashiri", "wado_ichimonji", "shisui", "sandai_kitetsu", "enma", "ame_no_habakiri", "yakuza_kasen", "shigure", "kiribachi", "kikoku", "funkfreed", "gryphon", "mogura"};
 	/** Nombre d'images de la propagation. */
 	public static final int FRAMES = 12;
 	/** Largeur du front de la vague (part de la longueur de la lame). */
@@ -236,9 +236,9 @@ public class MakeBusoSwords {
 					fr.setRGB(x, y, (a << 24) | col);
 				}
 			strip.getGraphics().drawImage(fr, 0, f * H, null);
-			if (w.equals("bisento")) {
+			if (w.equals("bisento") || w.equals("mogura")) {   // armes d'hast dessinées à part en 3e personne (HeldWeapons)
 				new File(ASSETS + "textures/entity/haki").mkdirs();
-				ImageIO.write(fr, "png", new File(ASSETS + "textures/entity/haki/bisento_king_" + f + ".png"));
+				ImageIO.write(fr, "png", new File(ASSETS + "textures/entity/haki/" + w + "_king_" + f + ".png"));
 			}
 		}
 		ImageIO.write(strip, "png", new File(TEX + "haki/" + w + "_king.png"));

@@ -425,6 +425,23 @@ public final class ModItems {
 							Component.literal("§7Sabre de Shanks le Roux"),
 							Component.literal("§8L'un des quatre Empereurs")))));
 
+	/** Matériau de Mogura : 3000 de durabilité, enchantable comme le diamant (15). */
+	private static final ToolMaterial MOGURA_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 3000, 8.0F, 0.0F, 15, ItemTags.DIAMOND_TOOL_MATERIALS);
+
+	/**
+	 * Mogura, le trident de Charlotte Katakuri (rareté épique) : 14 de dégâts (1 + 13), vitesse d'attaque 1,1 (4 - 2,9).
+	 * Modèle Blockbench : tools/mogura (tools/MakeSwordModels.java) ; tenu en grand en 3e personne comme le bisento
+	 * (HeldWeapons) ; recouvrement du Haki de l'Armement et des Rois comme les sabres.
+	 */
+	public static final Item MOGURA = register("mogura", Item::new,
+			new Item.Properties()
+					.sword(MOGURA_MATERIAL, 13.0F, -2.9F)
+					.rarity(Rarity.EPIC)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Trident de Charlotte Katakuri"),
+							Component.literal("§8Commandant suprême de Big Mom")))));
+
 	private ModItems() {}
 
 	/** Propriétés d'un fruit : on le mange vraiment (animation de repas, 3 secondes à maintenir). */

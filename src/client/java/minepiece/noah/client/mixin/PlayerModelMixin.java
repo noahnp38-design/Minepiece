@@ -70,14 +70,14 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 	}
 
 	/**
-	 * Bisento en main : même tenue que Barbe Blanche (bras en avant et écarté, la hampe reste verticale : HeldWeapons) et
+	 * Bisento (et Mogura) en main : même tenue que Barbe Blanche (bras en avant et écarté, la hampe reste verticale : HeldWeapons) et
 	 * même grand coup (bras levé derrière la tête puis abattu en diagonale).
 	 */
 	@Unique
 	private void minepiece$bisentoPose(AvatarRenderState state) {
 		for (boolean right : new boolean[] {true, false}) {
 			net.minecraft.world.item.ItemStack stack = right ? state.rightHandItemStack : state.leftHandItemStack;
-			if (stack == null || !stack.is(minepiece.noah.item.ModItems.BISENTO)) continue;
+			if (stack == null || !(stack.is(minepiece.noah.item.ModItems.BISENTO) || stack.is(minepiece.noah.item.ModItems.MOGURA))) continue;
 			ModelPart arm = right ? this.rightArm : this.leftArm;
 			float m = right ? 1.0F : -1.0F;
 			boolean main = (state.mainArm == net.minecraft.world.entity.HumanoidArm.RIGHT) == right;

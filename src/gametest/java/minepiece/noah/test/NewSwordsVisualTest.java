@@ -29,9 +29,9 @@ import net.minecraft.world.item.ItemStack;
 public class NewSwordsVisualTest implements FabricClientGameTest {
 	private static final Item[] ALL_SWORDS = {ModItems.WADO_ICHIMONJI, ModItems.SHISUI, ModItems.SANDAI_KITETSU, ModItems.YUBASHIRI, ModItems.YORU,
 			ModItems.ENMA, ModItems.AME_NO_HABAKIRI, ModItems.YAKUZA_KASEN, ModItems.SHIGURE, ModItems.KIRIBACHI,
-			ModItems.KIKOKU, ModItems.FUNKFREED, ModItems.BISENTO, ModItems.GRYPHON};
+			ModItems.KIKOKU, ModItems.FUNKFREED, ModItems.BISENTO, ModItems.GRYPHON, ModItems.MOGURA};
 	private static final String[] ALL_NAMES = {"wado", "shisui", "kitetsu", "yubashiri", "yoru", "enma", "ame", "kasen", "shigure", "kiribachi", "kikoku", "funkfreed",
-			"bisento", "gryphon"};
+			"bisento", "gryphon", "mogura"};
 	/** NS_ONLY (ex. "enma") : seulement ces sabres ; tous par défaut. */
 	private static final java.util.List<String> ONLY = java.util.Arrays.asList(System.getenv().getOrDefault("NS_ONLY", String.join(",", ALL_NAMES)).split(","));
 	private static final Item[] SWORDS = java.util.stream.IntStream.range(0, ALL_NAMES.length).filter(i -> ONLY.contains(ALL_NAMES[i]))
