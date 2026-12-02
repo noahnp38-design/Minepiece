@@ -1,7 +1,8 @@
 /*
  * Modèles Blockbench des sabres : Yoru (Dracule Mihawk), les sabres de Roronoa Zoro (Yubashiri, Wado Ichimonji,
  * Shisui, Sandai Kitetsu, Enma), Ame no Habakiri (Kozuki Oden), la Yakuza Kasen (Fujitora) et Shigure (Tashigi), tous
- * construits comme Yubashiri, et Kiribachi (Arlong : barre à dents en crochet), refaits d'après les références (répliques, anime, anciens modèles) :
+ * construits comme Yubashiri, Kikoku (Trafalgar Law : nodachi, tsuba en fourrure) et Kiribachi (Arlong : barre à dents
+ * en crochet), refaits d'après les références (répliques, anime, anciens modèles) :
  * cubes au format libre (rotations quelconques, comme ACE et le bisento) et texture peinte ici, intégrée
  * au .bbmodel. Le fichier s'ouvre tel quel dans Blockbench (Fichier > Ouvrir le modèle).
  *
@@ -1444,6 +1445,75 @@ public class MakeSwordModels {
 		box("Embout doré (bout)", -1.0, -31.35, -0.7, 0.1, -30.9, 0.7).all(brass);
 	}
 
+	// ---------------------------------------------------------------------------------------------- Kikoku
+
+	/**
+	 * Kikoku, le nodachi de Trafalgar Law, d'après les répliques et l'anime : très longue lame noire au tranchant blanc ;
+	 * tsuba en fourrure blanche (anneau épais et duveteux) ; habaki doré ; tsuka tressée lavande à losanges noirs, bande
+	 * blanche au milieu, rivet doré ; kashira dorée.
+	 */
+	void kikoku() {
+		int[] g = W_GOLD;
+		katanaBlade(84, 3.0, 3.0, 2.5, MakeSwordModels::kikokuBlade, hex(0xF4F6F8), hex(0x15161A), hex(0xE2E6EA));
+		Paint brass = gold(g, 0.08);
+		// tsuba en fourrure : anneau épais (murets tout autour), dessus et dessous en disque, contour bombé
+		group = "Habaki et tsuba";
+		Paint fur = (u, v, w, h) -> {
+			double n = noise(u * 5.5, v * 5.5, 34) * 0.6 + noise(u * 13, v * 13, 35) * 0.4;
+			int c = mix(hex(0xD4D2CB), hex(0xFBFAF6), 0.35 + 0.65 * n);
+			if (hash((int) Math.floor(u * 11), (int) Math.floor(v * 11), 36) > 0.93) c = mix(c, hex(0xB9B6AE), 0.5);
+			return c;
+		};
+		final double R = 2.95;
+		for (int ring = 0; ring < 2; ring++) {
+			double r = ring == 0 ? R : R - 0.35, y0 = ring == 0 ? -2.45 : -2.75, y1 = ring == 0 ? -0.35 : -0.05;
+			int n = 18;
+			for (int i = 0; i < n; i++) {
+				double am = 2 * Math.PI * (i + 0.5) / n, l = 2 * r * Math.sin(Math.PI / n);
+				double mx = (r - 0.45) * Math.cos(am), mz = (r - 0.45) * Math.sin(am);
+				cbox(String.format(Locale.ROOT, "Tsuba en fourrure %d.%02d", ring + 1, i + 1), mx, (y0 + y1) / 2, mz, l / 2 + 0.06, (y1 - y0) / 2, 0.45)
+						.rot(0, Math.toDegrees(Math.atan2(-Math.cos(am), -Math.sin(am))), 0)
+						.allShared("kikoku_fourrure", fur);
+			}
+			final double rr = r, top = y1, bot = y0;
+			Paint disc = (u, v, w, h) -> Math.hypot(u - w / 2, v - h / 2) <= rr ? fur.at(u, v, w, h) : CLEAR;
+			box("Tsuba en fourrure - dessus " + (ring + 1), -r, top - 0.02, -r, r, top, r).face("up", disc);
+			box("Tsuba en fourrure - dessous " + (ring + 1), -r, bot, -r, r, bot + 0.02, r).face("down", disc);
+		}
+		Paint habaki = (u, v, w, h) -> {
+			int c = brass.at(u, v, w, h);
+			if (Math.abs(v - 0.4) < 0.06) c = mix(c, g[2], 0.5);
+			return c;
+		};
+		// tsuka lavande à losanges noirs, rivet doré (menuki rond)
+		katanaMounts("kikoku", g, habaki, hishigami(hex(0x9A80D8), hex(0xC6B4F2), hex(0x141416), hex(0x3A3A42), 1.15),
+				itoOnly(hex(0x9A80D8), hex(0xC6B4F2)), setting(g[0], g[1], g[2]), 0.3, false, 1.95, 1.45);
+		group = "Poignée";
+		// bande blanche (peau de raie) au milieu de la tsuka
+		Paint same = (u, v, w, h) -> {
+			int c = mix(hex(0xE6E4DE), hex(0xFAF9F5), 0.5 + 0.5 * Math.sin(Math.PI * Math.max(0, Math.min(1, u / w))));
+			if (hash((int) Math.floor(u * 8), (int) Math.floor(v * 8), 37) > 0.8) c = mix(c, hex(0xCFCCC4), 0.5);
+			return c;
+		};
+		box("Bande blanche", -1.31, -12.6, -0.88, 1.31, -9.4, 0.88).allShared("kikoku_blanc", same);
+		box("Bande blanche (arrondi)", -1.05, -12.6, -1.11, 1.05, -9.4, 1.11).allShared("kikoku_blanc", same);
+	}
+
+	/** Lame de Kikoku : dos noir sur plus de la moitié, tranchant blanc poli, limite nette à peine ondulée. */
+	static int kikokuBlade(double u, double v, double w, double h, double fullW, double s) {
+		double e = w - u;
+		double edge = fullW * (0.42 + 0.02 * Math.sin(s * 0.9));
+		int c;
+		if (e > edge) {
+			c = grain(mix(hex(0x111215), hex(0x23252B), Math.max(0, Math.min(1, u / Math.max(0.01, w - edge)))), s * 0.3, u * 0.3, 0.12, 2);
+		} else {
+			c = grain(mix(hex(0xF6F8FA), hex(0xC9CED5), e / edge), s * 0.3, u * 0.3, 0.04, 3);
+			if (edge - e < 0.08) c = hex(0x8C929B);
+		}
+		if (e < 0.08) c = hex(0xFFFFFF);
+		return c;
+	}
+
 	// =================================================================================================== écriture
 
 	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
@@ -1636,6 +1706,7 @@ public class MakeSwordModels {
 		SWORDS.put("yakuza_kasen", new String[] {"Yakuza_Kasen_ShookPiece.bbmodel", "Yakuza Kasen - Fujitora | ShookPiece"});
 		SWORDS.put("shigure", new String[] {"Shigure_ShookPiece.bbmodel", "Shigure - Tashigi | ShookPiece"});
 		SWORDS.put("kiribachi", new String[] {"Kiribachi_ShookPiece.bbmodel", "Kiribachi - Arlong | ShookPiece"});
+		SWORDS.put("kikoku", new String[] {"Kikoku_ShookPiece.bbmodel", "Kikoku - Trafalgar Law | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */
@@ -1661,6 +1732,7 @@ public class MakeSwordModels {
 			case "yakuza_kasen" -> m.yakuzaKasen();
 			case "shigure" -> m.shigure();
 			case "kiribachi" -> m.kiribachi();
+			case "kikoku" -> m.kikoku();
 			default -> m.kitetsu();
 		}
 		m.write(nom, SWORDS.get(nom)[1], bbmodel(nom), dir.resolve(nom + "_texture.png"), preview);
