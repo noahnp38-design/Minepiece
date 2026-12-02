@@ -123,7 +123,9 @@ public class YamiVisualTest implements FabricClientGameTest {
 
 			// W contre une attaque de fruit : le tourbillon engloutit un Hiken (l'oiseau de glace du Hie, refait en HiePheasant,
 			// n'est pas engloutissable pour l'instant)
-			engulfCheck(ctx, server, "Hiken", true);
+			engulfCheck(ctx, server, "Hiken", "hiken");
+			// ... et une tête de l'Hydra du Doku Doku no Mi (elle ne mord pas)
+			engulfCheck(ctx, server, "tête d'Hydra", "hydra");
 
 			// X : Black Hole maintenu (la marée engloutit les husks et le terrain), puis relâché ; la réserve se remplit
 			reset(ctx, server);
@@ -244,7 +246,7 @@ public class YamiVisualTest implements FabricClientGameTest {
 	 * Le joueur ouvre le Kurouzu, un ennemi (faux joueur) tire une attaque de fruit vers lui depuis 24 blocs : elle doit
 	 * être happée et engloutie petit à petit (le joueur n'est pas touché, l'attaque disparaît, la réserve augmente).
 	 */
-	private static void engulfCheck(ClientGameTestContext ctx, TestServerContext server, String name, boolean hiken) {
+	private static void engulfCheck(ClientGameTestContext ctx, TestServerContext server, String name, String kind) {
 		reset(ctx, server);
 		float[] hp = new float[1];
 		double[] stock = new double[1];
@@ -267,13 +269,17 @@ public class YamiVisualTest implements FabricClientGameTest {
 			ServerLevel level = (ServerLevel) player(s).level();
 			net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(cx, cy, cz - 19);
 			net.minecraft.world.phys.Vec3 to = player(s).getEyePosition();
-			if (hiken) {
-				TestEnemies.hiken(level, from, to);
-			} else {
-				TestEnemies.pheasant(level, from, to, 0.5);
+			switch (kind) {
+				case "hiken" -> TestEnemies.hiken(level, from, to);
+				case "hydra" -> TestEnemies.hydra(level, from, player(s));
+				default -> TestEnemies.pheasant(level, from, to, 0.5);
 			}
 		});
-		String tag = hiken ? "yami_7_W_engloutit_hiken" : "yami_8_W_engloutit_oiseau";
+		String tag = switch (kind) {
+			case "hiken" -> "yami_7_W_engloutit_hiken";
+			case "hydra" -> "yami_9_W_engloutit_hydra";
+			default -> "yami_8_W_engloutit_oiseau";
+		};
 		int t = 0;
 		for (int shot : new int[] {6, 14, 30, 50, 75}) {
 			ctx.waitTicks(shot - t);

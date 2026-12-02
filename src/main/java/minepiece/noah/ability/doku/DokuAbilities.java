@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import minepiece.noah.ability.DemonCurse;
+import minepiece.noah.ability.Engulfable;
 import minepiece.noah.ability.FruitAbilities;
 import minepiece.noah.data.DevilFruit;
 import minepiece.noah.data.ModAttachments;
@@ -21,6 +22,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
@@ -49,7 +52,7 @@ import net.minecraft.world.phys.Vec3;
  *  X Souffle       : tu craches un torrent de poison qui retombe en un nuage toxique qui stagne au sol ;
  *  C Hydra         : touche MAINTENUE : une, deux puis trois têtes de dragon de poison sortent de ton dos (relâche tôt
  *                    pour n'en lancer qu'une ou deux) et se dressent très haut au bout de longs cous ; relâche pour
- *                    qu'elles foncent mordre tes ennemis ;
+ *                    qu'elles foncent mordre tes ennemis. En vol, le Kurouzu du Yami Yami no Mi peut les engloutir ;
  *  V Venom Demon   : transformation : un démon de venin se dresse derrière toi pendant 30 s ; tes autres attaques passent du
  *                    violet au rouge, frappent plus fort, plus large, se rechargent plus vite et ajoutent le Wither.
  *                    Réappuyer sur V pour reprendre ta forme normale (la recharge part à la fin).
@@ -702,6 +705,7 @@ public final class DokuAbilities {
 	 * C Hydra (touche maintenue) : les têtes de dragon sortent du dos une à une (0, 0,7 et 1,4 s) ; au relâchement (ou après
 	 * 5 s), chaque tête formée fonce mordre un ennemi (les ennemis visés sont répartis entre les têtes). Morsure : dégâts,
 	 * poison fort, éclaboussure et flaque. La recharge part au départ des têtes.
+	 * Une tête en vol peut être ENGLOUTIE par le Kurouzu du Yami Yami no Mi (FlyingHead) : elle ne mord plus.
 	 */
 	static final class Hydra extends Act {
 		static final int GAP = 5;
@@ -711,6 +715,8 @@ public final class DokuAbilities {
 		final Vec3[] aim = new Vec3[3];
 		final LivingEntity[] prey = new LivingEntity[3];
 		final int[] travel = new int[3];
+		/** Têtes lancées (null : pas encore partie). */
+		final FlyingHead[] flying = new FlyingHead[3];
 
 		@Override
 		int slot() {
@@ -756,8 +762,20 @@ public final class DokuAbilities {
 							demon ? 1 : 0, i, travel[i]);
 					sound(level, back, SoundEvents.ENDER_DRAGON_GROWL, 0.9F, 1.1F + i * 0.15F);
 					sound(level, back, SoundEvents.SLIME_ATTACK, 1.4F, 0.5F);
+					flying[i] = new FlyingHead(level, p, i, demon, demon ? 1.6 : 1.0, back, aim[i], prey[i], travel[i]);
+					Engulfable.register(flying[i]);
 				}
-				if (k == i * GAP + travel[i] && travel[i] > 0) {
+				int bite = i * GAP + travel[i] + FlyingHead.BITE_LAG;
+				last = Math.max(last, bite);
+				if (k == bite && travel[i] > 0) {
+					FlyingHead fh = flying[i];
+					if (fh != null && fh.engulfed) {
+						// engloutie par le Kurouzu : pas de morsure (le tourbillon la fait disparaître lui-même)
+						continue;
+					}
+					if (fh != null) {
+						fh.bitten = true;
+					}
 					Vec3 at = aim[i];
 					if (prey[i] != null && prey[i].isAlive() && center(prey[i]).distanceTo(at) < 6.0) {
 						at = center(prey[i]);
@@ -772,7 +790,6 @@ public final class DokuAbilities {
 					}
 					splash(level, p, at, size(p, 3.2), 4.5, 100, 1, size(p, 2.0), 90, -1, hit);
 				}
-				last = Math.max(last, i * GAP + travel[i]);
 			}
 			if (k > last + 14) {
 				send(level, DokuFxPayload.HYDRA_GROW, p, -1, p.position(), p.position(), 0, 0, 0, 0);
@@ -795,6 +812,174 @@ public final class DokuAbilities {
 					aim[i] = ground(level, p, point.add(side.scale(off))).add(0, 0.6, 0);
 				}
 			}
+		}
+	}
+
+	/**
+	 * C Hydra : une tête lancée, en vol vers sa proie. Le serveur suit le même trajet que la tête dessinée par le client
+	 * (DokuFx.Strike : élan en arrière, puis détente jusqu'à la cible) pour savoir où elle se trouve.
+	 * Tant qu'elle n'a pas mordu, elle peut être ENGLOUTIE par le Kurouzu du Yami Yami no Mi (voir Engulfable) : le tourbillon
+	 * l'attire jusqu'à sa bouche, la ronge et la rétrécit petit à petit (gueule ouverte, elle se débat), son poison est aspiré
+	 * dans la paume ; à la fin, la tête disparaît et le cou, coupé, fond en pluie de poison (côté client : HYDRA_HOLD /
+	 * HYDRA_END). Une tête engloutie ne mord pas : ni dégâts, ni poison, ni flaque.
+	 */
+	static final class FlyingHead implements Engulfable {
+		/** Mêmes mesures que la tête dessinée (client/doku/Hydra) : échelle, du cou au bout du museau ; part de l'élan. */
+		static final double SCALE = 2.0, SNOUT = 1.85, WIND = 0.28;
+		/**
+		 * La morsure tombe 1 tick après l'arrivée de la tête : jusqu'à son arrivée comprise, un Kurouzu ouvert peut encore
+		 * l'avaler (elle plonge d'en haut et n'entre souvent devant le tourbillon qu'au dernier moment), quel que soit
+		 * l'ordre dans lequel le serveur fait agir les deux fruits.
+		 */
+		static final int BITE_LAG = 1;
+		private static final ParticleOptions VIOLET = new DustParticleOptions(0x7048C8, 1.6F);
+		private static final ParticleOptions RED = new DustParticleOptions(0xD24A5A, 1.6F);
+		final ServerLevel level;
+		final ServerPlayer owner;
+		final int index;
+		final boolean demon;
+		/** Taille de la tête (1, ou 1,6 pendant le Venom Demon). */
+		final double size;
+		final Vec3 from, aim;
+		final LivingEntity prey;
+		final long launched;
+		final int travel;
+		/** La tête a mordu (fin de course), est retenue par le Kurouzu, ou a disparu. */
+		boolean bitten, engulfed, finished;
+		Vec3 heldPos;
+		double engulfScale = 1.0;
+
+		FlyingHead(ServerLevel level, ServerPlayer owner, int index, boolean demon, double size, Vec3 from, Vec3 aim, LivingEntity prey,
+				int travel) {
+			this.level = level;
+			this.owner = owner;
+			this.index = index;
+			this.demon = demon;
+			this.size = size;
+			this.from = from;
+			this.aim = aim;
+			this.prey = prey;
+			this.launched = level.getGameTime();
+			this.travel = Math.max(1, travel);
+		}
+
+		/** Avancement du vol (0 au départ, 1 à l'arrivée sur la cible). */
+		double progress() {
+			return Mth.clamp((level.getGameTime() - launched) / (double) travel, 0.0, 1.0);
+		}
+
+		/** Là où mord la tête : la proie si elle est restée près du point visé, sinon le point visé. */
+		Vec3 dest() {
+			if (prey != null && prey.isAlive() && center(prey).distanceTo(aim) < 6.0) {
+				return center(prey);
+			}
+			return aim;
+		}
+
+		/** Centre de la tête en vol (milieu du crâne), sur le même trajet que DokuFx.Strike.head. */
+		Vec3 flyingCenter() {
+			double k = progress();
+			double sc = size * SCALE;
+			Vec3 to = dest();
+			Vec3 dir = to.subtract(from);
+			double dist = dir.length();
+			Vec3 dn = dist < 1.0E-3 ? new Vec3(0, 0, 1) : dir.scale(1.0 / dist);
+			Vec3 end = to.subtract(dn.scale(SNOUT * sc)).add(0, 0.6, 0);
+			Vec3 back = from.add(0, 1.4 * sc / 2, 0).subtract(dn.multiply(1, 0, 1).scale(1.6 * sc / 2));
+			Vec3 pos, fwd;
+			if (k < WIND) {
+				double w = smooth(k / WIND);
+				pos = from.lerp(back, w);
+				fwd = dn.add(0, 0.9 * w, 0);
+			} else {
+				double f = (k - WIND) / (1 - WIND);
+				double e = f * f * (1.6 - 0.6 * f);
+				Vec3 c1 = back.add(0, 1.5 + dist * 0.1, 0).add(dn.scale(dist * 0.2));
+				Vec3 c2 = end.add(0, 1.2 + dist * 0.08, 0).subtract(dn.scale(dist * 0.2));
+				pos = bez(back, c1, c2, end, e);
+				fwd = bez(back, c1, c2, end, Math.min(1.0, e + 0.05)).subtract(pos);
+			}
+			if (fwd.lengthSqr() < 1.0E-5) {
+				fwd = dn;
+			}
+			return pos.add(fwd.normalize().scale(SNOUT * sc * 0.5));
+		}
+
+		// ---- Engulfable
+
+		@Override
+		public ServerLevel level() {
+			return level;
+		}
+
+		@Override
+		public UUID ownerId() {
+			return owner.getUUID();
+		}
+
+		@Override
+		public Vec3 position() {
+			return engulfed && heldPos != null ? heldPos : flyingCenter();
+		}
+
+		@Override
+		public double radius() {
+			return SNOUT * SCALE * size * 0.5 * engulfScale;
+		}
+
+		@Override
+		public boolean canBeEngulfed() {
+			long flown = level.getGameTime() - launched;
+			return !bitten && !engulfed && !finished && owner.isAlive() && !owner.isRemoved() && owner.level() == level
+					&& flown >= 0 && flown <= travel;
+		}
+
+		@Override
+		public void engulfBegin() {
+			heldPos = flyingCenter();
+			engulfed = true;
+		}
+
+		@Override
+		public void engulfHold(Vec3 p, Vec3 dir, double scale) {
+			if (finished) {
+				return;
+			}
+			heldPos = p;
+			engulfScale = Mth.clamp(scale, 0.0, 1.0);
+			send(level, DokuFxPayload.HYDRA_HOLD, owner, -1, p, dir, engulfScale, demon ? 1 : 0, index, 0);
+		}
+
+		@Override
+		public void engulfEnd() {
+			if (finished) {
+				return;
+			}
+			finished = true;
+			Vec3 at = heldPos != null ? heldPos : flyingCenter();
+			send(level, DokuFxPayload.HYDRA_END, owner, -1, at, at, 0, demon ? 1 : 0, index, 0);
+			// le cou, coupé net, retombe en fondant
+			sound(level, owner.position().add(0, 2.0, 0), SoundEvents.LAVA_EXTINGUISH, 1.0F, 0.6F);
+		}
+
+		@Override
+		public ParticleOptions engulfParticle() {
+			return demon ? RED : VIOLET;
+		}
+
+		@Override
+		public SoundEvent engulfSound() {
+			return SoundEvents.SLIME_SQUISH;
+		}
+
+		private static double smooth(double x) {
+			x = Mth.clamp(x, 0.0, 1.0);
+			return x * x * (3 - 2 * x);
+		}
+
+		private static Vec3 bez(Vec3 a, Vec3 b, Vec3 c, Vec3 d, double t) {
+			double u = 1 - t;
+			return a.scale(u * u * u).add(b.scale(3 * u * u * t)).add(c.scale(3 * u * t * t)).add(d.scale(t * t * t));
 		}
 	}
 

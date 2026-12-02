@@ -56,7 +56,8 @@ public final class DokuFx {
 	/** Effet suivi dans le temps. */
 	abstract static class Fx {
 		final long born;
-		final int life;
+		/** Durée de vie (ticks) ; une tête d'hydre retenue par le Kurouzu la prolonge tant qu'elle est retenue. */
+		int life;
 		final int owner;
 		boolean dead;
 
@@ -102,6 +103,17 @@ public final class DokuFx {
 
 	static State state(int id) {
 		return STATES.computeIfAbsent(id, k -> new State());
+	}
+
+	/** Tête lancée n° index de ce joueur (la plus récente encore affichée) ; null : aucune. */
+	static Strike strike(int owner, int index) {
+		Strike found = null;
+		for (Fx fx : EFFECTS) {
+			if (fx instanceof Strike st && !st.dead && st.owner == owner && st.index == index && (found == null || st.born >= found.born)) {
+				found = st;
+			}
+		}
+		return found;
 	}
 
 	/** Venom Demon actif (côté client) pour ce joueur : W / X / C en rouge sur le HUD. */
@@ -202,6 +214,8 @@ public final class DokuFx {
 			case DokuFxPayload.BALL -> tint(p.owner(), now, now + 10);
 			case DokuFxPayload.BREATH -> tint(p.owner(), now, now + p.ticks());
 			case DokuFxPayload.HYDRA_STRIKE -> tint(p.owner(), now, now + p.ticks() + 10);
+			// (le cou de la tête retenue par le Kurouzu sort toujours de son dos)
+			case DokuFxPayload.HYDRA_HOLD -> tint(p.owner(), now, now + 10);
 			case DokuFxPayload.HYDRA_GROW -> {
 				if (p.a() > 0) {
 					tint(p.owner(), now, now + 10);
@@ -272,6 +286,19 @@ public final class DokuFx {
 				}
 				s.launched[i] = true;
 				EFFECTS.add(new Strike(now, p.ticks(), p.owner(), p.target(), i, from, b, p.a(), DokuMesh.hydra(demon)));
+			}
+			case DokuFxPayload.HYDRA_HOLD -> {
+				// tête happée par le Kurouzu : elle suit le tourbillon et rétrécit
+				Strike st = strike(p.owner(), (int) p.c());
+				if (st != null) {
+					st.hold(level, now, a, b, p.a());
+				}
+			}
+			case DokuFxPayload.HYDRA_END -> {
+				Strike st = strike(p.owner(), (int) p.c());
+				if (st != null) {
+					st.swallowed(level, now);
+				}
 			}
 			case DokuFxPayload.DEMON -> {
 				State s = state(p.owner());
@@ -923,6 +950,15 @@ public final class DokuFx {
 		final Vec3 from, fixed;
 		final float size;
 		final Pal pal;
+		/**
+		 * Retenue par le Kurouzu (Yami Yami no Mi) : le serveur envoie chaque tick le centre du crâne, sa direction (vers le
+		 * fond du tourbillon) et sa taille ; on interpole entre deux messages. caughtAt : âge où elle a été happée.
+		 */
+		boolean held;
+		Vec3 holdFrom, holdTo, dirFrom, dirTo;
+		float holdAt, caughtAt, scaleFrom = 1.0F, scaleTo = 1.0F;
+		/** Âge où la tête a fini d'être engloutie (-1 : pas encore) ; ensuite, il ne reste que le cou coupé, qui fond. */
+		float goneAt = -1;
 
 		Strike(long born, int travel, int owner, int target, int index, Vec3 from, Vec3 to, float size, Pal pal) {
 			super(born, travel + HOLD + MELT, owner);
@@ -951,8 +987,11 @@ public final class DokuFx {
 			if (!(level.getEntity(owner) instanceof Player p)) {
 				return null;
 			}
-			Vec3 to = dest(level, partial);
 			Vec3 anchor = Hydra.anchor(p, index, partial);
+			if (held) {
+				return heldHead(p, anchor, age, time);
+			}
+			Vec3 to = dest(level, partial);
 			float k = Mth.clamp(age / travel, 0, 1);
 			float melt = Mth.clamp((age - travel - HOLD) / MELT, 0, 1);
 			float sc = size * Hydra.SCALE * (1 - melt * 0.45F);
@@ -1011,13 +1050,113 @@ public final class DokuFx {
 			return h;
 		}
 
+		/** Message du serveur (HYDRA_HOLD) : la tête est retenue en c (centre du crâne), tournée vers dir, à la fraction s de sa taille. */
+		void hold(ClientLevel level, long now, Vec3 c, Vec3 dir, float s) {
+			if (goneAt >= 0) {
+				return;
+			}
+			float age = now - born;
+			if (!held) {
+				// happée en vol : elle part de là où elle était dessinée
+				Hydra.Head h = head(level, age, 0, age);
+				holdFrom = h != null ? h.pos.add(h.fwd.scale(Hydra.SNOUT * h.scale * 0.5)) : c;
+				dirFrom = h != null ? h.fwd : dir;
+				scaleFrom = 1.0F;
+				held = true;
+				caughtAt = age;
+			} else {
+				holdFrom = heldCenter(age);
+				dirFrom = heldDir(age);
+				scaleFrom = heldScale(age);
+			}
+			holdTo = c;
+			dirTo = dir.lengthSqr() > 1.0E-6 ? dir.normalize() : dirFrom;
+			scaleTo = Mth.clamp(s, 0, 1);
+			holdAt = age;
+			life = (int) age + 30;   // reste affichée tant que le serveur la retient
+		}
+
+		/** Message du serveur (HYDRA_END) : la tête a été engloutie ; le cou, coupé, fond sur place. */
+		void swallowed(ClientLevel level, long now) {
+			if (!held) {
+				dead = true;
+				return;
+			}
+			float age = now - born;
+			holdFrom = holdTo = heldCenter(age);
+			dirFrom = dirTo = heldDir(age);
+			scaleFrom = scaleTo = heldScale(age);
+			holdAt = age;
+			goneAt = age;
+			life = (int) age + MELT + 1;
+		}
+
+		private float heldK(float age) {
+			return Mth.clamp(age - holdAt, 0, 1);
+		}
+
+		Vec3 heldCenter(float age) {
+			return holdFrom.lerp(holdTo, heldK(age));
+		}
+
+		Vec3 heldDir(float age) {
+			Vec3 d = dirFrom.lerp(dirTo, heldK(age));
+			return d.lengthSqr() < 1.0E-6 ? dirTo : d.normalize();
+		}
+
+		float heldScale(float age) {
+			return scaleFrom + (scaleTo - scaleFrom) * heldK(age);
+		}
+
+		/**
+		 * Tête retenue par le Kurouzu : elle suit le tourbillon et rétrécit en se débattant, gueule ouverte ; son cou reste
+		 * attaché au dos du lanceur et maigrit moins vite qu'elle. Une fois engloutie, plus de tête : le cou fond.
+		 */
+		Hydra.Head heldHead(Player p, Vec3 anchor, float age, float time) {
+			float shrink = heldScale(age);
+			Vec3 fwd = heldDir(age);
+			float base = size * Hydra.SCALE;
+			float a = age - caughtAt;
+			Hydra.Head h = new Hydra.Head();
+			h.owner = p;
+			h.index = index;
+			h.anchor = anchor;
+			h.pal = pal;
+			h.red = pal == DokuMesh.HYDRA_RED;
+			h.strike = true;
+			h.time = time;
+			h.fwd = fwd;
+			h.scale = base * shrink;
+			h.pos = heldCenter(age).subtract(fwd.scale(Hydra.SNOUT * h.scale * 0.5));
+			// elle se débat dans les ténèbres : la tête se tord, la gueule béante claque (de moins en moins)
+			float fight = Mth.clamp(shrink * 1.2F, 0, 1);
+			h.roll = (Mth.sin(a * 1.1F + index) * 0.45F + Mth.sin(a * 2.7F) * 0.12F) * fight;
+			h.jaw = Mth.clamp(0.8F + 0.2F * Mth.sin(a * 0.8F + index * 1.7F), 0, 1);
+			h.biteT = -1;
+			h.neckScale = base * (0.35F + 0.65F * shrink);
+			if (goneAt >= 0) {
+				h.noHead = true;
+				h.melt = Mth.clamp((age - goneAt) / MELT, 0, 1);
+			}
+			h.alpha = 1 - h.melt;
+			return h;
+		}
+
 		@Override
 		void tick(ClientLevel level, int age) {
 			Hydra.Head h = head(level, age, 0, age);
 			if (h == null) {
 				return;
 			}
-			if (age < travel) {
+			if (held) {
+				// happée : le poison dégouline de la tête qui rétrécit
+				if (goneAt < 0 && h.scale > 0.2F) {
+					for (int i = 0; i < 2; i++) {
+						Vec3 at = h.pos.add(h.fwd.scale(RND.nextDouble() * h.scale)).add(0, -0.3 * h.scale, 0);
+						drop(at, pal, 0.06F + 0.05F * h.scale, 0, -0.03, 0);
+					}
+				}
+			} else if (age < travel) {
 				fume(h.pos, pal, 0.6F, 2.0F, 20, 0.0);
 				for (int i = 0; i < 3; i++) {
 					Vec3 at = h.pos.add(h.fwd.scale(RND.nextDouble() * h.scale)).add(0, -0.3 * h.scale, 0);

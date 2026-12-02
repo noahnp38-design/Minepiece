@@ -50,6 +50,28 @@ final class TestEnemies {
 		}
 	}
 
+	/**
+	 * Tête de l'Hydra (Doku Doku no Mi) lancée sur "prey" par un faux utilisateur : elle part de très haut au-dessus de lui
+	 * (comme en jeu) et suit le trajet d'une vraie tête. Seule la tête en vol est créée (pas la morsure) : de quoi vérifier
+	 * que le Kurouzu l'engloutit.
+	 */
+	static void hydra(ServerLevel level, Vec3 from, ServerPlayer prey) {
+		try {
+			Vec3 aim = prey.position().add(0, prey.getBbHeight() * 0.5, 0);
+			ServerPlayer f = enemy(level, "Magellan", DevilFruit.DOKU_DOKU_NO_MI, from, aim);
+			Vec3 start = from.add(0, 14.0, 0);
+			int travel = Math.max(7, Math.min(20, (int) Math.round(start.distanceTo(aim) / 1.6)));
+			Class<?> cls = Class.forName("minepiece.noah.ability.doku.DokuAbilities$FlyingHead");
+			Constructor<?> ctor = cls.getDeclaredConstructor(ServerLevel.class, ServerPlayer.class, int.class, boolean.class, double.class, Vec3.class,
+					Vec3.class, net.minecraft.world.entity.LivingEntity.class, int.class);
+			ctor.setAccessible(true);
+			Object head = ctor.newInstance(level, f, 1, false, 1.0, start, aim, prey, travel);
+			minepiece.noah.ability.Engulfable.register((minepiece.noah.ability.Engulfable) head);
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
 	/** Pheasant Beak (charge 0..1) lancé par un faux utilisateur du Hie Hie no Mi. */
 	@SuppressWarnings("unchecked")
 	static void pheasant(ServerLevel level, Vec3 from, Vec3 towards, double charge) {

@@ -30,11 +30,11 @@ import net.minecraft.world.phys.Vec3;
  *     le tourbillon se referme.
  * Sans cible, le tourbillon tourne quelques instants dans la main puis se referme.
  *
- * Attaques de fruit en vol (Hiken, oiseau de glace du Pheasant Beak... voir Engulfable) : tant que le tourbillon est
+ * Attaques de fruit en vol (Hiken, têtes de l'Hydra du Doku Doku no Mi... voir Engulfable) : tant que le tourbillon est
  * ouvert, celles qui arrivent devant lui sont happées, attirées jusqu'à sa bouche puis ENGLOUTIES PETIT À PETIT : elles
- * rétrécissent en tournoyant pendant que des flammes noires les rongent et que leurs flammes / leur givre sont aspirés
- * dans la paume ; plus l'attaque est grosse, plus c'est long. Le tourbillon reste ouvert jusqu'à la fin. L'attaque
- * disparaît sans exploser et remplit la réserve des ténèbres.
+ * rétrécissent en tournoyant pendant que des flammes noires les rongent et que leurs flammes / leur givre / leur poison
+ * sont aspirés dans la paume ; plus l'attaque est grosse, plus c'est long. Le tourbillon reste ouvert jusqu'à la fin.
+ * L'attaque disparaît sans exploser (une tête d'hydre ne mord pas) et remplit la réserve des ténèbres.
  *
  * Le tourbillon est en 3D : trois disques plats à spirale (modèles « yami_vortex » et « yami_vortex_core », textures
  * animées de tools/MakeYamiTextures.java) empilés en entonnoir ouvert vers la cible, qui tournent chacun à sa vitesse
@@ -349,7 +349,8 @@ final class Kurouzu {
 				double d = to.length();
 				double speed = Math.min(1.6, 0.35 + s.t * 0.08);
 				Vec3 next = d <= speed ? mouth : e.position().add(to.scale(speed / d));
-				Vec3 dir = d > 1.0E-3 ? to.scale(-1.0 / d) : look.scale(-1.0);
+				// tournée vers la bouche (comme pendant l'engloutissement) : elle ne se retourne pas en étant happée
+				Vec3 dir = d > 1.0E-3 ? to.scale(1.0 / d) : look.scale(-1.0);
 				e.engulfHold(next, dir, 1.0);
 				if (s.t % 2 == 0) {
 					YamiFx.line(c.level, ModParticles.YAMI_CHARGE, mouth, next, 1.0, 0.25);

@@ -50,8 +50,15 @@ final class Hydra {
 		float scale, jaw, alpha = 1.0F, melt, time;
 		/** Temps (s) dans l'animation « roar » ou « bite » du modèle (-1 : aucune) ; roulis de la tête (radians). */
 		float roarT = -1, biteT = -1, roll;
+		/** Taille du cou (-1 : celle de la tête) : une tête engloutie par le Kurouzu rétrécit plus vite que son cou. */
+		float neckScale = -1;
 		Pal pal;
-		boolean strike, red;
+		/** noHead : tête engloutie, il ne reste que le cou. */
+		boolean strike, red, noHead;
+	}
+
+	static float neckScale(Head h) {
+		return h.neckScale >= 0 ? h.neckScale : h.scale;
 	}
 
 	/** Point local (droite, haut, avant) du joueur, d'après l'orientation de son corps. */
@@ -125,7 +132,7 @@ final class Hydra {
 		Vec3 dir = d.subtract(a);
 		Vec3 perp = new Vec3(-dir.z, 0, dir.x);
 		perp = perp.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : perp.normalize();
-		double amp = 0.5 * h.scale * (h.strike ? 0.5 : 1.0);
+		double amp = 0.5 * neckScale(h) * (h.strike ? 0.5 : 1.0);
 		List<Vec3> out = new ArrayList<>(n);
 		for (int i = 0; i < n; i++) {
 			float t = i / (float) (n - 1);
@@ -143,7 +150,7 @@ final class Hydra {
 	 */
 	static float neckRadius(Head h, float t, float s, float time) {
 		float swell = h.strike ? DokuMesh.step(1.0F, 4.0F, s) : DokuMesh.step(3.0F, 8.0F, s);
-		return h.scale * ((h.strike ? 0.14F : 0.1F) + (h.strike ? 0.32F : 0.36F) * swell + 0.03F * Mth.sin((float) Math.PI * t));
+		return neckScale(h) * ((h.strike ? 0.14F : 0.1F) + (h.strike ? 0.32F : 0.36F) * swell + 0.03F * Mth.sin((float) Math.PI * t));
 	}
 
 	static float hash(int i) {
@@ -214,7 +221,10 @@ final class Hydra {
 			VenomShape.emit(VIEW, 0, time, true, sink);
 			VenomShape.emit(VIEW, 1, time, true, sink);
 		}
-		// tête : échelle, mâchoire
+		// tête : échelle, mâchoire (engloutie par le Kurouzu : plus de tête)
+		if (h.noHead || h.scale < 0.02F) {
+			return;
+		}
 		Mesh head = HydraShape.ready(jaw(h));
 		if (head == null) {
 			return;

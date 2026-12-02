@@ -10,15 +10,16 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Attaque de fruit en vol qui peut être ENGLOUTIE (tourbillon du Kurouzu, Yami Yami no Mi) : Hiken, Pheasant Beak...
+ * Attaque de fruit en vol qui peut être ENGLOUTIE (tourbillon du Kurouzu, Yami Yami no Mi) : Hiken, têtes de l'Hydra
+ * (Doku Doku no Mi)...
  * Le projectile reste maître de ses modèles et de ses effets ; celui qui l'engloutit ne fait que le SUSPENDRE, le PLACER
  * et le RÉTRÉCIR petit à petit, puis lui dire de disparaître.
  *
  * Contrat :
  *  - engulfBegin() : l'attaque arrête son comportement normal (plus de déplacement, plus de collision ni de dégâts, plus
  *    de durée de vie qui s'écoule, plus d'explosion) ; ses effets visuels restent ;
- *  - engulfHold(pos, dir, scale) est appelé chaque tick : l'attaque se place en pos, orientée selon dir, à la fraction
- *    "scale" de sa taille (1 au début, 0 à la fin) ;
+ *  - engulfHold(pos, dir, scale) est appelé chaque tick : l'attaque se place en pos, tournée vers dir (vers le fond du
+ *    tourbillon), à la fraction "scale" de sa taille (1 au début, 0 à la fin) ;
  *  - engulfEnd() : elle disparaît proprement, SANS explosion ni dégâts.
  * Pour rendre une attaque engloutissable : la faire implémenter cette interface et appeler {@link #register} au lancement.
  */
@@ -58,6 +59,8 @@ public interface Engulfable {
 	List<Engulfable> ACTIVE = new ArrayList<>();
 
 	static void register(Engulfable e) {
+		// oublie les attaques terminées (sans Kurouzu en jeu, personne d'autre ne vide la liste)
+		ACTIVE.removeIf(x -> !x.canBeEngulfed());
 		if (e != null && !ACTIVE.contains(e)) {
 			ACTIVE.add(e);
 		}

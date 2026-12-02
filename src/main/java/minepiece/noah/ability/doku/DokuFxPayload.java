@@ -39,6 +39,13 @@ public record DokuFxPayload(int kind, int owner, int target, double x, double y,
 	public static final int DEMON = 8;
 	/** Pose du joueur : a = pose (DokuAbilities.POSE_*), pendant ticks. */
 	public static final int POSE = 9;
+	/**
+	 * C Hydra : la tête lancée n° c est retenue par le Kurouzu (Yami Yami no Mi) : centre du crâne en pos, tournée vers pos2
+	 * (direction, vers le fond du tourbillon), à la fraction a de sa taille (1 -> 0). Envoyé chaque tick.
+	 */
+	public static final int HYDRA_HOLD = 10;
+	/** C Hydra : la tête lancée n° c, engloutie par le Kurouzu, a disparu en pos ; son cou coupé fond. */
+	public static final int HYDRA_END = 11;
 
 	public static final Type<DokuFxPayload> TYPE = new Type<>(MinePiece.id("doku_fx"));
 
