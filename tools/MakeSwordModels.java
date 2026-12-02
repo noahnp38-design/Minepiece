@@ -71,6 +71,8 @@ public class MakeSwordModels {
 	}
 
 	final List<Box> boxes = new ArrayList<>();
+	/** Densité de texture de départ (pixels par unité), réduite jusqu'à ce que tout tienne dans la texture. */
+	double startDensity = 12;
 	final List<String> groups = new ArrayList<>();
 	String group = "";
 
@@ -1682,6 +1684,231 @@ public class MakeSwordModels {
 		return c;
 	}
 
+	// ---------------------------------------------------------------------------------------------- Bisento
+
+	/**
+	 * Bisento de Barbe Blanche, d'après les répliques : lame de glaive (tranchant argent bombé côté -x, dos droit noir côté
+	 * +x, pointe en haut côté dos), limite en nuages festonnés entre l'argent et le noir, insert doré gravé en épi à la
+	 * base ; douille dorée en trapèze (rangée de six rivets, serpent en méandre gravé, bagues en bas) ; longue hampe rouge
+	 * laquée à spirales noires, jointure au tiers haut, embout arrondi.
+	 * Même repère que l'ancien modèle (lu par BisentoLayer, HeldWeapons, MakeWeaponItem, MakeBusoSwords) : embout en y = 0,
+	 * hampe jusqu'à y = 43, douille de 43 à 49,5, lame jusqu'à y = 65 ; tranchant côté -x, épaisseur selon z.
+	 */
+	void bisento() {
+		int[] g = {hex(0xEDD772), hex(0xBE9F34), hex(0x5A4610)};
+		// ---- lame (relevée sur la réplique) : tranchant presque droit qui s'évase, puis grand arrondi jusqu'à la pointe ;
+		//      dos un peu courbé vers l'arrière
+		final double YS = 49.25, YB = 48.3, BZ = 0.28;
+		final double[] TIP = {2.85, 65.0};
+		final int n = 16;
+		double[] E0 = {-1.47, YB}, C0 = {-1.47, 55.5}, E1 = {-1.81, 59.8}, C1 = {-1.95, 63.2};
+		double[] edge = new double[2 * (2 * n + 1)];
+		for (int i = 0; i <= n; i++) {
+			double[] a = bez(E0, C0, E1, i / (double) n);
+			edge[2 * i] = a[0]; edge[2 * i + 1] = a[1];
+		}
+		for (int i = 1; i <= n; i++) {
+			double[] b = bez(E1, C1, TIP, i / (double) n);
+			edge[2 * (n + i)] = b[0]; edge[2 * (n + i) + 1] = b[1];
+		}
+		// dos : x = 1,48 au ras de la douille, courbe jusqu'à la pointe (12 points)
+		java.util.function.DoubleUnaryOperator backX = y -> {
+			double d = y - YS, k = (TIP[0] - 1.48 - 0.028 * (TIP[1] - YS)) / Math.pow(TIP[1] - YS, 2);
+			return 1.48 + 0.028 * d + k * d * d;
+		};
+		final int nb = 12;
+		double[] poly = Arrays.copyOf(edge, edge.length + 2 * nb);
+		for (int i = 0; i < nb; i++) {
+			double y = TIP[1] - (TIP[1] - YB) * (i + 1) / nb;
+			poly[edge.length + 2 * i] = backX.applyAsDouble(y); poly[edge.length + 2 * i + 1] = y;
+		}
+		double[] arc = new double[edge.length / 2];
+		for (int i = 1; i < arc.length; i++) arc[i] = arc[i - 1] + Math.hypot(edge[2 * i] - edge[2 * i - 2], edge[2 * i + 1] - edge[2 * i - 1]);
+		final double IX0 = -0.53, IX1 = 0.53, IY0 = 48.6, IY1 = 53.6;      // insert doré, dans l'axe de la hampe
+		group = "Lame";
+		final int strips = 8;
+		final double yb = YB, yt = TIP[1] + 0.1, x0 = -2.0, x1 = 2.95;
+		for (int k = 0; k < strips; k++) {
+			final double s0 = yb + (yt - yb) * k / strips, s1 = yb + (yt - yb) * (k + 1) / strips;
+			Paint strip = (u, v, w, h) -> {
+				double x = x0 + u, y = s1 - v;
+				if (!inside(poly, x, y)) return CLEAR;
+				if (x > IX0 && x < IX1 && y < IY1) return insert(g, IX0, IX1, IY1, x, y);
+				// distance au tranchant, et position le long du tranchant (pour les festons)
+				double best = 1e9, at = 0;
+				for (int i = 0; i + 3 < edge.length; i += 2) {
+					double ax = edge[i], ay = edge[i + 1], dx = edge[i + 2] - ax, dy = edge[i + 3] - ay, l2 = dx * dx + dy * dy;
+					double t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+					double ex = ax + t * dx - x, ey = ay + t * dy - y, d2 = ex * ex + ey * ey;
+					if (d2 < best) { best = d2; at = arc[i / 2] + t * Math.sqrt(l2); }
+				}
+				double d = Math.sqrt(best);
+				// limite en nuages : le noir avance vers le tranchant en lobes arrondis
+				double f = ((at / 1.68) % 1.0 + 1) % 1.0;
+				double bound = 1.42 - 0.67 * Math.sqrt(Math.max(0, 1 - Math.pow(2 * f - 1, 2)));
+				if (d < bound) {
+					int c = mix(hex(0xF4F6F8), hex(0xB7BEC7), Math.pow(d / bound, 1.2));
+					if (d < 0.22) c = mix(hex(0xFFFFFF), hex(0xDCE1E6), d / 0.22);          // biseau du fil
+					else if (d < 0.26) c = mix(c, hex(0x98A0A9), 0.45);
+					if (bound - d < 0.05) c = hex(0x4E545C);
+					return grain(c, x * 0.6, y * 0.6, 0.04, 60);
+				}
+				int c = mix(hex(0x1C1C20), hex(0x2D2E33), noise(x * 0.8, y * 0.5, 61));
+				if (backX.applyAsDouble(y) - x < 0.1) c = hex(0x3C3E44);
+				return grain(c, x, y, 0.08, 62);
+			};
+			box(String.format(Locale.ROOT, "Lame - tranche %d", k + 1), x0, s0, -BZ, x1, s1, BZ).ns(strip);
+		}
+		// murets : tranchant argent, dos sombre (épaisseur vue de profil)
+		for (int i = 0; i + 3 < edge.length; i += 2) {
+			double ax = edge[i], ay = edge[i + 1], bx = edge[i + 2], by = edge[i + 3];
+			double dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+			cbox(String.format(Locale.ROOT, "Lame - fil %02d", i / 2 + 1), (ax + bx) / 2, (ay + by) / 2, 0, 0.05, len / 2 + 0.03, BZ - 0.04)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared("bis_fil", (u, v, w, h) -> grain(hex(0xE6EAEE), u, v, 0.05, 63));
+		}
+		for (int i = 0; i < 4; i++) {
+			double ya = YB + (TIP[1] - YB) * i / 4, yc = YB + (TIP[1] - YB) * (i + 1) / 4;
+			double xa = backX.applyAsDouble(ya), xc = backX.applyAsDouble(yc), dx = xc - xa, dy = yc - ya, len = Math.hypot(dx, dy);
+			cbox("Lame - dos " + (i + 1), (xa + xc) / 2 - 0.05, (ya + yc) / 2, 0, 0.05, len / 2 + 0.02, BZ - 0.04)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared("bis_dos", (u, v, w, h) -> grain(hex(0x2C2E33), u, v, 0.08, 64));
+		}
+		box("Lame - insert doré", IX0, IY0, -BZ - 0.07, IX1, IY1, BZ + 0.07)
+				.ns((u, v, w, h) -> insert(g, IX0, IX1, IY1, IX0 + u, IY1 - v))
+				.sharedFaces("bis_insert_cote", gold(g, 0.03), "east", "west", "up");
+
+		// ---- douille dorée : rebord à six rivets, corps en trapèze (serpent gravé), bague, collet
+		group = "Douille";
+		final double B0 = 44.0, B1 = 48.4, WB = 1.38, WT = 2.1, DZ = 0.92;
+		final int RUNS = 7;
+		final double RY0 = B1 - 0.5, SP = (RY0 - (B0 + 0.45)) / (RUNS - 1), BW = 0.15;
+		Paint face = (u, v, w, h) -> {
+			double x = -WT + u, y = B1 - v;
+			double hw = WB + (WT - WB) * (y - B0) / (B1 - B0);
+			if (Math.abs(x) > hw) return CLEAR;
+			double tt = (x + hw) / (2 * hw);
+			int c = grain(mix(g[1], g[0], 0.3 + 0.55 * Math.sin(Math.PI * tt)), x * 0.7, y * 0.7, 0.05, 65);
+			double side = hw - Math.abs(x);
+			if (side < 0.07 || y - B0 < 0.06) return mix(c, g[2], 0.6);
+			if (B1 - y < 0.08) return mix(c, g[2], 0.7);                       // rainure sous le rebord
+			if (Math.abs(side - 0.32) < 0.035) return mix(c, g[2], 0.55);       // filets des pans de côté
+			if (side < 0.29) c = mix(c, g[1], 0.35);
+			// serpent en méandre : tête en haut à gauche, va-et-vient horizontaux de haut en bas
+			double sdf = snake(x, y, B0, B1, WB, WT, RUNS, RY0, SP) - BW;
+			double hx = -(0.4 * (WB + (WT - WB) * (RY0 - B0) / (B1 - B0)) + 0.25) + 0.25;
+			sdf = Math.min(sdf, Math.hypot(x - hx, y - RY0) - 0.25);
+			if (Math.abs(sdf) < 0.04) return mix(c, g[2], 0.75);
+			if (Math.abs(Math.hypot(x - hx + 0.02, y - RY0 - 0.06) - 0.07) < 0.03) return mix(c, g[2], 0.75);   // œil
+			if (sdf < 0) c = mix(c, g[0], 0.3);
+			return c;
+		};
+		box("Douille - corps", -WT, B0, -DZ, WT, B1, DZ).ns(face);
+		for (int sgn = -1; sgn <= 1; sgn += 2) {
+			double ax = sgn * WB, bx = sgn * WT, dx = bx - ax, dy = B1 - B0, len = Math.hypot(dx, dy);
+			cbox("Douille - flanc " + (sgn < 0 ? "tranchant" : "dos"), (ax + bx) / 2, (B0 + B1) / 2, 0, 0.06, len / 2 + 0.02, DZ)
+					.rot(0, 0, -Math.toDegrees(Math.atan2(dx, dy))).allShared("bis_flanc", gold(g, 0.04));
+		}
+		box("Douille - rebord", -2.22, B1, -1.02, 2.22, 49.25, 1.02).allShared("bis_rebord", gold(g, 0.05));
+		for (int i = 0; i < 6; i++) {
+			double x = -1.45 + i * 0.58;
+			for (int side = 0; side < 2; side++) {
+				boolean fr = side == 0;
+				double z = fr ? 1.02 : -1.02;
+				box(String.format(Locale.ROOT, "Douille - rivet %d%s", i + 1, fr ? " (avant)" : " (arrière)"), x - 0.17, 48.66, z, x + 0.17, 49.0,
+						z + (fr ? 0.12 : -0.12)).face(fr ? "south" : "north", setting(g[0], g[1], g[2]))
+						.sharedFaces("bis_rivet_cote", gold(g, 0.02), "east", "west", "up", "down");
+			}
+		}
+		Paint ringP = (u, v, w, h) -> {
+			int c = gold(g, 0.05).at(u, v, w, h);
+			if (Math.abs(v - h / 2) < 0.04) c = mix(c, g[2], 0.55);
+			return c;
+		};
+		box("Douille - bague", -1.62, 43.0, -1.0, 1.62, B0, 1.0).allShared("bis_bague", ringP);
+		box("Douille - collet", -1.2, 41.95, -0.82, 1.2, 43.05, 0.82).allShared("bis_collet", gold(g, 0.05));
+
+		// ---- hampe rouge laquée, spirales noires (une vraie hélice tout autour), jointure, embout arrondi
+		group = "Hampe";
+		final double R = 0.65, ZR = R * 0.72;
+		double[][] segs = {{0.8, 10.87}, {10.87, 20.93}, {20.93, 31.0}, {32.4, 42.1}};
+		for (int i = 0; i < segs.length; i++) {
+			Box a = box("Hampe " + (i + 1), -R, segs[i][0], -ZR, R, segs[i][1], ZR);
+			Box b = box("Hampe " + (i + 1) + " (arrondi)", -ZR, segs[i][0], -R, ZR, segs[i][1], R);
+			for (int f = 0; f < 4; f++) {
+				a.sharedFaces("bis_hampe_a" + f, helix(R, ZR, FACES[f]), FACES[f]);
+				b.sharedFaces("bis_hampe_b" + f, helix(ZR, R, FACES[f]), FACES[f]);
+			}
+		}
+		Paint joint = (u, v, w, h) -> {
+			int c = grain(mix(hex(0x6E0F18), hex(0xB02634), Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)))), u, v, 0.05, 68);
+			if (v < 0.1 || v > h - 0.1) c = mix(c, hex(0x120607), 0.85);
+			return c;
+		};
+		box("Jointure", -R - 0.1, 31.0, -ZR - 0.1, R + 0.1, 32.4, ZR + 0.1).allShared("bis_jointure", joint);
+		box("Jointure (arrondi)", -ZR - 0.1, 31.0, -R - 0.1, ZR + 0.1, 32.4, R + 0.1).allShared("bis_jointure", joint);
+		box("Embout", -R - 0.15, -0.3, -ZR - 0.15, R + 0.15, 0.85, ZR + 0.15).allShared("bis_embout", joint);
+		box("Embout (arrondi)", -ZR - 0.15, -0.3, -R - 0.15, ZR + 0.15, 0.85, R + 0.15).allShared("bis_embout", joint);
+		box("Embout (bout)", -0.5, -0.6, -0.5, 0.5, -0.25, 0.5).allShared("bis_embout_bout",
+				(u, v, w, h) -> grain(mix(hex(0x5E0C14), hex(0x9A1E2A), Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)))), u, v, 0.05, 70));
+	}
+
+	/** Laque rouge de la hampe du bisento : une fine spirale noire qui fait le tour (hélice continue d'une face à l'autre). */
+	static Paint helix(double xh, double zh, String face) {
+		return (u, v, w, h) -> {
+			double x, z;
+			switch (face) {
+				case "north" -> { x = xh - u; z = -zh; }
+				case "south" -> { x = -xh + u; z = zh; }
+				case "east" -> { x = xh; z = zh - u; }
+				default -> { x = -xh; z = -zh + u; }
+			}
+			double turn = Math.atan2(z, x) / (2 * Math.PI);
+			double pitch = h / 2;                     // deux tours par tronçon : la spirale continue d'un tronçon à l'autre
+			double sp = (((h - v) / pitch + turn) % 1.0 + 1) % 1.0;
+			double t = Math.sin(Math.PI * Math.max(0, Math.min(1, u / w)));
+			int c = grain(mix(hex(0x7A111A), hex(0xC4303A), 0.2 + 0.75 * t), u * 0.5, v * 0.3, 0.05, 66);
+			if (sp < 0.035) c = mix(c, hex(0x140607), 0.88);
+			return c;
+		};
+	}
+
+	/** Distance au tracé du serpent de la douille du bisento (va-et-vient horizontaux reliés par des demi-cercles). */
+	static double snake(double x, double y, double b0, double b1, double wb, double wt, int runs, double ry0, double sp) {
+		double[] ys = new double[runs], ext = new double[runs];
+		for (int i = 0; i < runs; i++) {
+			ys[i] = ry0 - i * sp;
+			ext[i] = 0.4 * (wb + (wt - wb) * (ys[i] - b0) / (b1 - b0)) + 0.25;
+		}
+		double r = sp / 2, best = 1e9;
+		double start = -ext[0] + 0.25;                // la tête
+		for (int i = 0; i < runs; i++) {
+			boolean right = i % 2 == 0;               // la 1re passe va vers la droite
+			double end = i + 1 < runs ? (right ? 1 : -1) * (Math.min(ext[i], ext[i + 1]) - r) : (right ? 1 : -1) * (ext[i] - r);
+			double lo = Math.min(start, end), hi = Math.max(start, end);
+			best = Math.min(best, Math.hypot(Math.max(lo, Math.min(hi, x)) - x, y - ys[i]));
+			if (i + 1 < runs) {
+				double cy = (ys[i] + ys[i + 1]) / 2;
+				if (right ? x >= end : x <= end) best = Math.min(best, Math.abs(Math.hypot(x - end, y - cy) - r));
+			}
+			start = end;
+		}
+		return best;
+	}
+
+	/** Insert doré de la lame du bisento : bord, filet intérieur, tige et épis gravés. */
+	static int insert(int[] g, double ix0, double ix1, double iy1, double x, double y) {
+		double wd = ix1 - ix0, lx = (x - ix0) / wd, ax = Math.abs(lx - 0.5) * wd;
+		int c = grain(mix(g[1], g[0], 0.45 + 0.4 * Math.sin(Math.PI * lx)), x * 3, y * 3, 0.04, 69);
+		double bx = Math.min(lx, 1 - lx) * wd, by = iy1 - y;
+		if (bx < 0.05 || by < 0.05) return mix(c, g[2], 0.55);
+		if (Math.abs(bx - 0.11) < 0.025 || Math.abs(by - 0.11) < 0.025) return mix(c, g[2], 0.5);
+		if (bx > 0.14 && by > 0.14) {
+			if (ax < 0.025) return mix(c, g[2], 0.6);                               // tige
+			double ch = ((y * 2.0 - ax * 2.2) % 1.0 + 1) % 1.0;                      // épis en V
+			if (ch < 0.2) return mix(c, g[2], 0.6);
+		}
+		return c;
+	}
+
 	// =================================================================================================== écriture
 
 	void write(String nom, String title, Path out, Path png, Path preview) throws Exception {
@@ -1693,7 +1920,7 @@ public class MakeSwordModels {
 				String k = b.key.containsKey(e.getKey()) ? b.key.get(e.getKey()) : b.name + "#" + e.getKey() + "#" + System.identityHashCode(b);
 				if (!sizeU.containsKey(k)) { sizeU.put(k, b.dims(e.getKey())); paintOf.put(k, e.getValue()); }
 			}
-		double D = 12;
+		double D = startDensity;
 		Map<String, int[]> rect = null;
 		while (rect == null) {
 			rect = pack(sizeU, D);
@@ -1886,6 +2113,15 @@ public class MakeSwordModels {
 
 	public static void main(String[] args) throws Exception {
 		String nom = args.length > 0 ? args[0] : "yoru";
+		if (nom.equals("bisento")) {
+			// bisento de Barbe Blanche : même fichier que l'ancien modèle (lu par MakeAce, MakeWeaponItem, MakeBusoSwords)
+			MakeSwordModels m = new MakeSwordModels();
+			m.startDensity = 40;   // pièces courtes (hampe en tronçons) : plus de détail pour le serpent et les épis
+			m.bisento();
+			m.write(nom, "Bisento - Barbe Blanche | ShookPiece", ROOT.resolve("tools/bisento/Bisento_Barbe_Blanche_Lame_Fidele.bbmodel"),
+					ROOT.resolve("tools/bisento/bisento_texture.png"), args.length > 1 ? Path.of(args[1]) : null);
+			return;
+		}
 		if (!SWORDS.containsKey(nom)) throw new IllegalArgumentException("arme inconnue : " + nom + " (" + SWORDS.keySet() + ")");
 		MakeSwordModels m = new MakeSwordModels();
 		Path dir = ROOT.resolve("tools/" + nom);

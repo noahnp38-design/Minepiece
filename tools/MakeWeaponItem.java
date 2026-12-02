@@ -129,11 +129,6 @@ public class MakeWeaponItem {
 			double[] cw = (double[]) cb[0], h = (double[]) cb[1];
 			double[][] R = (double[][]) cb[2];
 			Map<?, ?> faces = (Map<?, ?>) cb[3];
-			// tranches de la lame du bisento (acier, ondulation, tranchant) : centaines de petits pavés tournés et
-			// d épaisseurs légèrement différentes ; leurs faces latérales dépassent de la surface de la lame et dessinent
-			// des rayures. On ne garde que l endroit et l envers (nord / sud : la lame est plate selon z).
-			String cname = (String) cb[4];
-			boolean slice = cname.startsWith("ACIER") || cname.startsWith("TRANCH") || cname.startsWith("Ondulation");
 			double[] o = new double[3], f = new double[3], t = new double[3];
 			for (int i = 0; i < 3; i++) {
 				o[i] = k * cw[i] + off[i];
@@ -152,7 +147,6 @@ public class MakeWeaponItem {
 			for (String name : new String[] {"north", "south", "east", "west", "up", "down"}) {
 				Map<?, ?> fc = (Map<?, ?>) faces.get(name);
 				if (fc == null || fc.get("texture") == null || fc.get("uv") == null) continue;
-				if (slice && !name.equals("north") && !name.equals("south")) continue;
 				double[] uv = MakeAce.vec(fc.get("uv"));
 				int uvRot = fc.get("rotation") == null ? 0 : (int) MakeAce.num(fc.get("rotation"));
 				if (fs.length() > 0) fs.append(", ");

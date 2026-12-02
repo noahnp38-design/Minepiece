@@ -135,7 +135,7 @@ public class MakeBusoSwords {
 	}
 
 	static boolean isBlade(String w, String n) {
-		if (w.equals("bisento")) return n.startsWith("ACIER") || n.startsWith("TRANCH") || n.startsWith("Ondulation");
+		if (w.equals("bisento")) return n.startsWith("Lame ");   // tranches de MakeSwordModels.bisento()
 		if (MakeSwordModels.bbmodel(w) != null) return n.startsWith("Lame ");   // tranches de MakeSwordModels
 		return n.contains("Lame") || n.startsWith("Fil argent") || n.startsWith("Biseau") || n.startsWith("Dos noir") || n.startsWith("Reflet acier")
 				|| n.contains("hamon") || n.contains("kissaki");

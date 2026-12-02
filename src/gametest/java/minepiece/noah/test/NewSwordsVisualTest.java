@@ -19,7 +19,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Sabres refaits sous Blockbench (tools/MakeSwordModels.java) : Wado Ichimonji, Shisui, Sandai Kitetsu, Enma, Ame no
- * Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed, Yubashiri et Yoru.
+ * Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed, Yubashiri, Yoru et le bisento de Barbe Blanche (aussi
+ * tenu par Barbe Blanche lui-même et par un porte-armure : modèle d'objet en 3e personne).
  * Jeu en français, tenus en 3e personne (face, trois-quarts, profil, dos, coup) et en
  * 1re personne, inventaire ouvert avec l'infobulle de chaque arme (une par emplacement de la barre d'action), Haki de
  * l'Armement et imprégnation des Rois.
@@ -28,8 +29,9 @@ import net.minecraft.world.item.ItemStack;
 public class NewSwordsVisualTest implements FabricClientGameTest {
 	private static final Item[] ALL_SWORDS = {ModItems.WADO_ICHIMONJI, ModItems.SHISUI, ModItems.SANDAI_KITETSU, ModItems.YUBASHIRI, ModItems.YORU,
 			ModItems.ENMA, ModItems.AME_NO_HABAKIRI, ModItems.YAKUZA_KASEN, ModItems.SHIGURE, ModItems.KIRIBACHI,
-			ModItems.KIKOKU, ModItems.FUNKFREED};
-	private static final String[] ALL_NAMES = {"wado", "shisui", "kitetsu", "yubashiri", "yoru", "enma", "ame", "kasen", "shigure", "kiribachi", "kikoku", "funkfreed"};
+			ModItems.KIKOKU, ModItems.FUNKFREED, ModItems.BISENTO};
+	private static final String[] ALL_NAMES = {"wado", "shisui", "kitetsu", "yubashiri", "yoru", "enma", "ame", "kasen", "shigure", "kiribachi", "kikoku", "funkfreed",
+			"bisento"};
 	/** NS_ONLY (ex. "enma") : seulement ces sabres ; tous par défaut. */
 	private static final java.util.List<String> ONLY = java.util.Arrays.asList(System.getenv().getOrDefault("NS_ONLY", String.join(",", ALL_NAMES)).split(","));
 	private static final Item[] SWORDS = java.util.stream.IntStream.range(0, ALL_NAMES.length).filter(i -> ONLY.contains(ALL_NAMES[i]))
@@ -84,6 +86,28 @@ public class NewSwordsVisualTest implements FabricClientGameTest {
 
 			ctx.runOnClient(mc -> mc.options.fov().set(30));   // vue rapprochée
 			for (int i = 0; i < SWORDS.length; i++) shots(ctx, server, SWORDS[i], "ns_" + NAMES[i]);
+
+			if (ONLY.contains("bisento")) {
+				// Barbe Blanche (BisentoLayer) et un porte-armure (modèle d'objet tenu en 3e personne), devant le joueur
+				hold(server, ModItems.BISENTO);
+				server.runCommand("execute as @p at @s run summon minepiece:whitebeard ^-2.5 ^ ^7 {NoAI:1b,Rotation:[180f,0f]}");
+				server.runCommand("execute as @p at @s run summon minecraft:armor_stand ^2 ^ ^4 {ShowArms:1b,NoBasePlate:1b,Rotation:[160f,0f],"
+						+ "equipment:{mainhand:{id:\"minepiece:bisento\",count:1}}}");
+				ctx.runOnClient(mc -> mc.options.fov().set(70));
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+				ctx.getInput().pressKey(o -> o.keyToggleGui);
+				ctx.waitTicks(40);
+				ctx.takeScreenshot("ns_bisento_barbe_blanche");
+				server.runCommand("execute as @p at @s run tp @s ^ ^ ^2.5 ~ 10");
+				ctx.waitTicks(10);
+				ctx.takeScreenshot("ns_bisento_barbe_blanche_pres");
+				ctx.getInput().pressKey(o -> o.keyToggleGui);
+				server.runCommand("execute as @p at @s run tp @s ^ ^ ^-2.5 ~ 5");
+				server.runCommand("kill @e[type=minepiece:whitebeard]");
+				server.runCommand("kill @e[type=minecraft:armor_stand]");
+				ctx.runOnClient(mc -> mc.options.fov().set(30));
+				ctx.waitTicks(5);
+			}
 
 			// Haki de l'Armement (vague puis arme recouverte) et imprégnation des Rois
 			for (int i = 0; i < SWORDS.length; i++) {
