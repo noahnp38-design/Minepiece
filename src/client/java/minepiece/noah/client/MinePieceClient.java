@@ -97,6 +97,9 @@ public class MinePieceClient implements ClientModInitializer {
 		particles.register(minepiece.noah.particle.ModParticles.YAMI_SPARK, minepiece.noah.client.yami.DarkParticle.Spark::new);
 		particles.register(minepiece.noah.particle.ModParticles.YAMI_FLAME, minepiece.noah.client.yami.DarkParticle.Flame::new);
 		particles.register(minepiece.noah.particle.ModParticles.YAMI_SMOKE, minepiece.noah.client.yami.DarkParticle.Smoke::new);
+		particles.register(minepiece.noah.particle.ModParticles.GEAR2_STEAM, minepiece.noah.client.gomu.gear2.SteamParticle.Steam::new);
+		particles.register(minepiece.noah.particle.ModParticles.GEAR2_BURST, minepiece.noah.client.gomu.gear2.SteamParticle.Burst::new);
+		particles.register(minepiece.noah.particle.ModParticles.GEAR2_WISP, minepiece.noah.client.gomu.gear2.SteamParticle.Wisp::new);
 		minepiece.noah.client.yami.YamiArmSkin.init();
 		minepiece.noah.client.yami.YamiAuraClient.init();
 		minepiece.noah.client.yami.YamiDarkClient.init();

@@ -49,7 +49,7 @@ public final class GomuFx {
 	 *
 	 * @param lean inclinaison de tout le corps (degrés, positif vers l'avant)
 	 */
-	public record View(int action, float t, int gear, float gearT, boolean hideRight, boolean hideLeft, float lean, ElasticArmState state) {}
+	public record View(int action, float t, int gear, float gearT, float heat, boolean hideRight, boolean hideLeft, float lean, ElasticArmState state) {}
 
 	public static final RenderStateDataKey<View> KEY = RenderStateDataKey.create(() -> "minepiece gomu");
 
@@ -63,6 +63,8 @@ public final class GomuFx {
 	static final class GearState {
 		int gear;
 		double since, seen;
+		/** Gear Second désactivé à cet instant (la peau et la vapeur s'estompent) ; -1 : actif. */
+		double endAt = -1;
 	}
 
 	private static final Map<Integer, ElasticArmState> STATES = new HashMap<>();
@@ -92,6 +94,7 @@ public final class GomuFx {
 	public static void clear() {
 		STATES.clear();
 		GEARS.clear();
+		minepiece.noah.client.gomu.gear2.Gear2Fx.clear();
 		LAST_FIST.clear();
 		ENDED.clear();
 		SPRITES.clear();
@@ -155,13 +158,20 @@ public final class GomuFx {
 				int g = (int) p.a();
 				GearState old = GEARS.get(p.owner());
 				if (g == GomuAbilities.BASE) {
+					if (old != null && old.gear == GomuAbilities.SECOND) {
+						// fin du Gear Second : la peau et la vapeur s'estompent doucement (Gear2Fx), rien ne disparaît d'un coup
+						if (old.endAt < 0) {
+							old.endAt = now;
+						}
+						return;
+					}
 					if (old != null && p.b() > 0) {
 						puff(level.getEntity(p.owner()), 0xFFFFFF, 18);
 					}
 					GEARS.remove(p.owner());
 					return;
 				}
-				GearState s = old != null && old.gear == g ? old : new GearState();
+				GearState s = old != null && old.gear == g && old.endAt < 0 ? old : new GearState();
 				if (s != old) {
 					s.gear = g;
 					// rappel (b = 0) : le joueur était déjà transformé quand il est arrivé à portée, pas d'animation de passage
@@ -296,13 +306,37 @@ public final class GomuFx {
 	/** Gear d'un joueur (0 base, 1 Second, 2 Third, 3 Fourth), tel que reçu du serveur. */
 	public static int gear(Entity e) {
 		GearState g = e == null ? null : GEARS.get(e.getId());
-		return g == null ? GomuAbilities.BASE : g.gear;
+		return g == null || g.endAt >= 0 ? GomuAbilities.BASE : g.gear;
 	}
 
-	private static double sinceOf(Entity e) {
-		GearState g = GEARS.get(e.getId());
-		return g == null ? -1000 : g.since;
+	/**
+	 * Chaleur de la peau en Gear Second (0..1) : monte pendant le passage, bat doucement ensuite, baisse progressivement
+	 * après la désactivation.
+	 */
+	public static float secondHeat(Entity e, float partial) {
+		GearState g = e == null ? null : GEARS.get(e.getId());
+		if (g == null || g.gear != GomuAbilities.SECOND) {
+			return 0;
+		}
+		double now = now(partial);
+		float t = (float) (now - g.since);
+		float h = t < GomuAbilities.G2_TRANSFORM ? minepiece.noah.client.gomu.gear2.Gear2Rig.heat(t) : 0.93F + 0.07F * Mth.sin(t * 0.22F);
+		if (g.endAt >= 0) {
+			h *= 1.0F - sm((float) (now - g.endAt) / 32.0F);
+		}
+		return h;
 	}
+
+	/** Derniers points des poings étirés du joueur (techniques en cours), ou null. */
+	public static Vec3[] lastFists(Entity e) {
+		return LAST_FIST.get(e.getId());
+	}
+
+	/** Anneau d'air qui s'étale au ras du sol (onde de pression). */
+	public static void groundRing(Vec3 at, float s0, float s1, int life, float alpha) {
+		spr(RING, false, at, Vec3.ZERO, s0, s1, 0xFFFFFF, 0xF4F4F4, life, alpha, 0, new Vec3(0, 1, 0));
+	}
+
 
 	/** Temps (ticks) depuis l'entrée dans le Gear actuel. */
 	public static float gearTime(Entity e, float partial) {
@@ -323,18 +357,19 @@ public final class GomuFx {
 	public static View view(Entity e, float partial) {
 		ElasticArmState s = STATES.get(e.getId());
 		int gear = gear(e);
-		if (s == null && gear == GomuAbilities.BASE) {
+		float heat = secondHeat(e, partial);
+		if (s == null && gear == GomuAbilities.BASE && heat <= 0) {
 			return null;
 		}
 		float gt = gearTime(e, partial);
 		if (s == null) {
-			return new View(GomuAbilities.ACT_NONE, 0, gear, gt, false, false, 0, null);
+			return new View(GomuAbilities.ACT_NONE, 0, gear, gt, heat, false, false, 0, null);
 		}
 		double now = now(partial);
 		float t = (float) (now - s.start);
 		float lean = e instanceof Player p ? ElasticArmRenderer.lean(p, s, t, now, partial) : 0;
 		// seul le bras étiré est caché : le Pistol n'utilise que le bras droit
-		return new View(s.action, t, s.gear, gt, true, s.action != GomuAbilities.ACT_PISTOL, lean, s);
+		return new View(s.action, t, s.gear, gt, heat, true, s.action != GomuAbilities.ACT_PISTOL, lean, s);
 	}
 
 	/** Copie la vue dans l'état de rendu ; pendant les techniques le corps fait face au coup (ou au point d'accroche). */
@@ -372,9 +407,10 @@ public final class GomuFx {
 	 * remonte : aucun saut d'une main à l'autre.
 	 */
 	public static float firstPersonDrop(Entity p, boolean right, float partial) {
-		float crouch = secondCrouch(p, partial);
-		if (crouch > 0 && STATES.get(p.getId()) == null) {
-			return Math.min(1.0F, crouch);   // les deux mains descendent se poser au sol
+		float st = secondTime(p, partial);
+		if (st >= 0 && STATES.get(p.getId()) == null) {
+			// la main droite part au sol, la gauche sur le genou : hors de l'écran pendant la pose, elles remontent ensuite
+			return Math.min(1.0F, 1.4F * minepiece.noah.client.gomu.gear2.Gear2Rig.pose(st));
 		}
 		ElasticArmState s = STATES.get(p.getId());
 		if (s != null && (right || s.action != GomuAbilities.ACT_PISTOL)) {
@@ -403,30 +439,11 @@ public final class GomuFx {
 	/** Passage en Gear Second : temps (ticks) depuis l'appui sur B, ou -1 hors transformation. */
 	public static float secondTime(Entity e, float partial) {
 		GearState g = e == null ? null : GEARS.get(e.getId());
-		if (g == null || g.gear != GomuAbilities.SECOND) {
+		if (g == null || g.gear != GomuAbilities.SECOND || g.endAt >= 0) {
 			return -1;
 		}
 		float t = (float) (now(partial) - g.since);
 		return t < GomuAbilities.G2_TRANSFORM ? t : -1;
-	}
-
-	/** Accroupissement de la transformation (0 debout .. 1 accroupi) : descend en G2_CROUCH ticks, se relève après la bouffée. */
-	public static float secondCrouch(Entity e, float partial) {
-		float t = secondTime(e, partial);
-		if (t < 0) {
-			return 0;
-		}
-		return sm(t / GomuAbilities.G2_CROUCH) * (1.0F - sm((t - GomuAbilities.G2_BURST) / 7.0F));
-	}
-
-	/** Battement des pompes (0..1, pic à chaque pompe) : les jambes gonflent, le corps sursaute, la vapeur jaillit. */
-	public static float secondPump(float t) {
-		float best = 0;
-		for (int pt : GomuAbilities.G2_PUMPS) {
-			float d = (t - pt) / 1.4F;
-			best = Math.max(best, (float) Math.exp(-d * d));
-		}
-		return best;
 	}
 
 	static Vec3 rv(double s) {
@@ -514,7 +531,7 @@ public final class GomuFx {
 			}
 		}
 		GomuCamera.wantFov(fov);
-		GomuCamera.dip(mc.player == null ? 0 : 0.95F * secondCrouch(mc.player, 0) + 0.08F * secondPump((float) (now - sinceOf(mc.player))));
+		GomuCamera.gear2(0, 0);   // (Gear2Fx la règle pour le joueur lui-même pendant son passage)
 		gearVapor(mc, level, now, fpCam);
 		SPRITES.removeIf(s -> {
 			s.px = s.x;
@@ -649,14 +666,16 @@ public final class GomuFx {
 		}
 	}
 
-	/** Vapeur des Gears (inchangée). */
+	/** Vapeur des Gears : Gear Second (Gear2Fx), Gear Fourth. */
 	private static void gearVapor(Minecraft mc, ClientLevel level, double now, boolean fpCam) {
+		java.util.Set<Integer> tracked = new java.util.HashSet<>();
 		Iterator<Map.Entry<Integer, GearState>> it = GEARS.entrySet().iterator();
 		while (it.hasNext()) {
 			Map.Entry<Integer, GearState> en = it.next();
 			GearState g = en.getValue();
 			Entity e = level.getEntity(en.getKey());
-			if (e == null || now - g.seen > 70 || !isGomu(e)) {
+			boolean faded = g.endAt >= 0 && now - g.endAt > 45;
+			if (e == null || (g.endAt < 0 && now - g.seen > 70) || faded || !isGomu(e)) {
 				it.remove();
 				continue;
 			}
@@ -668,24 +687,10 @@ public final class GomuFx {
 			float yaw = p.getYRot() * Mth.DEG_TO_RAD;
 			Vec3 right = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
 			if (g.gear == GomuAbilities.SECOND) {
-				double gt = now - g.since;
-				if (gt < GomuAbilities.G2_TRANSFORM) {
-					secondTransform(mc, p, gt, self);
-					continue;
-				}
-				// Gear Second : le corps fume sans arrêt (vapeur rose qui monte de partout, plus épaisse au torse)
-				for (int i = 0; i < 3; i++) {
-					double y = self ? 0.2 + RNG.nextDouble() * 0.7 : 0.2 + RNG.nextDouble() * 1.5;
-					Vec3 at = pos.add(right.scale((RNG.nextDouble() - 0.5) * 0.75)).add(rv(0.3)).add(0, y, 0);
-					spr(SMOKE, false, at, new Vec3(0, 0.045 + RNG.nextDouble() * 0.03, 0).add(rv(0.025)), 0.16F, self ? 0.4F : 0.7F, 0xFFE4EA,
-							0xFFFFFF, 14 + RNG.nextInt(10), self ? 0.25F : 0.48F, -0.0012F);
-				}
-				if (!self && (long) gt % 9 == 0) {
-					for (int side = -1; side <= 1; side += 2) {
-						Vec3 at = pos.add(right.scale(side * 0.35)).add(0, 1.35, 0);
-						spr(SMOKE, false, at, right.scale(side * 0.03).add(0, 0.05, 0), 0.2F, 0.85F, 0xFFD8E2, 0xFFFFFF, 18, 0.5F, -0.001F);
-					}
-				}
+				// Gear Second : vapeur blanche du corps animé, passage, souffle, caméra (Gear2Fx)
+				float fade = g.endAt < 0 ? 1.0F : 1.0F - sm((float) (now - g.endAt) / 40.0F);
+				minepiece.noah.client.gomu.gear2.Gear2Fx.tick(mc, level, p, now - g.since, fade, p == mc.getCameraEntity(), self);
+				tracked.add(en.getKey());
 			} else if (g.gear == GomuAbilities.FOURTH && now % 2 == 0 && !self) {
 				for (int side = -1; side <= 1; side += 2) {
 					Vec3 at = pos.add(right.scale(side * 0.45)).add(0, 1.45, 0).add(rv(0.2));
@@ -694,82 +699,7 @@ public final class GomuFx {
 				}
 			}
 		}
-	}
-
-	/**
-	 * Passage en Gear Second (vu de tous) : les jambes pompent (jets de vapeur rose à chaque pompe, anneau d'air au sol,
-	 * filets de vapeur entre deux pompes), puis grande bouffée qui jaillit de tout le corps (nuage, anneaux, lignes de
-	 * vitesse). Pour le joueur lui-même à la 1re personne : vapeur devant la vue, tremblements, caméra qui s'accroupit.
-	 */
-	private static void secondTransform(Minecraft mc, Player p, double gt, boolean self) {
-		Vec3 pos = p.position();
-		float by = p.yBodyRot * Mth.DEG_TO_RAD;
-		Vec3 right = new Vec3(-Mth.cos(by), 0, -Mth.sin(by)), fwd = new Vec3(-Mth.sin(by), 0, Mth.cos(by));
-		Vec3 up = new Vec3(0, 1, 0);
-		// accroupi, genoux écartés : la vapeur sort des deux cuisses, de part et d'autre
-		Vec3[] legs = {pos.add(right.scale(0.3)).add(fwd.scale(0.1)).add(0, 0.3, 0), pos.subtract(right.scale(0.3)).add(fwd.scale(0.1)).add(0, 0.3, 0)};
-		if (self) {
-			// 1re personne : la vapeur monte devant la vue, depuis le bas de l'écran
-			Vec3 eye = p.getEyePosition();
-			Vec3 look = new Vec3(-Mth.sin(p.getYRot() * Mth.DEG_TO_RAD), 0, Mth.cos(p.getYRot() * Mth.DEG_TO_RAD));
-			Vec3 lr = new Vec3(-look.z, 0, look.x);
-			legs = new Vec3[] {eye.add(look.scale(1.3)).add(lr.scale(0.8)).add(0, -1.35, 0), eye.add(look.scale(1.3)).add(lr.scale(-0.8)).add(0, -1.35, 0)};
-		}
-		long t = Math.round(gt);
-		if (t >= GomuAbilities.G2_CROUCH && t < GomuAbilities.G2_BURST) {
-			// entre deux pompes : filets de vapeur, de plus en plus nombreux
-			int n = self ? (t % 2 == 0 ? 1 : 0) : 1 + (int) ((t - GomuAbilities.G2_CROUCH) / 8);
-			for (int i = 0; i < n; i++) {
-				Vec3 at = legs[RNG.nextInt(2)].add(rv(0.25));
-				spr(SMOKE, false, at, new Vec3(0, 0.045, 0).add(rv(0.03)), 0.1F, self ? 0.35F : 0.5F, 0xFFC4D2, 0xFFF6F8, 12 + RNG.nextInt(8),
-						self ? 0.35F : 0.5F, -0.0015F);
-			}
-		}
-		for (int i = 0; i < GomuAbilities.G2_PUMPS.length; i++) {
-			if (t != GomuAbilities.G2_PUMPS[i]) {
-				continue;
-			}
-			// pompe : les jambes chassent la vapeur par jets, un anneau d'air file au ras du sol
-			for (Vec3 leg : legs) {
-				for (int k = 0; k < (self ? 3 : 9 + 2 * i); k++) {
-					double ang = RNG.nextDouble() * Mth.TWO_PI;
-					Vec3 out = right.scale(Math.cos(ang)).add(fwd.scale(Math.sin(ang)));
-					Vec3 v = out.scale(0.08 + RNG.nextDouble() * 0.12).add(0, 0.06 + RNG.nextDouble() * 0.08, 0);
-					spr(SMOKE, false, leg.add(out.scale(0.12)), v, 0.15F, self ? 0.45F : 0.75F + 0.08F * i, 0xFFC6D4, 0xFFFFFF,
-							(self ? 10 : 14) + RNG.nextInt(8), self ? 0.32F : 0.62F, -0.002F);
-				}
-			}
-			if (!self) {
-				spr(RING, false, pos.add(0, 0.06, 0), Vec3.ZERO, 0.3F, 1.7F + 0.35F * i, 0xFFE4EA, 0xFFFFFF, 8, 0.55F, 0, up);
-			} else {
-				GomuCamera.shake(0.7F + 0.25F * i, 5);
-			}
-		}
-		if (t == GomuAbilities.G2_BURST) {
-			// la pression sort d'un coup : nuage de vapeur tout autour du corps
-			Vec3 c = self ? p.getEyePosition().add(0, -0.6, 0) : pos.add(0, 0.9, 0);
-			for (int k = 0; k < (self ? 24 : 44); k++) {
-				double ang = RNG.nextDouble() * Mth.TWO_PI;
-				Vec3 out = right.scale(Math.cos(ang)).add(fwd.scale(Math.sin(ang)));
-				// à la 1re personne, la vapeur part tout autour, à distance de la vue (elle ne la bouche pas)
-				Vec3 at = c.add(out.scale(self ? 1.6 : 0.3)).add(0, (RNG.nextDouble() - 0.5) * 1.4, 0);
-				Vec3 v = out.scale(0.16 + RNG.nextDouble() * 0.2).add(0, 0.02 + RNG.nextDouble() * 0.06, 0);
-				spr(SMOKE, false, at, v, 0.3F, 1.15F, 0xFFEAF0, 0xFFFFFF, 13 + RNG.nextInt(9), self ? 0.4F : 0.55F, -0.0015F);
-			}
-			if (!self) {
-				spr(RING, false, pos.add(0, 0.9, 0), Vec3.ZERO, 0.5F, 4.6F, 0xFFE8EE, 0xFFFFFF, 10, 0.8F, 0, up);
-				spr(RING, false, pos.add(0, 0.08, 0), Vec3.ZERO, 0.4F, 3.6F, 0xFFFFFF, 0xFFFFFF, 9, 0.6F, 0, up);
-				for (int k = 0; k < 14; k++) {
-					double ang = (k + RNG.nextDouble() * 0.5) / 14 * Mth.TWO_PI;
-					Vec3 out = right.scale(Math.cos(ang)).add(fwd.scale(Math.sin(ang)));
-					Vec3 a = pos.add(0, 0.4 + RNG.nextDouble() * 1.2, 0).add(out.scale(0.6));
-					streak(a, a.add(out.scale(0.8 + RNG.nextDouble() * 0.6)), out.scale(0.2), 0.04F, 4, 0.9F);
-				}
-			} else {
-				GomuCamera.shake(2.2F, 12);
-				GomuCamera.kick(1.5F);
-			}
-		}
+		minepiece.noah.client.gomu.gear2.Gear2Fx.retain(tracked);
 	}
 
 	static Vec3 rotateAround(Vec3 v, Vec3 axis, double ang) {
@@ -780,7 +710,7 @@ public final class GomuFx {
 	/** Teinte des bras selon le Gear (multipliée à la peau) : rougie en Gear Second, rouge sombre en Gear Fourth. */
 	static int armTint(int gear) {
 		return switch (gear) {
-			case GomuAbilities.SECOND -> 0xFFB4C2;
+			case GomuAbilities.SECOND -> 0xFFDCE2;
 			case GomuAbilities.FOURTH -> 0x8A2028;
 			default -> 0xFFFFFF;
 		};

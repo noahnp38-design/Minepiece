@@ -116,6 +116,14 @@ public final class ModParticles {
 	/** Grosse fumée noire en lobes qui gonfle et monte lentement (aura de ténèbres autour du corps et au-dessus). */
 	public static final SimpleParticleType YAMI_SMOKE = register("yami_smoke");
 
+	// ---- Gomu Gomu no Mi, Gear Second
+	/** Vapeur blanche qui sort du corps, monte en volutes, gonfle et se dissipe (vitesse = élan de départ). */
+	public static final SimpleParticleType GEAR2_STEAM = register("gear2_steam");
+	/** Grosse bouffée de la libération de pression (part vite, gonfle beaucoup, vit plus longtemps). */
+	public static final SimpleParticleType GEAR2_BURST = register("gear2_burst");
+	/** Petite volute légère (avant-bras, vue à la 1re personne, chaleur de la peau). */
+	public static final SimpleParticleType GEAR2_WISP = register("gear2_wisp");
+
 	// ---- Tori Tori no Mi, modèle Phénix
 	/** Plume lumineuse bleue qui flotte (régénération, envol). */
 	public static final SimpleParticleType PHOENIX_FEATHER = register("phoenix_feather");

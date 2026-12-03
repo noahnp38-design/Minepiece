@@ -63,9 +63,11 @@ import net.minecraft.world.phys.Vec3;
  *               en plus vite vers le point d'accroche ; il garde une partie de son élan quand les mains lâchent. Pas de
  *               bloc valide : la technique est annulée (pas de recharge).
  * Réglages : GomuConfig (config/minepiece-gomu.json).
- * B : Gear Second (et retour à la forme de base). Transformation animée de 2 s : accroupi, un poing au sol, les jambes
- *     pompent le sang comme des pistons (4 pompes, jets de vapeur, la peau rougit des jambes jusqu'au torse), puis grande
- *     bouffée de vapeur et le joueur se relève, fumant. Gears 3 et 4 : pas encore actifs (GEARS_ENABLED).
+ * B : Gear Second (et retour à la forme de base). Passage animé de 2 s, vu de tous : la pose de Luffy (jambes écartées,
+ *     genoux pliés, torse penché, poing droit contre le sol, main gauche sur le genou, tête baissée), les jambes pompent,
+ *     la peau s'échauffe, la pression monte puis se libère (onde de pression au sol, grande bouffée de vapeur blanche), il
+ *     relève la tête et se redresse, fumant. Sons : cœur qui accélère, montée en pression, vapeur, onde de choc.
+ *     Gears 3 et 4 : pas encore actifs (GEARS_ENABLED).
  * Passif : corps en caoutchouc, insensible aux chutes et à la foudre.
  * Haki de l'Armement (touche J) : bras noirs (peau durcie de BusoVisual), dégâts x 1,25 (x 1,15 de plus avec le Haki des
  * Rois) et éclats noirs aux impacts.
@@ -80,12 +82,17 @@ public final class GomuAbilities {
 	public static final boolean GEARS_ENABLED = false;
 	public static final int BASE = 0, SECOND = 1, THIRD = 2, FOURTH = 3;
 	/**
-	 * Transformation en Gear Second (ticks depuis l'appui sur B), partagée avec le client (pose, peau, vapeur, caméra) :
-	 * accroupi jusqu'à G2_CROUCH, pompes aux instants G2_PUMPS, explosion de vapeur à G2_BURST, relevé jusqu'à G2_TRANSFORM.
+	 * Passage en Gear Second (ticks depuis l'appui sur B, 2 s), partagé avec le client (pose, peau, vapeur, caméra) :
+	 *  phase 1 (0 - G2_POSE)            : il prend la pose, poussière à ses pieds ;
+	 *  phase 2 (G2_POSE - G2_PRESSURE)  : les jambes pompent (G2_PUMPS), le corps chauffe, la vapeur apparaît ;
+	 *  phase 3 (G2_PRESSURE - G2_RISE)  : la pression monte puis se libère à G2_RELEASE (onde au sol, grande bouffée) ;
+	 *  phase 4 (G2_RISE - G2_TRANSFORM) : il relève la tête et se redresse ; le Gear Second est actif.
 	 * Pendant ce temps le joueur reste sur place et ne peut pas lancer de technique.
 	 */
-	public static final int G2_CROUCH = 7, G2_BURST = 29, G2_TRANSFORM = 40;
-	public static final int[] G2_PUMPS = {10, 15, 20, 25};
+	public static final int G2_POSE = 10, G2_PRESSURE = 26, G2_RELEASE = 27, G2_RISE = 34, G2_TRANSFORM = 40;
+	public static final int[] G2_PUMPS = {12, 16, 20, 24};
+	/** Battements de cœur du passage : de plus en plus rapprochés. */
+	static final int[] G2_HEARTS = {0, 8, 14, 19, 23, 26};
 	public static final String[] GEAR_NAMES = {"Base", "Gear Second", "Gear Third", "Gear Fourth"};
 
 	/** Noms des techniques selon le Gear (ligne) et la touche W / X / C / V (colonne). */
@@ -119,7 +126,6 @@ public final class GomuAbilities {
 	private static final DustParticleOptions HAKI_BLACK = new DustParticleOptions(0x120C16, 1.4F);
 	private static final DustParticleOptions HAKI_VIOLET = new DustParticleOptions(0x7A4ADC, 1.1F);
 	private static final DustParticleOptions HAKI_RED = new DustParticleOptions(0xC0122E, 1.2F);
-	private static final DustParticleOptions STEAM_PINK = new DustParticleOptions(0xFFC0D0, 1.6F);
 
 	/** Technique en cours (une seule à la fois), par joueur. */
 	private static final Map<UUID, Act> ACTIVE = new HashMap<>();
@@ -252,9 +258,7 @@ public final class GomuAbilities {
 				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 12, 1, false, false, false));
 				p.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 12, 0, false, false, false));
 				p.causeFoodExhaustion(0.05F);   // le sang pompé à toute vitesse : ça creuse
-				if (age % 3 == 0) {
-					othersParticles(level, p, STEAM_PINK, p.position().add(0, 1.0, 0), 1, 0.3, 0.5, 0.3, 0.0);
-				}
+				// (la vapeur blanche est dessinée par chaque client, à partir du corps animé)
 				if (p.getFoodData().getFoodLevel() <= 2) {
 					p.sendSystemMessage(Component.literal("§cGear Second : tu as trop faim, ton corps relâche la pression"), true);
 					return false;
@@ -279,31 +283,39 @@ public final class GomuAbilities {
 	}
 
 	/**
-	 * Transformation en Gear Second, tick par tick : le joueur reste accroupi sur place ; à chaque pompe, battement sourd,
-	 * piston et sifflement de vapeur (jets roses sortant des jambes) ; à G2_BURST, grande bouffée de vapeur et cri.
+	 * Passage en Gear Second, tick par tick (sons entendus de tous ; la pose, la peau et la vapeur sont dessinées par
+	 * chaque client à partir du même temps) : battements de cœur qui accélèrent, coups sourds de la pression qui monte,
+	 * sifflements de vapeur, puis à G2_RELEASE l'onde de choc et le souffle de la vapeur libérée.
+	 * (Le joueur reste sur place : ses touches de déplacement sont bloquées chez lui, voir client GomuInputMixin.)
 	 */
 	private static void transformSecond(ServerLevel level, ServerPlayer p, int age) {
-		// (le joueur reste sur place : ses touches de déplacement sont bloquées chez lui, voir client GomuInputMixin)
 		Vec3 c = p.position();
 		if (age == 0) {
-			sound(level, c, SoundEvents.ARMOR_EQUIP_LEATHER, 1.0F, 0.8F);
-			sound(level, c, SoundEvents.PLAYER_BREATH, 1.0F, 0.9F);
+			sound(level, c, SoundEvents.ARMOR_EQUIP_LEATHER, 0.8F, 0.75F);
+		}
+		for (int i = 0; i < G2_HEARTS.length; i++) {
+			if (age == G2_HEARTS[i]) {
+				sound(level, c, SoundEvents.WARDEN_HEARTBEAT, 1.1F + 0.18F * i, 0.9F + 0.09F * i);
+			}
+		}
+		if (age == 11 || age == 17 || age == 22) {
+			int k = age == 11 ? 0 : age == 17 ? 1 : 2;   // la pression monte : coups sourds de plus en plus aigus
+			sound(level, c, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.55F + 0.15F * k, 0.55F + 0.15F * k);
 		}
 		for (int i = 0; i < G2_PUMPS.length; i++) {
 			if (age == G2_PUMPS[i]) {
-				sound(level, c, SoundEvents.WARDEN_HEARTBEAT, 1.8F, 1.15F + 0.12F * i);
-				sound(level, c, SoundEvents.PISTON_EXTEND, 0.45F, 1.7F + 0.08F * i);
-				sound(level, c, SoundEvents.FIRE_EXTINGUISH, 0.25F + 0.1F * i, 1.9F);
-				othersParticles(level, p, STEAM_PINK, c.add(0, 0.35, 0), 6 + 3 * i, 0.35, 0.2, 0.35, 0.0);
+				sound(level, c, SoundEvents.PISTON_EXTEND, 0.22F, 1.55F + 0.08F * i);
 			}
 		}
-		if (age == G2_BURST) {
-			sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.5F, 0.85F);
-			sound(level, c, SoundEvents.LAVA_EXTINGUISH, 1.0F, 1.2F);
-			sound(level, c, SoundEvents.PISTON_EXTEND, 0.8F, 0.9F);
-			othersParticles(level, p, STEAM_PINK, c.add(0, 1.0, 0), 30, 0.6, 0.8, 0.6, 0.0);
-			othersParticles(level, p, ParticleTypes.CLOUD, c.add(0, 0.8, 0), 12, 0.5, 0.6, 0.5, 0.08);
-			p.sendSystemMessage(Component.literal("§d§lGear Second !"), true);
+		if (age == 20 || age == 24) {
+			sound(level, c, SoundEvents.FIRE_EXTINGUISH, age == 20 ? 0.3F : 0.5F, 1.75F);   // vapeur sous pression
+		}
+		if (age == G2_RELEASE) {
+			sound(level, c, SoundEvents.WIND_CHARGE_BURST, 1.3F, 0.75F);
+			sound(level, c, SoundEvents.GENERIC_EXPLODE, 0.45F, 1.6F);
+			sound(level, c, SoundEvents.LAVA_EXTINGUISH, 1.0F, 0.9F);
+			sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.3F, 0.75F);
+			p.sendSystemMessage(Component.literal("§f§lGear Second !"), true);
 		}
 	}
 

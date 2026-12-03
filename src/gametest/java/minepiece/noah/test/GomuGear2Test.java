@@ -2,9 +2,12 @@ package minepiece.noah.test;
 
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.Map;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.InputConstants;
 import minepiece.noah.ability.FruitAbilities;
 import minepiece.noah.ability.gomu.GomuAbilities;
@@ -14,6 +17,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -95,37 +104,67 @@ public class GomuGear2Test implements FabricClientGameTest {
 			server.runCommand("effect give @a resistance infinite 4 true");
 			TestCamera.hideHud = true;
 
-			// ---- passage en Gear Second, quatre angles
-			passage(ctx, "1_passage_trois_quarts", () -> side(ctx, cx - 3.4, cy + 1.7, cz + 3.4, cx, cy + 0.75, cz));
-			passage(ctx, "2_passage_face", () -> side(ctx, cx + 0.6, cy + 1.3, cz + 4.6, cx, cy + 0.8, cz));
-			passage(ctx, "3_passage_dos", () -> vanilla(ctx, CameraType.THIRD_PERSON_BACK));
+			// ---- passage en Gear Second : trois-quarts, profil (côté du poing au sol), face, dos, 1re personne
+			passage(ctx, "1_passage_trois_quarts", () -> side(ctx, cx - 3.2, cy + 1.5, cz + 3.4, cx, cy + 0.7, cz));
+			passage(ctx, "2_passage_profil", () -> side(ctx, cx - 4.4, cy + 1.0, cz - 0.4, cx, cy + 0.6, cz - 0.4));
+			passage(ctx, "3_passage_face", () -> side(ctx, cx + 0.4, cy + 1.2, cz + 4.4, cx, cy + 0.7, cz));
+			passage(ctx, "4_passage_dos", () -> vanilla(ctx, CameraType.THIRD_PERSON_BACK));
 			TestCamera.hideHud = false;
-			passage(ctx, "4_passage_1re_personne", () -> vanilla(ctx, CameraType.FIRST_PERSON));
+			passage(ctx, "5_passage_1re_personne", () -> vanilla(ctx, CameraType.FIRST_PERSON));
+			// ---- Gear Second actif à la 1re personne : bras rosés, volutes autour de l'avant-bras, viseur dégagé
+			place();
+			server.runOnServer(s -> player(s).teleportTo((ServerLevel) player(s).level(), cx, cy, cz, java.util.Set.of(), 0.0F, 18.0F, true));
+			ctx.waitTicks(6);
+			freeze(ctx);
+			film(ctx, "6_actif_1re_personne", 40);
+			unfreeze(ctx);
 			TestCamera.hideHud = true;
 
-			// ---- Jet Pistol en Gear Second (de côté), puis retour à la forme de base
+			// ---- Gear Second actif, en pleine course : la vapeur se détache et laisse une traînée
+			side(ctx, cx + 7.0, cy + 2.2, cz + 9.0, cx, cy + 1.0, cz + 9.0);
+			place();
+			ctx.waitTicks(6);
+			freeze(ctx);
+			for (int i = 0; i < 44; i++) {
+				final double z = cz + i * 0.42;
+				server.runOnServer(s -> {
+					ServerPlayer p = player(s);
+					p.setSprinting(true);
+					p.teleportTo((ServerLevel) p.level(), cx, cy, z, java.util.Set.of(), 0.0F, 0.0F, true);
+				});
+				film(ctx, "7_actif_course", 1);
+			}
+			unfreeze(ctx);
+			report("course");
+
+			// ---- Jet Pistol en Gear Second (de côté) : bras élastique, vapeur jusqu'au poing
 			targets(10.0);
 			side(ctx, cx + 6.5, cy + 2.2, cz + 3.5, cx, cy + 1.3, cz + 5.0);
 			server.runOnServer(s -> FruitAbilities.resetCooldowns(player(s)));
 			place();
 			ctx.waitTicks(6);
 			freeze(ctx);
-			film(ctx, "5_jet_pistol", 2);
+			film(ctx, "8_jet_pistol", 2);
 			ctx.getInput().pressKey(InputConstants.KEY_Z);
 			ctx.waitTicks(3);
-			film(ctx, "5_jet_pistol", 26);
+			film(ctx, "8_jet_pistol", 26);
 			unfreeze(ctx);
 			report("jet_pistol");
-			side(ctx, cx - 3.4, cy + 1.7, cz + 3.4, cx, cy + 0.75, cz);
+
+			// ---- désactivation : la peau et la vapeur s'estompent doucement
+			side(ctx, cx - 3.2, cy + 1.5, cz + 3.4, cx, cy + 0.7, cz);
 			place();
 			ctx.waitTicks(6);
 			freeze(ctx);
-			film(ctx, "6_retour_base", 4);
+			film(ctx, "9_desactivation", 4);
 			ctx.getInput().pressKey(InputConstants.KEY_B);
 			ctx.waitTicks(3);
-			film(ctx, "6_retour_base", 26);
+			film(ctx, "9_desactivation", 50);
 			unfreeze(ctx);
-			report("retour_base");
+			report("desactivation");
+
+			// ---- un AUTRE joueur (peau Alex, bras fins) passe en Gear Second sous les yeux du joueur : rendu distant
+			otherPlayer(ctx);
 			TestCamera.active = false;
 			TestCamera.hideHud = false;
 			for (Map.Entry<String, Integer> e : FRAMES.entrySet()) {
@@ -163,6 +202,59 @@ public class GomuGear2Test implements FabricClientGameTest {
 		film(ctx, video, 40);
 		unfreeze(ctx);
 		report(video);
+	}
+
+	// ================================================================== autre joueur
+
+	/**
+	 * Un faux joueur du serveur (peau Alex : bras fins), envoyé au client comme un vrai joueur, passe en Gear Second devant la
+	 * caméra : tout ce que voit le joueur vient des paquets du serveur, comme en multijoueur.
+	 */
+	private static void otherPlayer(ClientGameTestContext ctx) {
+		UUID alex = ctx.computeOnClient(mc -> alexId());
+		FakePlayer[] fake = new FakePlayer[1];
+		server.runOnServer(s -> {
+			ServerPlayer real = player(s);
+			ServerLevel level = (ServerLevel) real.level();
+			FakePlayer f = FakePlayer.get(level, new GameProfile(alex, "Alex"));
+			f.setAttached(ModAttachments.FRUIT, minepiece.noah.data.DevilFruit.GOMU_GOMU_NO_MI);
+			f.setPos(cx + 3.0, cy, cz + 3.0);
+			f.setYRot(180.0F);
+			f.setYHeadRot(180.0F);
+			f.yHeadRotO = 180.0F;
+			f.yRotO = 180.0F;
+			f.yBodyRot = 180.0F;
+			f.yBodyRotO = 180.0F;
+			real.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(f)));
+			level.addNewPlayer(f);
+			fake[0] = f;
+		});
+		ctx.waitTicks(20);
+		side(ctx, cx - 1.8, cy + 1.6, cz - 0.6, cx + 3.0, cy + 0.7, cz + 3.0);
+		freeze(ctx);
+		film(ctx, "10_autre_joueur", 3);
+		server.runOnServer(s -> GomuAbilities.setGear((ServerLevel) fake[0].level(), fake[0], GomuAbilities.SECOND));
+		ctx.waitTicks(3);
+		film(ctx, "10_autre_joueur", 56);
+		unfreeze(ctx);
+		server.runOnServer(s -> {
+			ServerPlayer real = player(s);
+			((ServerLevel) fake[0].level()).removePlayerImmediately(fake[0], Entity.RemovalReason.DISCARDED);
+			real.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(fake[0].getUUID())));
+		});
+		ctx.waitTicks(5);
+	}
+
+	/** Identifiant dont la peau par défaut est Alex (bras fins). */
+	private static UUID alexId() {
+		for (int i = 0; i < 20000; i++) {
+			UUID u = UUID.nameUUIDFromBytes(("minepiece-gear2-test-" + i).getBytes());
+			PlayerSkin skin = DefaultPlayerSkin.get(u);
+			if (skin.body().texturePath().getPath().endsWith("/alex.png") && skin.model() == PlayerModelType.SLIM) {
+				return u;
+			}
+		}
+		return UUID.randomUUID();
 	}
 
 	// ================================================================== tournage

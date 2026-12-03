@@ -104,6 +104,16 @@ public final class GomuConfig {
 	public double bounceIntensity = 1.0;
 	/** Affinement maximal d'un bras très long (0.3 : 30 % plus fin au milieu). */
 	public double armThinning = 0.3;
+	/**
+	 * Gear Second (chaque client) : inclinaison de la vue vers le sol pendant le passage (degrés ; 0 : aucune), descente de
+	 * la vue (blocs), tremblement à la libération de pression. Image seulement : la visée ne bouge jamais.
+	 */
+	public double gear2CameraTilt = 10.0;
+	public double gear2CameraDip = 0.3;
+	public boolean gear2CameraShake = true;
+	/** Quantité de vapeur du Gear Second (1 : normale ; 0 : aucune), et part vue à la 1re personne (autour des avant-bras). */
+	public double gear2Steam = 1.0;
+	public double gear2SteamFirstPerson = 0.6;
 
 	public int configVersion = 1;
 
@@ -184,6 +194,10 @@ public final class GomuConfig {
 		curvature = clamp(curvature, 0, 2);
 		bounceIntensity = clamp(bounceIntensity, 0, 2);
 		armThinning = clamp(armThinning, 0, 0.6);
+		gear2CameraTilt = clamp(gear2CameraTilt, 0, 30);
+		gear2CameraDip = clamp(gear2CameraDip, 0, 1);
+		gear2Steam = clamp(gear2Steam, 0, 3);
+		gear2SteamFirstPerson = clamp(gear2SteamFirstPerson, 0, 1);
 	}
 
 	/** Les 4 durées d'une technique, rangées dans un entier (un octet chacune) pour le paquet envoyé aux clients. */

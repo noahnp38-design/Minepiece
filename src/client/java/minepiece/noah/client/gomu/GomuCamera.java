@@ -19,8 +19,8 @@ public final class GomuCamera {
 	/** Élargissement du champ de vision (0..1) et sa valeur au tick précédent. */
 	private static float fov, fovO;
 	private static boolean fovWanted;
-	/** La vue descend (blocs) : le joueur s'accroupit pour passer en Gear Second ; valeur au tick précédent. */
-	private static float dip, dipO, dipTarget;
+	/** Gear Second : la vue descend (blocs) et s'incline vers le sol (degrés) pendant le passage ; valeurs au tick précédent. */
+	private static float dip, dipO, dipTarget, tilt, tiltO, tiltTarget;
 	private static long tick;
 
 	private GomuCamera() {}
@@ -51,9 +51,10 @@ public final class GomuCamera {
 		fovWanted = on;
 	}
 
-	/** Descente voulue de la vue (blocs), suivie en douceur. */
-	public static void dip(float target) {
-		dipTarget = target;
+	/** Passage en Gear Second : descente (blocs) et inclinaison vers le sol (degrés) voulues, suivies en douceur. */
+	public static void gear2(float dipBlocks, float tiltDegrees) {
+		dipTarget = dipBlocks;
+		tiltTarget = tiltDegrees;
 	}
 
 	public static float dip(float partial, boolean firstPerson) {
@@ -62,6 +63,7 @@ public final class GomuCamera {
 
 	public static void clear() {
 		dip = dipO = dipTarget = 0;
+		tilt = tiltO = tiltTarget = 0;
 		shakeLeft = 0;
 		kick = kickO = 0;
 		fov = fovO = 0;
@@ -71,9 +73,14 @@ public final class GomuCamera {
 	public static void tick(Minecraft mc) {
 		tick++;
 		dipO = dip;
-		dip = Mth.lerp(0.45F, dip, dipTarget);
+		dip = Mth.lerp(0.4F, dip, dipTarget);
 		if (Math.abs(dip) < 0.002F) {
 			dip = 0;
+		}
+		tiltO = tilt;
+		tilt = Mth.lerp(0.3F, tilt, tiltTarget);
+		if (Math.abs(tilt) < 0.01F) {
+			tilt = 0;
 		}
 		kickO = kick;
 		kick *= 0.55F;
@@ -93,7 +100,8 @@ public final class GomuCamera {
 
 	/** Tourne la caméra (image seulement) : tremblement et recul. */
 	public static void apply(Quaternionf rotation, float partial) {
-		float pitch = -Mth.lerp(partial, kickO, kick);
+		// (dans ce repère, un angle positif relève la vue : l'inclinaison vers le sol est donc soustraite)
+		float pitch = -Mth.lerp(partial, kickO, kick) - Mth.lerp(partial, tiltO, tilt);
 		float yaw = 0;
 		if (shakeLeft > 0) {
 			float fade = (shakeLeft - partial) / shakeTotal;
