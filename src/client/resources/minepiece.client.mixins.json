@@ -30,6 +30,7 @@
 		"FirstPersonBukiMixin",
 		"FirstPersonGomuMixin",
 		"CameraGomuMixin",
+		"GomuInputMixin",
 		"MochiFovMixin",
 		"SukeGhostMixin",
 		"SukeHandMixin",

@@ -19,6 +19,8 @@ public final class GomuCamera {
 	/** Élargissement du champ de vision (0..1) et sa valeur au tick précédent. */
 	private static float fov, fovO;
 	private static boolean fovWanted;
+	/** La vue descend (blocs) : le joueur s'accroupit pour passer en Gear Second ; valeur au tick précédent. */
+	private static float dip, dipO, dipTarget;
 	private static long tick;
 
 	private GomuCamera() {}
@@ -49,7 +51,17 @@ public final class GomuCamera {
 		fovWanted = on;
 	}
 
+	/** Descente voulue de la vue (blocs), suivie en douceur. */
+	public static void dip(float target) {
+		dipTarget = target;
+	}
+
+	public static float dip(float partial, boolean firstPerson) {
+		return firstPerson ? Mth.lerp(partial, dipO, dip) : 0;
+	}
+
 	public static void clear() {
+		dip = dipO = dipTarget = 0;
 		shakeLeft = 0;
 		kick = kickO = 0;
 		fov = fovO = 0;
@@ -58,6 +70,11 @@ public final class GomuCamera {
 
 	public static void tick(Minecraft mc) {
 		tick++;
+		dipO = dip;
+		dip = Mth.lerp(0.45F, dip, dipTarget);
+		if (Math.abs(dip) < 0.002F) {
+			dip = 0;
+		}
 		kickO = kick;
 		kick *= 0.55F;
 		if (kick < 0.01F) {

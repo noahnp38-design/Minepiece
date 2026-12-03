@@ -141,7 +141,7 @@ public class GomuVisualTest implements FabricClientGameTest {
 			ctx.waitTicks(30);
 			ctx.getInput().pressKey(InputConstants.KEY_B);
 			ctx.waitTicks(10);
-			server.runOnServer(s -> System.out.println("[GomuTest] gear apres B = " + GomuAbilities.gear(player(s)) + " (attendu 0 : Gears pas encore actifs)"));
+			server.runOnServer(s -> System.out.println("[GomuTest] gear apres B = " + GomuAbilities.gear(player(s)) + " (attendu 1 : Gear Second ; Gears 3 et 4 pas encore actifs)"));
 			ctx.takeScreenshot(TestScreenshotOptions.of("gomu_51_b_gears_bientot"));
 			for (Map.Entry<String, Integer> e : FRAMES.entrySet()) {
 				System.out.println("[GomuTest] video " + e.getKey() + " : " + e.getValue() + " images");

@@ -21,9 +21,20 @@ public abstract class CameraGomuMixin {
 	@Final
 	private Quaternionf rotation;
 
+	@Shadow
+	protected abstract void setPosition(net.minecraft.world.phys.Vec3 pos);
+
+	@Shadow
+	public abstract net.minecraft.world.phys.Vec3 position();
+
 	@Inject(method = "alignWithEntity", at = @At("TAIL"))
 	private void minepiece$gomuShake(float partial, CallbackInfo ci) {
 		GomuCamera.apply(this.rotation, partial);
+		// Gear Second : la vue s'accroupit avec le joueur pendant la transformation (1re personne)
+		float d = GomuCamera.dip(partial, net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson());
+		if (d > 0) {
+			this.setPosition(this.position().subtract(0, d, 0));
+		}
 	}
 
 	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)

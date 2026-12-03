@@ -10,7 +10,9 @@ import net.minecraft.util.Mth;
  * Gomu Gomu no Mi : poses du joueur, appelées à la fin de PlayerModel.setupAnim (mixin/PlayerModelMixin).
  *  - pendant une technique, seuls les bras étirés sont cachés (dessinés dans le monde par arm/ElasticArmRenderer) ; tout
  *    le corps se penche (GomuFx.body), les jambes prennent appui, le torse tourne à chaque coup du Gatling ;
- *  - Gear Second : posture basse, penché en avant, prêt à bondir ;
+ *  - Gear Second : passage animé (accroupi très bas, genoux écartés, les deux mains au sol, tête baissée ; les jambes
+ *    gonflent à chaque pompe, le corps sursaute ; bras écartés quand la vapeur jaillit, puis il se relève),
+ *    ensuite posture basse, penché en avant, prêt à bondir ;
  *  - Gear Fourth (Boundman) : haut du corps gonflé (torse et bras énormes), jambes fléchies, le corps rebondit sans
  *    arrêt sur place.
  */
@@ -24,7 +26,11 @@ public final class GomuPose {
 		if (v.gear() == GomuAbilities.FOURTH) {
 			boundman(m, v);
 		} else if (v.gear() == GomuAbilities.SECOND && v.action() == GomuAbilities.ACT_NONE) {
-			float w = GomuFx.sm(v.gearT() / 6.0F);
+			boolean passing = v.gearT() < GomuAbilities.G2_TRANSFORM;
+			if (passing) {
+				secondTransform(m, v.gearT());
+			}
+			float w = passing ? GomuFx.sm((v.gearT() - GomuAbilities.G2_BURST - 1) / 8.0F) : 1.0F;
 			blend(m.body, 0.32F, 0.0F, 0.0F, w);
 			blend(m.rightLeg, -0.35F, 0.0F, 0.06F, w);
 			blend(m.leftLeg, 0.25F, 0.0F, -0.06F, w);
@@ -80,6 +86,54 @@ public final class GomuPose {
 			}
 			default -> {}
 		}
+	}
+
+	/**
+	 * Passage en Gear Second (t = ticks depuis l'appui sur B), comme à Enies Lobby : il s'accroupit très bas sur ses deux
+	 * pieds, genoux écartés, buste penché en avant entre les genoux, les deux mains posées au sol devant lui, tête baissée
+	 * (les yeux dans l'ombre). À chaque pompe ses jambes gonflent et tout le corps sursaute ; quand la vapeur jaillit il
+	 * écarte les bras, se redresse, relève la tête, puis se relève.
+	 * (Modèle sans genoux : les cuisses partent en avant et vers l'extérieur depuis les hanches, qui suivent le bas du buste.)
+	 */
+	static void secondTransform(HumanoidModel<?> m, float t) {
+		float c = GomuFx.sm(t / GomuAbilities.G2_CROUCH) * (1.0F - GomuFx.sm((t - GomuAbilities.G2_BURST) / 7.0F));
+		float pump = GomuFx.secondPump(t);
+		float burst = GomuFx.sm((t - GomuAbilities.G2_BURST) / 2.0F) * (1.0F - GomuFx.sm((t - GomuAbilities.G2_BURST - 4) / 5.0F));
+		float k = Math.max(c, burst);
+		// buste penché très en avant (il se redresse quand la vapeur jaillit)
+		float lean = Mth.lerp(k, m.body.xRot, 0.9F - 0.6F * burst);
+		m.body.xRot = lean;
+		m.body.yRot = Mth.lerp(k, m.body.yRot, 0.0F);
+		m.body.xScale = 1.0F + 0.05F * pump * c;
+		m.body.zScale = 1.0F + 0.08F * pump * c;
+		// les hanches suivent le bas du buste penché ; tout le corps descend jusqu'à ce que les jambes touchent le sol
+		float legAngle = 0.75F, legLen = 12.0F * Mth.lerp(c, 1.0F, 0.8F);
+		float hipY = 12.0F * Mth.cos(lean) - 12.0F, hipZ = 12.0F * Mth.sin(lean);
+		float sink = c * Math.max(0.0F, 24.0F - 12.0F * Mth.cos(lean) - legLen * Mth.cos(legAngle)) + 0.9F * pump * c;
+		// jambes : cuisses en avant et écartées (genoux ouverts), elles gonflent à chaque pompe
+		blend(m.rightLeg, -legAngle, 0.38F, 0.0F, c);
+		blend(m.leftLeg, -legAngle, -0.38F, 0.0F, c);
+		for (ModelPart leg : new ModelPart[] {m.rightLeg, m.leftLeg}) {
+			leg.yScale = Mth.lerp(c, 1.0F, 0.8F);
+			leg.xScale = 1.0F + 0.24F * pump * c;
+			leg.zScale = 1.0F + 0.24F * pump * c;
+			leg.y += hipY + sink;
+			leg.z += hipZ;
+		}
+		// bras : les deux mains posées au sol devant lui ; écartés quand la vapeur jaillit
+		blend(m.rightArm, -0.28F, 0.0F, 0.2F, c);
+		blend(m.leftArm, -0.28F, 0.0F, -0.2F, c);
+		blend(m.rightArm, -0.5F, 0.0F, 1.25F, burst);
+		blend(m.leftArm, -0.5F, 0.0F, -1.25F, burst);
+		for (ModelPart arm : new ModelPart[] {m.rightArm, m.leftArm}) {
+			arm.yScale = Mth.lerp(c, 1.0F, 1.1F);
+			arm.y += 2.0F * Mth.cos(lean) - 2.0F + sink;
+			arm.z += 2.0F * Mth.sin(lean);
+		}
+		// tête baissée (les yeux dans l'ombre), relevée au cri
+		m.head.xRot = Mth.lerp(c, m.head.xRot, 0.6F) - 0.45F * burst;
+		m.head.y += sink;
+		m.body.y += sink;
 	}
 
 	/** Gear Fourth : Boundman. Torse et bras gonflés, jambes fléchies, rebond permanent. */

@@ -63,7 +63,9 @@ import net.minecraft.world.phys.Vec3;
  *               en plus vite vers le point d'accroche ; il garde une partie de son élan quand les mains lâchent. Pas de
  *               bloc valide : la technique est annulée (pas de recharge).
  * Réglages : GomuConfig (config/minepiece-gomu.json).
- * B (PAS ENCORE ACTIF, voir GEARS_ENABLED) : Gear suivant (base -> Second -> Third -> Fourth -> base).
+ * B : Gear Second (et retour à la forme de base). Transformation animée de 2 s : accroupi, un poing au sol, les jambes
+ *     pompent le sang comme des pistons (4 pompes, jets de vapeur, la peau rougit des jambes jusqu'au torse), puis grande
+ *     bouffée de vapeur et le joueur se relève, fumant. Gears 3 et 4 : pas encore actifs (GEARS_ENABLED).
  * Passif : corps en caoutchouc, insensible aux chutes et à la foudre.
  * Haki de l'Armement (touche J) : bras noirs (peau durcie de BusoVisual), dégâts x 1,25 (x 1,15 de plus avec le Haki des
  * Rois) et éclats noirs aux impacts.
@@ -77,6 +79,13 @@ public final class GomuAbilities {
 	 */
 	public static final boolean GEARS_ENABLED = false;
 	public static final int BASE = 0, SECOND = 1, THIRD = 2, FOURTH = 3;
+	/**
+	 * Transformation en Gear Second (ticks depuis l'appui sur B), partagée avec le client (pose, peau, vapeur, caméra) :
+	 * accroupi jusqu'à G2_CROUCH, pompes aux instants G2_PUMPS, explosion de vapeur à G2_BURST, relevé jusqu'à G2_TRANSFORM.
+	 * Pendant ce temps le joueur reste sur place et ne peut pas lancer de technique.
+	 */
+	public static final int G2_CROUCH = 7, G2_BURST = 29, G2_TRANSFORM = 40;
+	public static final int[] G2_PUMPS = {10, 15, 20, 25};
 	public static final String[] GEAR_NAMES = {"Base", "Gear Second", "Gear Third", "Gear Fourth"};
 
 	/** Noms des techniques selon le Gear (ligne) et la touche W / X / C / V (colonne). */
@@ -236,12 +245,15 @@ public final class GomuAbilities {
 	private static boolean tickGear(ServerLevel level, ServerPlayer p, int gear, long age) {
 		switch (gear) {
 			case SECOND -> {
+				if (age < G2_TRANSFORM) {
+					transformSecond(level, p, (int) age);
+					return true;
+				}
 				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 12, 1, false, false, false));
 				p.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 12, 0, false, false, false));
 				p.causeFoodExhaustion(0.05F);   // le sang pompé à toute vitesse : ça creuse
 				if (age % 3 == 0) {
-					Vec3 c = p.position().add(0, 1.0, 0);
-					level.sendParticles(STEAM_PINK, c.x, c.y, c.z, 1, 0.3, 0.5, 0.3, 0.0);
+					othersParticles(level, p, STEAM_PINK, p.position().add(0, 1.0, 0), 1, 0.3, 0.5, 0.3, 0.0);
 				}
 				if (p.getFoodData().getFoodLevel() <= 2) {
 					p.sendSystemMessage(Component.literal("§cGear Second : tu as trop faim, ton corps relâche la pression"), true);
@@ -266,6 +278,54 @@ public final class GomuAbilities {
 		return true;
 	}
 
+	/**
+	 * Transformation en Gear Second, tick par tick : le joueur reste accroupi sur place ; à chaque pompe, battement sourd,
+	 * piston et sifflement de vapeur (jets roses sortant des jambes) ; à G2_BURST, grande bouffée de vapeur et cri.
+	 */
+	private static void transformSecond(ServerLevel level, ServerPlayer p, int age) {
+		// (le joueur reste sur place : ses touches de déplacement sont bloquées chez lui, voir client GomuInputMixin)
+		Vec3 c = p.position();
+		if (age == 0) {
+			sound(level, c, SoundEvents.ARMOR_EQUIP_LEATHER, 1.0F, 0.8F);
+			sound(level, c, SoundEvents.PLAYER_BREATH, 1.0F, 0.9F);
+		}
+		for (int i = 0; i < G2_PUMPS.length; i++) {
+			if (age == G2_PUMPS[i]) {
+				sound(level, c, SoundEvents.WARDEN_HEARTBEAT, 1.8F, 1.15F + 0.12F * i);
+				sound(level, c, SoundEvents.PISTON_EXTEND, 0.45F, 1.7F + 0.08F * i);
+				sound(level, c, SoundEvents.FIRE_EXTINGUISH, 0.25F + 0.1F * i, 1.9F);
+				othersParticles(level, p, STEAM_PINK, c.add(0, 0.35, 0), 6 + 3 * i, 0.35, 0.2, 0.35, 0.0);
+			}
+		}
+		if (age == G2_BURST) {
+			sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.5F, 0.85F);
+			sound(level, c, SoundEvents.LAVA_EXTINGUISH, 1.0F, 1.2F);
+			sound(level, c, SoundEvents.PISTON_EXTEND, 0.8F, 0.9F);
+			othersParticles(level, p, STEAM_PINK, c.add(0, 1.0, 0), 30, 0.6, 0.8, 0.6, 0.0);
+			othersParticles(level, p, ParticleTypes.CLOUD, c.add(0, 0.8, 0), 12, 0.5, 0.6, 0.5, 0.08);
+			p.sendSystemMessage(Component.literal("§d§lGear Second !"), true);
+		}
+	}
+
+	/**
+	 * Particules vues des AUTRES joueurs seulement : collées au corps, elles boucheraient la vue de celui qui se transforme
+	 * (sa vapeur à lui est dessinée par son client, devant et autour de sa vue).
+	 */
+	static void othersParticles(ServerLevel level, ServerPlayer p, net.minecraft.core.particles.ParticleOptions o, Vec3 at, int n, double dx, double dy,
+			double dz, double speed) {
+		for (ServerPlayer sp : level.players()) {
+			if (sp != p) {
+				level.sendParticles(sp, o, false, false, at.x, at.y, at.z, n, dx, dy, dz, speed);
+			}
+		}
+	}
+
+	/** Le joueur est-il en train de passer en Gear Second (accroupi, il pompe) ? */
+	public static boolean transforming(ServerPlayer p) {
+		Gear g = GEARS.get(p.getUUID());
+		return g != null && g.gear() == SECOND && p.level().getGameTime() - g.since() < G2_TRANSFORM;
+	}
+
 	/** Fin du Gear Fourth : le corps se dégonfle, épuisé (lenteur, faiblesse), plus de Gear Fourth pendant un moment. */
 	private static void exhaust(ServerLevel level, ServerPlayer p) {
 		p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, G4_TIRED, 2, false, true, true));
@@ -284,15 +344,16 @@ public final class GomuAbilities {
 		if (!isGomu(p) || !(p.level() instanceof ServerLevel level) || !p.isAlive() || p.isSpectator()) {
 			return;
 		}
-		if (!GEARS_ENABLED) {
-			p.sendSystemMessage(Component.literal("§7Les Gears du Gomu Gomu no Mi arrivent bientôt."), true);
-			return;
-		}
 		if (DemonCurse.isSuppressed(p)) {
 			p.sendSystemMessage(Component.literal("Ton fruit est scellé : pas de Gear."), true);
 			return;
 		}
 		if (ACTIVE.containsKey(p.getUUID())) {
+			return;
+		}
+		if (!GEARS_ENABLED) {
+			// seul le Gear Second est prêt : B passe de la forme de base au Gear Second, et inversement
+			setGear(level, p, gear(p) == BASE ? SECOND : BASE);
 			return;
 		}
 		int next = (gear(p) + 1) % 4;
@@ -316,12 +377,7 @@ public final class GomuAbilities {
 		sendGear(level, p, next, true);
 		Vec3 c = p.position().add(0, 1.0, 0);
 		switch (next) {
-			case SECOND -> {
-				sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.0F, 1.4F);
-				sound(level, c, SoundEvents.PISTON_EXTEND, 0.8F, 1.6F);
-				level.sendParticles(STEAM_PINK, c.x, c.y, c.z, 30, 0.4, 0.7, 0.4, 0.0);
-				p.sendSystemMessage(Component.literal("§dGear Second !"), true);
-			}
+			case SECOND -> {}   // la transformation (accroupi, pompes, vapeur, cri) se déroule dans tickGear, dès ce tick
 			case THIRD -> {
 				sound(level, c, SoundEvents.PLAYER_BREATH, 1.4F, 0.5F);
 				sound(level, c, SoundEvents.BUCKET_FILL, 1.0F, 0.5F);
@@ -370,6 +426,9 @@ public final class GomuAbilities {
 			return false;   // une technique à la fois
 		}
 		int gear = gear(p);
+		if (transforming(p)) {
+			return false;   // accroupi, il pompe encore
+		}
 		Act a = switch (slot) {
 			case 0 -> new Pistol();
 			case 1 -> new Gatling();
