@@ -36,7 +36,9 @@ public class MakeGomuArt {
 			for (int s = 0; s < 4; s++) {
 				BufferedImage big = logo(g, s);
 				ImageIO.write(big, "png", new File("tools/gomu/out/" + prefix[g] + "_" + s + ".png"));
-				ImageIO.write(down(big, 64), "png", new File(ASSETS + "gui/fruit/" + prefix[g] + "_" + s + ".png"));
+				if (g > 0) {   // forme de base : logos fournis par le joueur (tools/CutGomuLogos.java)
+					ImageIO.write(down(big, 64), "png", new File(ASSETS + "gui/fruit/" + prefix[g] + "_" + s + ".png"));
+				}
 			}
 		}
 		boundman();

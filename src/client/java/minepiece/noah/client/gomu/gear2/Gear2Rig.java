@@ -79,9 +79,13 @@ public final class Gear2Rig {
 		return sm((t - RELEASE + 1.0F) / 1.5F) * (1.0F - sm((t - RELEASE - 2.0F) / 5.0F));
 	}
 
-	/** Chaleur de la peau pendant le passage : monte en phase 2, au maximum à la libération. */
+	/**
+	 * Chaleur de la peau pendant le passage : rosit dès la mise en pose, monte vite pendant le pompage (presque au maximum
+	 * après la dernière pompe), avec un afflux de rose à chaque pompe ; au maximum à la libération.
+	 */
 	public static float heat(float t) {
-		return 0.75F * sm((t - POSE) / (PRESSURE - POSE)) + 0.25F * sm((t - PRESSURE) / 2.0F);
+		float base = 0.25F * sm((t - POSE + 2.0F) / 6.0F) + 0.75F * sm((t - 12.0F) / 12.0F);
+		return Math.min(1.0F, base + 0.2F * pump(t));
 	}
 
 	// ================================================================== pose

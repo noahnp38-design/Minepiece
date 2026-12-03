@@ -91,13 +91,13 @@ public final class Gear2Flush {
 					int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
 					int nr, ng, nb;
 					if (reliable) {
-						nr = Math.min(255, (int) (r * 1.03F + 20));
-						ng = (int) (g * 0.8F);
-						nb = (int) (b * 0.84F);
+						nr = Math.min(255, (int) (r * 1.06F + 34));
+						ng = (int) (g * 0.66F);
+						nb = (int) (b * 0.78F);
 					} else {
-						nr = Math.min(255, (int) (r + 12));
-						ng = (int) (g * 0.88F);
-						nb = (int) (b * 0.9F);
+						nr = Math.min(255, (int) (r + 22));
+						ng = (int) (g * 0.8F);
+						nb = (int) (b * 0.86F);
 					}
 					out.setPixel(x, y, 0xFF000000 | nr << 16 | ng << 8 | nb);
 				}
@@ -105,7 +105,7 @@ public final class Gear2Flush {
 			mc.getTextureManager().register(id, new DynamicTexture(() -> "minepiece gear2 flush " + skin, out));
 			MinePiece.LOGGER.debug("Gear Second : peau {} -> {} ({} % de pixels de peau, {}).", skin, id, (int) (frac * 100),
 					reliable ? "zones de peau" : "teinte globale");
-			return new Entry(id, 0xFFFFFF, reliable ? 0.62F : 0.35F);
+			return new Entry(id, 0xFFFFFF, reliable ? 0.85F : 0.5F);
 		} finally {
 			if (owned) {
 				src.close();
