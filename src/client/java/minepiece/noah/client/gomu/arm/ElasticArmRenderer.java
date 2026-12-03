@@ -68,21 +68,38 @@ public final class ElasticArmRenderer {
 			}
 			case GomuAbilities.ACT_BAZOOKA -> {
 				int prep = s.phase(0), proj = s.phase(1), ret = s.phase(2);
-				float hit = s.impactT >= 0 ? s.impactT : prep + proj;
-				float a = 8.0F * ElasticArmAnimation.smooth(t / Math.max(1, prep));
-				float b = 10.0F * ElasticArmAnimation.smooth((t - prep) / Math.max(1, proj));
+				float hit = ElasticArmAnimation.hitTime(s);
+				boolean jet = s.gear == GomuAbilities.SECOND;
+				// Jet : tension courte (le buste se ramasse), puis tout le corps se jette derrière les deux paumes
+				float a = (jet ? 5.0F : 8.0F) * ElasticArmAnimation.smooth(t / Math.max(1, prep));
+				float b = (jet ? 14.0F : 10.0F) * ElasticArmAnimation.smooth((t - prep) / Math.max(1, proj));
 				float relax = ElasticArmAnimation.smooth((t - hit - GomuAbilities.BAZOOKA_HOLD) / Math.max(1, ret));
 				return (a + b) * (1 - relax);
 			}
-			case GomuAbilities.ACT_PISTOL -> {
+			case GomuAbilities.ACT_PISTOL, GomuAbilities.ACT_RED_HAWK -> {
 				int prep = s.phase(0), ext = s.phase(1), ret = s.phase(2);
-				float hit = s.impactT >= 0 ? s.impactT : prep + ext;
-				float a = 6.0F * ElasticArmAnimation.smooth((t - prep) / Math.max(1, ext));
-				float relax = ElasticArmAnimation.smooth((t - hit - GomuAbilities.PISTOL_HOLD) / Math.max(1, ret));
-				return a * (1 - relax);
+				float hit = ElasticArmAnimation.hitTime(s);
+				float relax = ElasticArmAnimation.smooth((t - hit - GomuAbilities.hold(s.action)) / Math.max(1, ret));
+				float strike = ElasticArmAnimation.smooth((t - prep) / Math.max(1, ext));
+				if (s.action == GomuAbilities.ACT_RED_HAWK) {
+					// le buste recule un peu avec le bras armé, puis se jette vers la cible
+					float cock = -3.0F * ElasticArmAnimation.smooth(t / Math.max(1, prep * 0.5F));
+					return (cock * (1 - strike) + 13.0F * strike) * (1 - relax);
+				}
+				if (s.gear == GomuAbilities.SECOND) {
+					// Jet Pistol : posture compacte, torse déjà vers l'avant, le corps accompagne le coup
+					float guard = 4.0F * ElasticArmAnimation.smooth(t / Math.max(1, prep));
+					return (guard + 8.0F * strike) * (1 - relax);
+				}
+				return 6.0F * strike * (1 - relax);
 			}
 			case GomuAbilities.ACT_GATLING -> {
-				return 7.0F * ElasticArmAnimation.smooth(t / 3.0F) * (1 - endFade);
+				float base = (s.gear == GomuAbilities.SECOND ? 9.0F : 7.0F) * ElasticArmAnimation.smooth(t / 3.0F) * (1 - endFade);
+				if (s.gear == GomuAbilities.SECOND && s.endAt < 0) {
+					// Jet Rafale : le corps vibre sous la cadence des coups
+					base += (Mth.sin(t * 5.3F) * 1.1F + Mth.sin(t * 8.9F) * 0.6F) * ElasticArmAnimation.smooth(t / 3.0F);
+				}
+				return base;
 			}
 			default -> {
 				return 0;

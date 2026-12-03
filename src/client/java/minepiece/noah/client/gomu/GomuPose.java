@@ -38,10 +38,29 @@ public final class GomuPose {
 			case GomuAbilities.ACT_PISTOL -> {
 				// seul le bras droit est étiré (dessiné dans le monde) ; le gauche reste en garde, jambes en appui
 				m.rightArm.visible = false;
-				float k = GomuFx.sm(v.t() / 2.0F) * (1.0F - relax);
-				blend(m.leftArm, -0.55F, 0.25F, 0.12F, k);
-				blend(m.rightLeg, -0.3F, 0.0F, 0.08F, k);
-				blend(m.leftLeg, 0.35F, 0.0F, -0.08F, k);
+				if (s.gear == GomuAbilities.SECOND) {
+					// Jet Pistol : posture agressive et compacte (garde haute serrée, jambes bien écartées, genoux fléchis)
+					float k = GomuFx.sm(v.t() / 1.5F) * (1.0F - relax);
+					blend(m.leftArm, -1.2F, 0.5F, 0.0F, k);
+					blend(m.rightLeg, -0.42F, 0.0F, 0.2F, k);
+					blend(m.leftLeg, 0.45F, 0.0F, -0.2F, k);
+				} else {
+					float k = GomuFx.sm(v.t() / 2.0F) * (1.0F - relax);
+					blend(m.leftArm, -0.55F, 0.25F, 0.12F, k);
+					blend(m.rightLeg, -0.3F, 0.0F, 0.08F, k);
+					blend(m.leftLeg, 0.35F, 0.0F, -0.08F, k);
+				}
+			}
+			case GomuAbilities.ACT_RED_HAWK -> {
+				// Red Hawk : le bras gauche vise la cible pendant que le droit (étiré, en feu) est armé loin derrière ; grand
+				// écart des jambes ; au départ du coup, le bras gauche se replie contre le torse
+				m.rightArm.visible = false;
+				int prep = Math.max(1, s.phase(0));
+				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
+				float go = GomuFx.sm((v.t() - prep) / 2.0F);
+				blend(m.leftArm, Mth.lerp(go, -1.45F, -0.9F), Mth.lerp(go, 0.15F, 0.75F), -0.05F, k);
+				blend(m.rightLeg, -0.5F - 0.1F * go, 0.0F, 0.24F, k);
+				blend(m.leftLeg, 0.5F + 0.1F * go, 0.0F, -0.24F, k);
 			}
 			case GomuAbilities.ACT_GATLING -> {
 				m.rightArm.visible = false;
@@ -49,18 +68,25 @@ public final class GomuPose {
 				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
 				// le torse tourne d'un côté à l'autre à chaque coup (bras alterné)
 				int every = Math.max(1, s.phase(1));
-				float twist = Mth.sin((v.t() - 2.0F) / (2.0F * every) * Mth.TWO_PI) * 0.22F;
+				int speed = Math.max(1, s.phase(3));
+				boolean jet = s.gear == GomuAbilities.SECOND;
+				float twist = Mth.sin((v.t() - 2.0F) / (2.0F * every / speed) * Mth.TWO_PI) * (jet ? 0.14F : 0.22F);
 				blend(m.body, 0.08F, twist, 0.0F, k);
 				blend(m.head, m.head.xRot, -twist * 0.5F + m.head.yRot, 0.0F, k);
-				blend(m.rightLeg, -0.45F, 0.0F, 0.1F, k);
-				blend(m.leftLeg, 0.4F, 0.0F, -0.1F, k);
+				blend(m.rightLeg, jet ? -0.5F : -0.45F, 0.0F, jet ? 0.2F : 0.1F, k);
+				blend(m.leftLeg, jet ? 0.45F : 0.4F, 0.0F, jet ? -0.2F : -0.1F, k);
+				if (jet) {
+					// Jet Rafale : tout le corps vibre (petites secousses rapides)
+					float vib = k * (1.0F - relax);
+					shift(m, Mth.sin(v.t() * 7.1F) * 0.35F * vib, Mth.sin(v.t() * 11.3F) * 0.25F * vib, 0.0F);
+				}
 			}
 			case GomuAbilities.ACT_BAZOOKA -> {
 				m.rightArm.visible = false;
 				m.leftArm.visible = false;
 				int prep = Math.max(1, s.phase(0));
 				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
-				float thrust = GomuFx.sm((v.t() - prep) / 2.0F);
+				float thrust = GomuFx.sm((v.t() - prep) / (s.gear == GomuAbilities.SECOND ? 1.0F : 2.0F));
 				// appui : jambe arrière tendue, jambe avant fléchie ; elles s'inversent un peu à la projection
 				blend(m.rightLeg, -0.35F - 0.2F * thrust, 0.0F, 0.1F, k);
 				blend(m.leftLeg, 0.45F + 0.1F * thrust, 0.0F, -0.1F, k);

@@ -225,7 +225,12 @@ public class MakeGomuArt {
 				palm(g, 270, 180, 110 * big, skin, kong);
 				palm(g, 270, 330, 110 * big, skin, kong);
 			}
-			default -> {   // Rocket : deux bras tendus vers le haut, les mains agrippées, le corps qui file
+			default -> {
+				if (gear == 1) {   // Gear Second, V : Red Hawk (poing enflammé, traînée de feu)
+					redHawk(g, skin);
+					break;
+				}
+				// Rocket : deux bras tendus vers le haut, les mains agrippées, le corps qui file
 				arm(g, 150, 420, 360, 110, 26, skin, kong);
 				arm(g, 205, 440, 400, 140, 26, skin, kong);
 				fist(g, 370, 104, 62 * big, -0.9, skin, kong);
@@ -243,8 +248,8 @@ public class MakeGomuArt {
 				g.draw(new Ellipse2D.Double(118, 380, 120, 110));
 			}
 		}
-		// vapeur (Gear Second)
-		if (gear == 1) {
+		// vapeur (Gear Second ; pas sur le poing enflammé du Red Hawk)
+		if (gear == 1 && slot != 3) {
 			g.setColor(new Color(255, 255, 255, 170));
 			for (int i = 0; i < 7; i++) {
 				double x = 80 + r.nextDouble() * 340, y = 60 + r.nextDouble() * 120, s = 40 + r.nextDouble() * 40;
@@ -266,6 +271,59 @@ public class MakeGomuArt {
 			if (dx * dx + dy * dy > 250 * 250) img.setRGB(x, y, 0);
 		}
 		return img;
+	}
+
+	/** Red Hawk : bras étiré, traînée de feu derrière le poing, poing rougi entouré de flammes. */
+	static void redHawk(Graphics2D g, Color skin) {
+		Random r = new Random(77);
+		double x0 = 40, y0 = 340, x1 = 330, y1 = 226;
+		double dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+		double ang = Math.atan2(-dy, -dx) + 0.75;   // les flammes lèchent vers l'arrière et vers le haut
+		// traînée de feu le long du bras
+		for (int i = 0; i < 9; i++) {
+			double t = 0.15 + i / 9.0 * 0.8;
+			double x = x0 + dx * t + (r.nextDouble() - 0.5) * 30, y = y0 + dy * t + (r.nextDouble() - 0.5) * 30;
+			flameTongue(g, x, y, 80 + 70 * t, 56 + 30 * t, ang + (r.nextDouble() - 0.5) * 0.3, new Color(0xE8401C), new Color(0xFFB040));
+		}
+		arm(g, x0, y0, x1, y1, 34, mix(skin, new Color(0xFF8A60), 0.35f), false);
+		// grandes flammes autour du poing
+		for (int i = 0; i < 7; i++) {
+			double a0 = ang + (i - 3) * 0.36;
+			double fx = 362 + Math.cos(a0 + Math.PI) * 30, fy = 218 + Math.sin(a0 + Math.PI) * 30;
+			flameTongue(g, fx, fy, 190 + r.nextDouble() * 50, 120, a0, new Color(0xD8301A), new Color(0xFF9A2A));
+		}
+		for (int i = 0; i < 5; i++) {
+			double a0 = ang + (i - 2) * 0.35;
+			flameTongue(g, 362, 218, 140 + r.nextDouble() * 30, 84, a0, new Color(0xFFA030), new Color(0xFFF0A0));
+		}
+		fist(g, 362, 218, 88, -0.38, mix(skin, new Color(0xFF6A3A), 0.55f), false);
+		// lueur
+		g.setPaint(new RadialGradientPaint(362f, 218f, 120f, new float[] {0f, 1f}, new Color[] {new Color(255, 220, 120, 90), new Color(255, 120, 40, 0)}));
+		g.fill(new Ellipse2D.Double(242, 98, 240, 240));
+	}
+
+	/** Langue de flamme : base ronde en (x, y), pointe à len dans la direction ang ; contour encré, cœur clair. */
+	static void flameTongue(Graphics2D g, double x, double y, double len, double w, double ang, Color outer, Color inner) {
+		AffineTransform old = g.getTransform();
+		g.translate(x, y);
+		g.rotate(ang);
+		GeneralPath f = new GeneralPath();
+		f.moveTo(0, -w * 0.5);
+		f.curveTo(len * 0.35, -w * 0.55, len * 0.6, -w * 0.05, len, w * 0.08);
+		f.curveTo(len * 0.6, w * 0.3, len * 0.3, w * 0.6, 0, w * 0.5);
+		f.curveTo(-w * 0.62, w * 0.45, -w * 0.62, -w * 0.45, 0, -w * 0.5);
+		f.closePath();
+		g.setColor(outer);
+		g.fill(f);
+		g.setColor(INK);
+		g.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(f);
+		AffineTransform in = g.getTransform();
+		g.scale(0.55, 0.5);
+		g.setColor(inner);
+		g.fill(f);
+		g.setTransform(in);
+		g.setTransform(old);
 	}
 
 	/** Bras de caoutchouc étiré (tube de peau avec contour). */

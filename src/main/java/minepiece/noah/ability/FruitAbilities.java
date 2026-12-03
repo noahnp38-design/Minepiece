@@ -273,6 +273,12 @@ public final class FruitAbilities {
 		return fruit == DevilFruit.GOMU_GOMU_NO_MI ? minepiece.noah.ability.gomu.GomuAbilities.name(player, slot) : fruit.abilityName(slot);
 	}
 
+	/** Ticks avant que l'attaque n° slot soit de nouveau prête (0 : prête). */
+	public static int remainingCooldown(ServerPlayer player, int slot) {
+		long[] ready = COOLDOWNS.get(player.getUUID());
+		return ready == null || slot < 0 || slot >= ready.length ? 0 : (int) Math.max(0, ready[slot] - player.level().getGameTime());
+	}
+
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */
 	public static void startCooldown(ServerPlayer player, int slot, int ticks) {
 		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.MAX_ABILITIES]);

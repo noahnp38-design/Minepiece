@@ -81,6 +81,59 @@ public final class GomuConfig {
 	public double rocketDamage = 8.0;
 	public int rocketCooldown = 300;
 
+	// ------------------------------------------------------------------ Gear Second (Jet) : W / X / C / V
+	// Le sang pompé à toute vitesse : anticipation très courte, extension quasi instantanée, retour nerveux. Ces réglages
+	// remplacent ceux de la forme de base en Gear Second (pas de multiplicateur du Gear en plus).
+	/** W : Gomu Gomu no Jet Pistol (moyenne / longue portée, très rapide, une cible). */
+	public double jetPistolRange = 24.0;
+	public int jetPistolPrepTicks = 3;
+	public int jetPistolExtendTicks = 2;
+	public int jetPistolRetractTicks = 4;
+	public int jetPistolBounceTicks = 4;
+	public double jetPistolDamage = 12.0;
+	public double jetPistolKnockback = 1.4;
+	public int jetPistolCooldown = 70;
+
+	/** X : Gomu Gomu no Jet Rafale (pression continue, courte / moyenne portée, dégâts répartis sur chaque coup). */
+	public double jetGatlingRange = 13.0;
+	public int jetGatlingDurationTicks = 50;
+	/** Un coup porté tous les N ticks (dégâts) ; les poings dessinés vont deux fois plus vite. */
+	public int jetGatlingHitEveryTicks = 2;
+	public double jetGatlingConeDegrees = 24.0;
+	public double jetGatlingTotalDamage = 42.0;
+	public double jetGatlingKnockback = 0.03;
+	public int jetGatlingCooldown = 170;
+
+	/** C : Gomu Gomu no Jet Bazooka (tension courte, les deux paumes partent ensemble ; zone un peu plus large). */
+	public double jetBazookaRange = 18.0;
+	public int jetBazookaPrepTicks = 5;
+	public int jetBazookaProjectTicks = 2;
+	public int jetBazookaRetractTicks = 5;
+	public int jetBazookaBounceTicks = 4;
+	public double jetBazookaDamage = 24.0;
+	public double jetBazookaRadius = 2.6;
+	public double jetBazookaKnockback = 3.4;
+	/** Souffle d'air autour de l'impact : repousse (sans dégâts) jusqu'à ce rayon. */
+	public double jetBazookaBlastRadius = 4.5;
+	public int jetBazookaCooldown = 170;
+
+	/** V : Gomu Gomu no Red Hawk (poing enflammé par la friction ; plus puissant, brûle, petite zone, longue recharge). */
+	public double redHawkRange = 20.0;
+	/** Préparation : le bras recule, la vapeur s'épaissit, le poing chauffe puis s'enflamme. */
+	public int redHawkPrepTicks = 10;
+	public int redHawkExtendTicks = 3;
+	public int redHawkRetractTicks = 5;
+	public int redHawkBounceTicks = 4;
+	public double redHawkDamage = 20.0;
+	public double redHawkKnockback = 2.0;
+	/** Brûlure de la cible (secondes) ; explosion de feu : rayon, dégâts autour de la cible. */
+	public double redHawkBurnSeconds = 6.0;
+	public double redHawkRadius = 2.2;
+	public double redHawkAreaDamage = 8.0;
+	/** L'explosion allume-t-elle le sol (feu sur les blocs) ? Non par défaut. */
+	public boolean redHawkFireBlocks = false;
+	public int redHawkCooldown = 300;
+
 	// ------------------------------------------------------------------ visuel (chaque client)
 	/** Petit tremblement de la caméra aux impacts (n'agit que sur l'image : la visée ne bouge pas). */
 	public boolean cameraShake = true;
@@ -186,6 +239,42 @@ public final class GomuConfig {
 		rocketKeepMomentum = clamp(rocketKeepMomentum, 0, 1);
 		rocketDamage = clamp(rocketDamage, 0, 500);
 		rocketCooldown = clamp(rocketCooldown, 0, 72000);
+		jetPistolRange = clamp(jetPistolRange, 2, 64);
+		jetPistolPrepTicks = clamp(jetPistolPrepTicks, 0, 60);
+		jetPistolExtendTicks = clamp(jetPistolExtendTicks, 1, 60);
+		jetPistolRetractTicks = clamp(jetPistolRetractTicks, 1, 60);
+		jetPistolBounceTicks = clamp(jetPistolBounceTicks, 0, 40);
+		jetPistolDamage = clamp(jetPistolDamage, 0, 500);
+		jetPistolKnockback = clamp(jetPistolKnockback, 0, 10);
+		jetPistolCooldown = clamp(jetPistolCooldown, 0, 72000);
+		jetGatlingRange = clamp(jetGatlingRange, 2, 48);
+		jetGatlingDurationTicks = clamp(jetGatlingDurationTicks, 4, 200);
+		jetGatlingHitEveryTicks = clamp(jetGatlingHitEveryTicks, 1, 20);
+		jetGatlingConeDegrees = clamp(jetGatlingConeDegrees, 2, 80);
+		jetGatlingTotalDamage = clamp(jetGatlingTotalDamage, 0, 1000);
+		jetGatlingKnockback = clamp(jetGatlingKnockback, 0, 5);
+		jetGatlingCooldown = clamp(jetGatlingCooldown, 0, 72000);
+		jetBazookaRange = clamp(jetBazookaRange, 2, 64);
+		jetBazookaPrepTicks = clamp(jetBazookaPrepTicks, 2, 80);
+		jetBazookaProjectTicks = clamp(jetBazookaProjectTicks, 1, 40);
+		jetBazookaRetractTicks = clamp(jetBazookaRetractTicks, 1, 60);
+		jetBazookaBounceTicks = clamp(jetBazookaBounceTicks, 0, 40);
+		jetBazookaDamage = clamp(jetBazookaDamage, 0, 1000);
+		jetBazookaRadius = clamp(jetBazookaRadius, 0.5, 8);
+		jetBazookaKnockback = clamp(jetBazookaKnockback, 0, 10);
+		jetBazookaBlastRadius = clamp(jetBazookaBlastRadius, 0, 12);
+		jetBazookaCooldown = clamp(jetBazookaCooldown, 0, 72000);
+		redHawkRange = clamp(redHawkRange, 2, 64);
+		redHawkPrepTicks = clamp(redHawkPrepTicks, 2, 60);
+		redHawkExtendTicks = clamp(redHawkExtendTicks, 1, 60);
+		redHawkRetractTicks = clamp(redHawkRetractTicks, 1, 60);
+		redHawkBounceTicks = clamp(redHawkBounceTicks, 0, 40);
+		redHawkDamage = clamp(redHawkDamage, 0, 1000);
+		redHawkKnockback = clamp(redHawkKnockback, 0, 10);
+		redHawkBurnSeconds = clamp(redHawkBurnSeconds, 0, 60);
+		redHawkRadius = clamp(redHawkRadius, 0, 8);
+		redHawkAreaDamage = clamp(redHawkAreaDamage, 0, 1000);
+		redHawkCooldown = clamp(redHawkCooldown, 0, 72000);
 		cameraShakeStrength = clamp(cameraShakeStrength, 0, 3);
 		rocketFovAmount = clamp(rocketFovAmount, 0, 0.5);
 		maxAfterimages = clamp(maxAfterimages, 0, 16);

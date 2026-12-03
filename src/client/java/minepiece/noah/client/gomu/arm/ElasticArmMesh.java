@@ -79,13 +79,22 @@ public final class ElasticArmMesh {
 		// ---- 2. le poing (taille normale, ou paume ouverte)
 		Vec3 fistF = fistR.cross(fistT).normalize();
 		int fistLight = light.at(arm.fist);
+		int fistColor = color;
+		if (arm.fistGlow > 0.0F) {
+			// poing chauffé : la peau vire au rouge orangé et s'éclaire elle-même (bloc et ciel au maximum)
+			float g = Mth.clamp(arm.fistGlow, 0.0F, 1.0F);
+			int hot = mul(rgb, 0xFF7A48);
+			fistColor = (color & 0xFF000000) | lerpRgb(rgb & 0xFFFFFF, hot, g);
+			int lit = (int) (15 * g);
+			fistLight = Math.max(fistLight & 0xFFFF, lit << 4) | Math.max(fistLight >>> 16 & 0xFFFF, lit << 4) << 16;
+		}
 		for (Layer layer : layers) {
 			double inf = layer.inflate * PX;
 			double palmWide = arm.palm ? 1.3 : 1.0;
 			double hx = dx * 0.5 * PX * arm.fistScale * palmWide + inf;
 			double hz = 2 * PX * arm.fistScale * palmWide + inf;
 			double hl = fistHalfLen + inf;
-			box(pose, vc, cam, arm.fist, fistT, fistR, fistF, hx, hz, -hl, hl, layer, dx, 8, 12, true, true, color, fistLight);
+			box(pose, vc, cam, arm.fist, fistT, fistR, fistF, hx, hz, -hl, hl, layer, dx, 8, 12, true, true, fistColor, fistLight);
 		}
 		// ---- 3. 3e personne : le haut de l'épaule reste à sa place (2 pixels au-dessus du point d'attache)
 		if (arm.shoulderCap && arm.capFront != null) {
@@ -99,6 +108,18 @@ public final class ElasticArmMesh {
 						true, false, color, capLight);
 			}
 		}
+	}
+
+	/** Produit de deux couleurs RGB (teinte). */
+	static int mul(int a, int b) {
+		int r = (a >> 16 & 255) * (b >> 16 & 255) / 255, g = (a >> 8 & 255) * (b >> 8 & 255) / 255, bl = (a & 255) * (b & 255) / 255;
+		return r << 16 | g << 8 | bl;
+	}
+
+	static int lerpRgb(int a, int b, float k) {
+		int r = (int) Mth.lerp(k, a >> 16 & 255, b >> 16 & 255), g = (int) Mth.lerp(k, a >> 8 & 255, b >> 8 & 255);
+		int bl = (int) Mth.lerp(k, a & 255, b & 255);
+		return r << 16 | g << 8 | bl;
 	}
 
 	// ================================================================== tube

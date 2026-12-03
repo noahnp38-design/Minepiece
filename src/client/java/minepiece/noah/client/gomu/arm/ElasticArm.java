@@ -27,6 +27,11 @@ public final class ElasticArm {
 	/** Taille du poing (1 = normale), étirement du poing le long du bras (écrasé < 1 à l'impact), main ouverte (paume). */
 	public float fistScale = 1.0F, fistStretch = 1.0F;
 	public boolean palm;
+	/**
+	 * Poing chauffé (Red Hawk) : 0 normal .. 1 rouge-orangé incandescent, lumineux même dans le noir (le feu autour est
+	 * dessiné par JetFx).
+	 */
+	public float fistGlow;
 	/** Opacité (images rémanentes < 1). */
 	public float alpha = 1.0F;
 	/** Moignon d'épaule fixe (3e personne) : le haut du bras reste collé au corps. */

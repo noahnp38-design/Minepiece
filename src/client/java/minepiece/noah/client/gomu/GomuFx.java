@@ -54,6 +54,8 @@ public final class GomuFx {
 	public static final RenderStateDataKey<View> KEY = RenderStateDataKey.create(() -> "minepiece gomu");
 
 	static final Identifier GLOW = tex("glow"), FLASH = tex("flash"), SMOKE = tex("smoke"), RING = tex("ring"), STREAK = tex("streak");
+	/** Langue de flamme (Red Hawk) : dessinée pointe vers le haut, teintée (blanc -> jaune -> orange -> rouge). */
+	static final Identifier FLAME = tex("flame");
 	public static final Identifier WHITE = tex("white");
 
 	private static Identifier tex(String name) {
@@ -207,6 +209,10 @@ public final class GomuFx {
 	private static void impactFx(ClientLevel level, int owner, ElasticArmState s, Vec3 at, Vec3 dir, int kind) {
 		int action = s == null ? GomuAbilities.ACT_PISTOL : s.action;
 		boolean self = isSelf(owner);
+		if (s != null && (s.gear == GomuAbilities.SECOND || action == GomuAbilities.ACT_RED_HAWK)) {
+			JetFx.impact(level, s, at, dir, kind, self);   // Gear Second : Jet Pistol, Jet Bazooka, Red Hawk
+			return;
+		}
 		switch (action) {
 			case GomuAbilities.ACT_BAZOOKA -> {
 				shockwave(at, dir, 2.3F, kind, true);
@@ -251,7 +257,7 @@ public final class GomuFx {
 	}
 
 	/** Onde de choc blanche : anneau perpendiculaire au coup, éclair, lignes d'éclatement, poussière si un bloc est touché. */
-	private static void shockwave(Vec3 at, Vec3 dir, float size, int kind, boolean burst) {
+	static void shockwave(Vec3 at, Vec3 dir, float size, int kind, boolean burst) {
 		spr(FLASH, true, at, Vec3.ZERO, size * 0.4F, size * 1.3F, 0xFFFFFF, 0xF2F2F2, 4, 1.0F, 0);
 		spr(RING, false, at, Vec3.ZERO, size * 0.3F, size * 2.6F, 0xFFFFFF, 0xFFFFFF, 7, 0.95F, 0, dir);
 		spr(RING, false, at.subtract(dir.scale(0.25 * size)), Vec3.ZERO, size * 0.2F, size * 1.8F, 0xFFFFFF, 0xF4F4F4, 9, 0.6F, 0, dir);
@@ -281,7 +287,8 @@ public final class GomuFx {
 		Entity e = Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(owner);
 		Vec3 dir = e == null ? new Vec3(0, 0, 1) : ElasticArmRenderer.norm(at.subtract(e.getEyePosition()), new Vec3(0, 0, 1));
 		boolean gatling = s != null && s.action == GomuAbilities.ACT_GATLING;
-		float k = gatling ? 0.55F : 0.8F;
+		boolean jet = gatling && s.gear == GomuAbilities.SECOND;
+		float k = jet ? 0.65F : gatling ? 0.55F : 0.8F;
 		spr(FLASH, true, at, Vec3.ZERO, size * 0.35F * k, size * 1.1F * k, 0xFFFFFF, flash, 3, 1.0F, 0);
 		spr(RING, false, at, Vec3.ZERO, size * 0.15F, size * 1.4F * k, 0xFFFFFF, flash, 5, 0.85F, 0, dir);
 		Vec3 r = ElasticArmRenderer.perpOf(dir);
@@ -296,8 +303,11 @@ public final class GomuFx {
 				spr(GLOW, true, at.add(rv(size * 0.4)), rv(0.15), 0.12F * size, 0.02F, flash, 0x6A2ACC, 6 + RNG.nextInt(5), 1.0F, 0);
 			}
 		}
+		if (jet) {
+			JetFx.rafaleHit(at, dir);   // Jet Rafale : petit souffle et éclats à chaque coup
+		}
 		if (isSelf(owner)) {
-			GomuCamera.shake(gatling ? 0.3F : 0.6F, 3);
+			GomuCamera.shake(jet ? 0.4F : gatling ? 0.3F : 0.6F, 3);
 		}
 	}
 
@@ -368,8 +378,8 @@ public final class GomuFx {
 		double now = now(partial);
 		float t = (float) (now - s.start);
 		float lean = e instanceof Player p ? ElasticArmRenderer.lean(p, s, t, now, partial) : 0;
-		// seul le bras étiré est caché : le Pistol n'utilise que le bras droit
-		return new View(s.action, t, s.gear, gt, heat, true, s.action != GomuAbilities.ACT_PISTOL, lean, s);
+		// seul le bras étiré est caché : le Pistol et le Red Hawk n'utilisent que le bras droit
+		return new View(s.action, t, s.gear, gt, heat, true, !GomuAbilities.oneArm(s.action), lean, s);
 	}
 
 	/** Copie la vue dans l'état de rendu ; pendant les techniques le corps fait face au coup (ou au point d'accroche). */
@@ -413,7 +423,7 @@ public final class GomuFx {
 			return Math.min(1.0F, 1.4F * minepiece.noah.client.gomu.gear2.Gear2Rig.pose(st));
 		}
 		ElasticArmState s = STATES.get(p.getId());
-		if (s != null && (right || s.action != GomuAbilities.ACT_PISTOL)) {
+		if (s != null && (right || !GomuAbilities.oneArm(s.action))) {
 			double now = now(partial), rise = riseAt(s);
 			if (now >= rise) {
 				// le bras élastique est rentré (son rebond se fait sous l écran) : la main normale remonte déjà
@@ -424,7 +434,7 @@ public final class GomuFx {
 			return t < VANILLA_DROP ? sm(t / VANILLA_DROP) : -1;
 		}
 		double[] end = ENDED.get(p.getId());
-		if (end != null && (right || (int) end[1] != GomuAbilities.ACT_PISTOL)) {
+		if (end != null && (right || !GomuAbilities.oneArm((int) end[1]))) {
 			float k = (float) (now(partial) - end[0]) / VANILLA_RISE;
 			return k < 1 ? 1.0F - sm(k) : 0.0F;
 		}
@@ -455,13 +465,8 @@ public final class GomuFx {
 	 * de la rétractation (le rebond qui suit se fait sous l écran) ; les autres, quand la technique disparaît.
 	 */
 	static double riseAt(ElasticArmState s) {
-		if (s.action == GomuAbilities.ACT_PISTOL || s.action == GomuAbilities.ACT_BAZOOKA) {
-			float hold = s.action == GomuAbilities.ACT_PISTOL ? GomuAbilities.PISTOL_HOLD : GomuAbilities.BAZOOKA_HOLD;
-			double hit = s.impactT >= 0 ? s.impactT : s.phase(0) + s.phase(1);
-			if (s.endAt >= 0) {
-				hit = Math.min(hit, Math.max(0, s.endAt - s.start - hold));
-			}
-			return s.start + hit + hold + s.phase(2);
+		if (GomuAbilities.hold(s.action) > 0) {
+			return s.start + ElasticArmAnimation.hitTime(s) + GomuAbilities.hold(s.action) + s.phase(2);
 		}
 		return s.endAt >= 0 ? s.endAt + tail(s) + 1 : Double.MAX_VALUE;
 	}
@@ -470,8 +475,8 @@ public final class GomuFx {
 	static double tail(ElasticArmState s) {
 		double endT = s.endAt - s.start;
 		return switch (s.action) {
-			case GomuAbilities.ACT_PISTOL, GomuAbilities.ACT_BAZOOKA -> {
-				float hold = s.action == GomuAbilities.ACT_PISTOL ? GomuAbilities.PISTOL_HOLD : GomuAbilities.BAZOOKA_HOLD;
+			case GomuAbilities.ACT_PISTOL, GomuAbilities.ACT_BAZOOKA, GomuAbilities.ACT_RED_HAWK -> {
+				float hold = GomuAbilities.hold(s.action);
 				double hit = s.impactT >= 0 ? s.impactT : s.phase(0) + s.phase(1);
 				hit = Math.min(hit, Math.max(0, endT - hold));
 				double animEnd = hit + hold + s.phase(2) + s.phase(3);
@@ -526,8 +531,16 @@ public final class GomuFx {
 			if (flying) {
 				rocketLines(p, fp);
 			}
-			if (c.speedLines) {
-				trails(mc, p, s, t, now, fp);
+			boolean jet = s.gear == GomuAbilities.SECOND || s.action == GomuAbilities.ACT_RED_HAWK;
+			if (c.speedLines || jet) {
+				Vec3 eye = fp ? mc.gameRenderer.mainCamera().position() : p.getEyePosition();
+				List<ElasticArm> arms = ElasticArmAnimation.arms(rig(mc, p, s, t, now, fp));
+				Vec3[] before = LAST_FIST.get(p.getId());
+				Vec3[] prev = before == null ? null : before.clone();
+				trails(p, s, arms, eye, fp, c.speedLines);
+				if (jet) {
+					JetFx.tick(level, p, s, t, arms, prev, eye, fp, self);
+				}
 			}
 		}
 		GomuCamera.wantFov(fov);
@@ -578,24 +591,31 @@ public final class GomuFx {
 		}
 	}
 
+	/** Gréement des bras du joueur pour la caméra courante (1re personne : celle du jeu). */
+	static ElasticArmAnimation.Rig rig(Minecraft mc, Player p, ElasticArmState s, float t, double now, boolean fp) {
+		if (fp) {
+			Camera cam = mc.gameRenderer.mainCamera();
+			return ElasticArmRenderer.firstPersonRig(p, s, t, now, 0, cam.position(), cam.rotation());
+		}
+		return ElasticArmRenderer.thirdPersonRig(p, s, t, now, 0);
+	}
+
 	/**
 	 * Traînées blanches de vitesse et petits anneaux d'air derrière les poings qui filent (mêmes bras que ceux qui sont
 	 * dessinés : la position de chaque poing est suivie d'un tick à l'autre). Bras rémanents du Gatling : quelques lignes.
 	 */
-	private static void trails(Minecraft mc, Player p, ElasticArmState s, float t, double now, boolean fp) {
-		ElasticArmAnimation.Rig rig;
-		Vec3 eye = p.getEyePosition();
-		if (fp) {
-			Camera cam = mc.gameRenderer.mainCamera();
-			rig = ElasticArmRenderer.firstPersonRig(p, s, t, now, 0, cam.position(), cam.rotation());
-			eye = cam.position();
-		} else {
-			rig = ElasticArmRenderer.thirdPersonRig(p, s, t, now, 0);
-		}
-		List<ElasticArm> arms = ElasticArmAnimation.arms(rig);
+	private static void trails(Player p, ElasticArmState s, List<ElasticArm> arms, Vec3 eye, boolean fp, boolean lines) {
 		Vec3[] last = LAST_FIST.computeIfAbsent(p.getId(), k -> new Vec3[2]);
+		boolean jet = s.gear == GomuAbilities.SECOND || s.action == GomuAbilities.ACT_RED_HAWK;
 		int main = 0;
 		for (ElasticArm a : arms) {
+			if (!lines && a.alpha >= 0.999F && main < 2) {
+				last[main++] = a.fist;   // (traînées coupées dans la config : on suit quand même les poings)
+				continue;
+			}
+			if (!lines) {
+				continue;
+			}
 			if (a.alpha < 0.999F) {
 				// bras rémanent du Gatling : une ligne fine le long du poing, de temps en temps
 				if (a.alpha > 0.12F && a.reach() > 2.0 && RNG.nextFloat() < 0.4F) {
@@ -623,20 +643,29 @@ public final class GomuFx {
 			Vec3 dn = d.scale(1.0 / speed);
 			// ne trace que les poings qui partent du corps (pas le retour)
 			boolean outward = a.fist.distanceToSqr(a.shoulder) > prev.distanceToSqr(a.shoulder);
-			int n = Math.min(4, 1 + (int) (speed / 1.5));
+			// Gear Second : plus de lignes, plus longues, plus larges, qui durent un peu plus (vitesse « Jet »)
+			int n = jet ? Math.min(6, 2 + (int) (speed / 1.2)) : Math.min(4, 1 + (int) (speed / 1.5));
 			for (int i = 0; i < n; i++) {
-				Vec3 off = ElasticArmRenderer.perpOf(dn).scale(0.12 + RNG.nextDouble() * 0.3);
+				Vec3 off = ElasticArmRenderer.perpOf(dn).scale((jet ? 0.1 : 0.12) + RNG.nextDouble() * (jet ? 0.36 : 0.3));
 				off = rotateAround(off, dn, RNG.nextDouble() * Mth.TWO_PI);
-				double back = Math.min(speed, 0.6 + RNG.nextDouble() * 1.6);
+				double back = jet ? Math.min(speed * 1.3, 0.8 + RNG.nextDouble() * 2.6) : Math.min(speed, 0.6 + RNG.nextDouble() * 1.6);
 				addTrail(eye, fp, a.fist.subtract(dn.scale(back + 0.2)).add(off), a.fist.subtract(dn.scale(0.2)).add(off), dn.scale(0.08),
-						0.06F + RNG.nextFloat() * 0.04F, 3 + RNG.nextInt(2), outward ? 1.0F : 0.6F);
+						(jet ? 0.07F : 0.06F) + RNG.nextFloat() * 0.04F, (jet ? 4 : 3) + RNG.nextInt(2), outward ? 1.0F : 0.6F);
 			}
-			if (outward && speed > 1.0 && (s.action != GomuAbilities.ACT_GATLING || RNG.nextFloat() < 0.5F)) {
+			if (jet && outward && s.action != GomuAbilities.ACT_GATLING) {
+				// longue traînée blanche dans l'axe du coup (Jet Pistol, Jet Bazooka, Red Hawk)
+				double len = Math.min(speed * 2.2, 7.0);
+				Vec3 off = rotateAround(ElasticArmRenderer.perpOf(dn), dn, RNG.nextDouble() * Mth.TWO_PI).scale(0.16 + RNG.nextDouble() * 0.1);
+				addTrail(eye, fp, a.fist.subtract(dn.scale(len + 0.25)).add(off), a.fist.subtract(dn.scale(0.25)).add(off), dn.scale(0.05), 0.05F,
+						6, 0.9F);
+			}
+			if (outward && speed > 1.0 && (s.action != GomuAbilities.ACT_GATLING || RNG.nextFloat() < (jet ? 0.35F : 0.5F))) {
 				// anneau d'air autour du poing, perpendiculaire à sa course
 				Vec3 at = a.fist.subtract(dn.scale(0.15));
 				if (!fp || at.distanceTo(eye) > 3.0) {
-					spr(RING, false, at, dn.scale(-0.05), 0.12F, s.action == GomuAbilities.ACT_BAZOOKA ? 0.9F : 0.55F, 0xFFFFFF, 0xFFFFFF, 4, 0.75F,
-							0, dn);
+					float size = s.action == GomuAbilities.ACT_BAZOOKA ? (jet ? 1.2F : 0.9F) : s.action == GomuAbilities.ACT_GATLING ? 0.55F
+							: jet ? 0.8F : 0.55F;
+					spr(RING, false, at, dn.scale(-0.05), 0.12F, size, 0xFFFFFF, 0xFFFFFF, jet ? 5 : 4, 0.75F, 0, dn);
 				}
 			}
 		}
@@ -758,7 +787,7 @@ public final class GomuFx {
 			this.life = Math.max(1, life);
 			this.alpha = alpha;
 			this.grav = grav;
-			this.roll = RNG.nextFloat() * Mth.TWO_PI;
+			this.roll = tex == FLAME ? (RNG.nextFloat() - 0.5F) * 0.5F : RNG.nextFloat() * Mth.TWO_PI;
 			this.normal = normal == null || normal.lengthSqr() < 1.0E-6 ? null : normal.normalize();
 		}
 	}
@@ -778,7 +807,7 @@ public final class GomuFx {
 			return;
 		}
 		List<Spr> snap = new ArrayList<>(SPRITES);
-		for (Identifier t : new Identifier[] {SMOKE, RING, GLOW, FLASH}) {
+		for (Identifier t : new Identifier[] {SMOKE, RING, FLAME, GLOW, FLASH}) {
 			for (boolean add : new boolean[] {true, false}) {
 				boolean any = false;
 				for (Spr s : snap) {
@@ -810,7 +839,8 @@ public final class GomuFx {
 						if (c.lengthSquared() < 0.09F) {
 							continue;   // collé à la caméra : cacherait tout l'écran
 						}
-						Vector3f[] ax = s.normal != null ? oriented(s.normal, s.roll) : axes(c, s.roll + k * 0.6F);
+						// (les flammes restent debout, pointe vers le haut ; les autres sprites tournent un peu sur eux-mêmes)
+						Vector3f[] ax = s.normal != null ? oriented(s.normal, s.roll) : axes(c, s.tex == FLAME ? s.roll : s.roll + k * 0.6F);
 						int color = argb(a, mix(s.c0, s.c1, k));
 						sprite(vc, c, ax[0].mul(size), ax[1].mul(size), color);
 					}
@@ -825,22 +855,28 @@ public final class GomuFx {
 	static final class Streak {
 		Vec3 a, b, pa, pb, v;
 		final float width, alpha;
-		final int life;
+		final int life, rgb;
 		int age;
 
-		Streak(Vec3 a, Vec3 b, Vec3 v, float width, int life, float alpha) {
+		Streak(Vec3 a, Vec3 b, Vec3 v, float width, int life, float alpha, int rgb) {
 			this.a = this.pa = a;
 			this.b = this.pb = b;
 			this.v = v;
 			this.width = width;
 			this.life = Math.max(1, life);
 			this.alpha = alpha;
+			this.rgb = rgb;
 		}
 	}
 
 	static void streak(Vec3 a, Vec3 b, Vec3 v, float width, int life, float alpha) {
+		streak(a, b, v, width, life, alpha, 0xFFFFFF);
+	}
+
+	/** Traînée colorée (rgb) : traînées de feu du Red Hawk. */
+	static void streak(Vec3 a, Vec3 b, Vec3 v, float width, int life, float alpha, int rgb) {
 		if (STREAKS.size() < MAX_STREAKS && GomuConfig.get().speedLines) {
-			STREAKS.add(new Streak(a, b, v, width, life, alpha));
+			STREAKS.add(new Streak(a, b, v, width, life, alpha, rgb));
 		}
 	}
 
@@ -868,7 +904,7 @@ public final class GomuFx {
 					continue;
 				}
 				side = side.normalize().scale(s.width * (1 - 0.4F * k));
-				int color = argb(alpha, 0xFFFFFF);
+				int color = argb(alpha, s.rgb);
 				Vector3f p0 = vf(a.subtract(side)), p1 = vf(a.add(side)), p2 = vf(b.add(side)), p3 = vf(b.subtract(side));
 				// u : 0 à la queue, 1 à la tête ; v : en travers
 				v(vc, p0, color, 0, 0);
