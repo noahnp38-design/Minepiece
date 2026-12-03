@@ -51,9 +51,9 @@ public enum DevilFruit {
 	),
 	ZUSHI_ZUSHI_NO_MI(
 			"Zushi Zushi no Mi",
-			"Fruit de la Gravité (Paramécia, Fujitora) : soulève le terrain, écrase tout autour de toi, fais léviter tes ennemis et tomber des météorites.",
-			new String[] {"Plateforme gravitationnelle", "Écrasement gravitationnel", "Météorite gravitationnelle", "Lévitation gravitationnelle"},
-			new int[] {300, 400, 900, 600}, // 15 s (après l'atterrissage), 20 s, 45 s (après le lancement), 30 s ; réglages : config/minepiece-zushi.json
+			"Fruit de la Gravité (Paramécia, Fujitora) : soulève le terrain, écrase tout autour de toi, fais léviter tes ennemis et tomber des météorites (V maintenu).",
+			new String[] {"Plateforme gravitationnelle", "Écrasement gravitationnel", "Lévitation gravitationnelle", "Météorite gravitationnelle"},
+			new int[] {300, 400, 600, 900}, // 15 s (après l'atterrissage), 20 s, 30 s, 45 s (après le lancement) ; réglages : config/minepiece-zushi.json
 			false
 	),
 	GORO_GORO_NO_MI(
@@ -65,9 +65,9 @@ public enum DevilFruit {
 	),
 	ISHI_ISHI_NO_MI(
 			"Ishi Ishi no Mi",
-			"Fruit de la Pierre (Paramécia, Pica) : fais surgir des pics du sol, change ton bras en poing de pierre et fusionne avec la roche pour devenir un titan, ou fais surgir deux mains de pierre qui écrasent ta cible.",
-			new String[] {"Éruption rocheuse", "Poing colossal", "Titan de pierre", "Mains de pierre"},
-			new int[] {140, 260, 1200, 360}, // 7 s, 13 s, 60 s (après l'effondrement du titan), 18 s ; réglages : config/minepiece-ishi.json
+			"Fruit de la Pierre (Paramécia, Pica) : fais surgir des pics du sol, change ton bras en poing de pierre, fais surgir deux mains de pierre qui écrasent ta cible, ou fusionne avec la roche pour devenir un titan.",
+			new String[] {"Éruption rocheuse", "Poing colossal", "Mains de pierre", "Titan de pierre"},
+			new int[] {140, 260, 360, 1200}, // 7 s, 13 s, 18 s, 60 s (après l'effondrement du titan) ; réglages : config/minepiece-ishi.json
 			false
 	),
 	BARA_BARA_NO_MI(
@@ -125,6 +125,20 @@ public enum DevilFruit {
 			"Fruit du Poison (Paramécia, Magellan) : ton corps produit du poison violet qui coule et fume. Passif : immunisé au poison, au Wither, à la faim et à la nausée ; tes coups de poing empoisonnent et qui te frappe au corps à corps sans Haki de l'Armement s'empoisonne. Quatre techniques : W Chloro Ball (trois boules de poison qui éclatent en flaques), X Souffle (un torrent de poison qui retombe en nuage toxique), C Hydra (maintenir : une, deux puis trois têtes de dragon sortent de ton dos ; relâche pour qu'elles mordent), V Venom Demon (transformation de 30 s : un démon de venin se dresse derrière toi, tes attaques passent au rouge, frappent plus fort et plus large et se rechargent plus vite ; V pour revenir).",
 			new String[] {"Chloro Ball", "Souffle de poison", "Hydra", "Venom Demon"},
 			new int[] {120, 260, 300, 1200}, // W 6 s, X 13 s, C 15 s (au départ des têtes), V 60 s (à la fin de la transformation) ; -30 % pendant le Venom Demon (W, X, C)
+			false
+	),
+	BUKI_BUKI_NO_MI(
+			"Buki Buki no Mi",
+			"Fruit de l'Arme (Paramécia, Baby 5) : n'importe quelle partie de ton corps, ou ton corps entier, se change en arme, dans un tourbillon de rubans blancs ; transformé en arme, tu es insensible à tes propres armes. Quatre techniques : W Revolver Arm (ton bras se tend vers ta cible et devient un gros revolver : un tir puissant), X Gatling Girl (maintenir : ta jambe droite devient une mitrailleuse Gatling qui tire en rafale là où tu vises), C Espada Girl (le haut de ton corps devient une immense épée qui s'abat devant toi et lance une onde tranchante), V Missile Girl (tu deviens un missile que tu diriges du regard ; il explose à l'impact puis tu te reformes, indemne).",
+			new String[] {"Revolver Arm", "Gatling Girl", "Espada Girl", "Missile Girl"},
+			new int[] {100, 260, 300, 900}, // W 5 s, X 13 s (au relâchement), C 15 s, V 45 s (une fois reformé)
+			false
+	),
+	GOMU_GOMU_NO_MI(
+			"Gomu Gomu no Mi",
+			"Fruit du Caoutchouc (Paramécia, Monkey D. Luffy) : ton corps est en caoutchouc, tes bras s'étirent sur des dizaines de blocs et reviennent comme un élastique. Passif : insensible aux chutes et à la foudre. Quatre techniques : W Pistol (ton bras s'étire jusqu'à la cible et la frappe), X Gatling (maintenir : une pluie de poings étirés), C Bazooka (tes bras s'étirent en arrière puis tes deux paumes jaillissent et projettent tout), V Rocket (tes mains s'accrochent loin devant et tu es catapulté dessus). Avec le Haki de l'Armement, tes bras deviennent noirs et frappent plus fort.",
+			new String[] {"Gomu Gomu no Pistol", "Gomu Gomu no Gatling", "Gomu Gomu no Bazooka", "Gomu Gomu no Rocket"},
+			new int[] {100, 240, 240, 300}, // forme de base : W 5 s, X 12 s (au relâchement), C 12 s, V 15 s ; selon le Gear : GomuAbilities.COOLDOWN
 			false
 	);
 

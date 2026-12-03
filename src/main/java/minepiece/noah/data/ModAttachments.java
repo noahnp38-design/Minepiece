@@ -24,14 +24,15 @@ public final class ModAttachments {
 
 	/**
 	 * Fruit du démon mangé par le joueur (absent = aucun). Sauvegardé et conservé à la mort.
-	 * Synchronisé uniquement vers le joueur lui-même (pour l'onglet Fruit de l'interface K).
+	 * Synchronisé vers TOUS les joueurs : l'onglet Fruit de l'interface K, et le rendu des autres joueurs en multijoueur
+	 * (transformation et Hydre du Doku, Prometheus et Zeus du Soru... ne se dessinent que si le client connaît leur fruit).
 	 */
 	public static final AttachmentType<DevilFruit> FRUIT = AttachmentRegistry.<DevilFruit>create(
 			MinePiece.id("devil_fruit"),
 			builder -> builder
 					.persistent(DevilFruit.CODEC)
 					.copyOnDeath()
-					.syncWith(DevilFruit.STREAM_CODEC, AttachmentSyncPredicate.targetOnly())
+					.syncWith(DevilFruit.STREAM_CODEC, AttachmentSyncPredicate.all())
 	);
 
 	/**

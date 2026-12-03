@@ -1,0 +1,1039 @@
+package minepiece.noah.ability.gomu;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import minepiece.noah.ability.DemonCurse;
+import minepiece.noah.ability.FruitAbilities;
+import minepiece.noah.data.DevilFruit;
+import minepiece.noah.data.ModAttachments;
+import minepiece.noah.haki.HakiData;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Gomu Gomu no Mi (fruit du Caoutchouc, Paramécia, Monkey D. Luffy) : point d'entrée serveur. Le serveur est seul juge des
+ * collisions, des dégâts, des déplacements et des recharges ; les clients dessinent les bras élastiques
+ * (client/gomu/arm), calés sur les durées et les points d'impact envoyés ici (GomuFxPayload).
+ *  W Pistol   : le bras droit recule, puis le poing file vers le viseur. Collision CONTINUE : à chaque tick, le trajet du
+ *               poing depuis le tick précédent est testé (blocs puis créatures) ; il s'arrête au premier obstacle, frappe
+ *               une seule fois, puis le bras se rétracte et rebondit ;
+ *  X Gatling  : rafale de 2,5 s (10 coups par seconde en alternant les bras) dans un cône devant le joueur, jamais à
+ *               travers un mur ; dégâts répartis sur toute la rafale, presque sans recul (la cible reste dedans) ;
+ *               relâcher X l'arrête plus tôt ;
+ *  C Bazooka  : les deux bras s'étirent derrière le joueur, restent sous tension, puis les deux paumes jaillissent vers le
+ *               viseur (collision continue) : gros dégâts et très forte projection autour de l'impact ;
+ *  V Rocket   : les mains s'accrochent au bloc solide visé (35 blocs), les bras se tendent, puis le joueur est tiré de plus
+ *               en plus vite vers le point d'accroche ; il garde une partie de son élan quand les mains lâchent. Pas de
+ *               bloc valide : la technique est annulée (pas de recharge).
+ * Réglages : GomuConfig (config/minepiece-gomu.json).
+ * B (PAS ENCORE ACTIF, voir GEARS_ENABLED) : Gear suivant (base -> Second -> Third -> Fourth -> base).
+ * Passif : corps en caoutchouc, insensible aux chutes et à la foudre.
+ * Haki de l'Armement (touche J) : bras noirs (peau durcie de BusoVisual), dégâts x 1,25 (x 1,15 de plus avec le Haki des
+ * Rois) et éclats noirs aux impacts.
+ */
+public final class GomuAbilities {
+	// ------------------------------------------------------------------ actions (partagées avec le client)
+	public static final int ACT_NONE = 0, ACT_PISTOL = 1, ACT_GATLING = 2, ACT_BAZOOKA = 3, ACT_ROCKET = 4;
+	/**
+	 * Gears 2 à 4 (touche B) : PAS ENCORE ACTIFS. Seule la forme de base (Gear 1) est terminée ; le reste (réglages, poses,
+	 * peau, logos gomu_jet / gomu_gigant / gomu_kong) est prêt mais sera repris à part, à la demande du joueur.
+	 */
+	public static final boolean GEARS_ENABLED = false;
+	public static final int BASE = 0, SECOND = 1, THIRD = 2, FOURTH = 3;
+	public static final String[] GEAR_NAMES = {"Base", "Gear Second", "Gear Third", "Gear Fourth"};
+
+	/** Noms des techniques selon le Gear (ligne) et la touche W / X / C / V (colonne). */
+	public static final String[][] NAMES = {
+			{"Gomu Gomu no Pistol", "Gomu Gomu no Gatling", "Gomu Gomu no Bazooka", "Gomu Gomu no Rocket"},
+			{"Gomu Gomu no Jet Pistol", "Gomu Gomu no Jet Gatling", "Gomu Gomu no Jet Bazooka", "Gomu Gomu no Jet Missile"},
+			{"Gomu Gomu no Gigant Pistol", "Gomu Gomu no Elephant Gatling", "Gomu Gomu no Grizzly Magnum", "Gomu Gomu no Gigant Stamp"},
+			{"Gomu Gomu no Kong Gun", "Gomu Gomu no Kong Organ", "Gomu Gomu no Leo Bazooka", "Gomu Gomu no Rhino Schneider"}};
+
+	// ------------------------------------------------------------------ selon le Gear (index = Gear ; pour plus tard)
+	/** Taille du poing et largeur des bras dessinés (1 = normal). */
+	public static final float[] GEAR_FIST = {1.0F, 1.0F, 5.0F, 1.8F};
+	public static final float[] GEAR_ARM = {1.0F, 1.0F, 2.0F, 1.5F};
+	/** Multiplicateur des dégâts et des recharges. */
+	static final double[] GEAR_POWER = {1.0, 1.3, 2.2, 2.6};
+	static final double[] GEAR_COOLDOWN = {1.0, 0.7, 1.4, 0.9};
+	/** Gear Fourth : durée maximale, épuisement, délai avant le prochain Gear Fourth. */
+	public static final int G4_MAX = 900, G4_TIRED = 300, G4_LOCK = 1200;
+
+	/** Le poing reste sur la cible ce nombre de ticks avant la rétractation (Pistol, Bazooka) ; le client fait pareil. */
+	public static final int PISTOL_HOLD = 1, BAZOOKA_HOLD = 2;
+	/** Rayon du poing (Pistol) et des deux paumes (Bazooka) pour la collision continue. */
+	static final double PISTOL_RADIUS = 0.3, BAZOOKA_SWEEP_RADIUS = 0.7;
+
+	/** Épaule (côté, hauteur au-dessus des pieds) : même calcul que le dessin des bras côté client. */
+	public static final double SHOULDER_SIDE = 0.33, SHOULDER_Y = 1.3;
+
+	private static final double FX_RANGE = 160.0;
+	private static final double POWER_PER_LEVEL = 0.02, MAX_POWER_BONUS = 1.0;
+	private static final double HAKI_MULTIPLIER = 1.25, KING_MULTIPLIER = 1.15;
+	private static final DustParticleOptions HAKI_BLACK = new DustParticleOptions(0x120C16, 1.4F);
+	private static final DustParticleOptions HAKI_VIOLET = new DustParticleOptions(0x7A4ADC, 1.1F);
+	private static final DustParticleOptions HAKI_RED = new DustParticleOptions(0xC0122E, 1.2F);
+	private static final DustParticleOptions STEAM_PINK = new DustParticleOptions(0xFFC0D0, 1.6F);
+
+	/** Technique en cours (une seule à la fois), par joueur. */
+	private static final Map<UUID, Act> ACTIVE = new HashMap<>();
+	/** Gear en cours, par joueur (absent = base). */
+	private static final Map<UUID, Gear> GEARS = new HashMap<>();
+	/** Gear Fourth interdit jusqu'à ce temps de jeu (après l'épuisement). */
+	private static final Map<UUID, Long> G4_LOCKED = new HashMap<>();
+	/** Joueurs projetés par le Rocket : pas de dégâts de chute jusqu'à l'atterrissage (le caoutchouc les évite déjà). */
+	private static final Set<UUID> FLYING = new HashSet<>();
+
+	private record Gear(int gear, long since) {}
+
+	private GomuAbilities() {}
+
+	public static void init() {
+		PayloadTypeRegistry.clientboundPlay().register(GomuFxPayload.TYPE, GomuFxPayload.CODEC);
+		GomuConfig.get();
+		ServerTickEvents.END_SERVER_TICK.register(GomuAbilities::tick);
+		// Corps en caoutchouc : les chutes rebondissent, la foudre ne passe pas.
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (entity instanceof ServerPlayer p && isGomu(p) && !DemonCurse.isSuppressed(p)) {
+				return !(source.is(DamageTypeTags.IS_FALL) || source.is(DamageTypes.LIGHTNING_BOLT));
+			}
+			return true;
+		});
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> forget(newPlayer));
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer p) {
+				forget(p);
+			}
+		});
+		// changement de dimension : la technique s'arrête net (les clients effacent aussi leurs bras)
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> forget(player));
+	}
+
+	static boolean isGomu(Entity e) {
+		return e instanceof Player p && p.getAttached(ModAttachments.FRUIT) == DevilFruit.GOMU_GOMU_NO_MI;
+	}
+
+	/** Gear du joueur (0 base, 1 Second, 2 Third, 3 Fourth). */
+	public static int gear(ServerPlayer p) {
+		Gear g = GEARS.get(p.getUUID());
+		return g == null ? BASE : g.gear();
+	}
+
+	/** Pour les tests : action en cours du joueur (ACT_*). */
+	public static int action(ServerPlayer p) {
+		Act a = ACTIVE.get(p.getUUID());
+		return a == null ? ACT_NONE : a.action();
+	}
+
+	/** Nom de la technique n° slot dans le Gear actuel du joueur (messages, HUD). */
+	public static String name(ServerPlayer p, int slot) {
+		return NAMES[gear(p)][Mth.clamp(slot, 0, 3)];
+	}
+
+	// ================================================================== tick
+
+	private static void tick(MinecraftServer server) {
+		if (!server.tickRateManager().runsNormally()) {
+			return;   // monde figé (/tick freeze) : les techniques aussi
+		}
+		if (!ACTIVE.isEmpty()) {
+			Iterator<Map.Entry<UUID, Act>> it = ACTIVE.entrySet().iterator();
+			while (it.hasNext()) {
+				Act a = it.next().getValue();
+				ServerPlayer p = a.player;
+				if (p == null || p.isRemoved() || !p.isAlive() || !isGomu(p) || !(p.level() instanceof ServerLevel level) || level != a.level) {
+					it.remove();
+					if (p != null && p.level() instanceof ServerLevel level) {
+						a.finish(level, p);
+						announceEnd(level, p, a);
+					}
+					continue;
+				}
+				boolean more = a.tick(level, p, a.age);
+				a.age++;
+				if (!more) {
+					it.remove();
+					announceEnd(level, p, a);
+				}
+			}
+		}
+		if (!FLYING.isEmpty()) {
+			FLYING.removeIf(id -> {
+				ServerPlayer p = server.getPlayerList().getPlayer(id);
+				if (p == null) {
+					return true;
+				}
+				p.resetFallDistance();
+				return p.onGround() && !ACTIVE.containsKey(id);
+			});
+		}
+		if (!GEARS.isEmpty()) {
+			Iterator<Map.Entry<UUID, Gear>> it = GEARS.entrySet().iterator();
+			while (it.hasNext()) {
+				Map.Entry<UUID, Gear> en = it.next();
+				ServerPlayer p = server.getPlayerList().getPlayer(en.getKey());
+				if (p == null || !p.isAlive() || !isGomu(p) || !(p.level() instanceof ServerLevel level)) {
+					it.remove();
+					continue;
+				}
+				if (DemonCurse.isSuppressed(p)) {
+					it.remove();
+					sendGear(level, p, BASE, true);
+					continue;
+				}
+				Gear g = en.getValue();
+				long age = level.getGameTime() - g.since();
+				if (!tickGear(level, p, g.gear(), age)) {
+					it.remove();
+					sendGear(level, p, BASE, true);
+					continue;
+				}
+				if (age % 20 == 0) {
+					sendGear(level, p, g.gear(), false);   // rappel pour les joueurs qui arrivent à portée
+				}
+			}
+		}
+	}
+
+	/** Effets permanents d'un Gear ; faux quand le Gear s'arrête tout seul (Gear Fourth à bout, plus de faim). */
+	private static boolean tickGear(ServerLevel level, ServerPlayer p, int gear, long age) {
+		switch (gear) {
+			case SECOND -> {
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 12, 1, false, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 12, 0, false, false, false));
+				p.causeFoodExhaustion(0.05F);   // le sang pompé à toute vitesse : ça creuse
+				if (age % 3 == 0) {
+					Vec3 c = p.position().add(0, 1.0, 0);
+					level.sendParticles(STEAM_PINK, c.x, c.y, c.z, 1, 0.3, 0.5, 0.3, 0.0);
+				}
+				if (p.getFoodData().getFoodLevel() <= 2) {
+					p.sendSystemMessage(Component.literal("§cGear Second : tu as trop faim, ton corps relâche la pression"), true);
+					return false;
+				}
+			}
+			case FOURTH -> {
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, 12, 0, false, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 12, 2, false, false, false));
+				p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 12, 0, false, false, false));
+				p.causeFoodExhaustion(0.08F);
+				if (age >= G4_MAX) {
+					exhaust(level, p);
+					return false;
+				}
+				if (age == G4_MAX - 200) {
+					p.sendSystemMessage(Component.literal("§6Gear Fourth : encore 10 s"), true);
+				}
+			}
+			default -> {}
+		}
+		return true;
+	}
+
+	/** Fin du Gear Fourth : le corps se dégonfle, épuisé (lenteur, faiblesse), plus de Gear Fourth pendant un moment. */
+	private static void exhaust(ServerLevel level, ServerPlayer p) {
+		p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, G4_TIRED, 2, false, true, true));
+		p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, G4_TIRED, 1, false, true, true));
+		p.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, G4_TIRED, 1, false, true, true));
+		G4_LOCKED.put(p.getUUID(), level.getGameTime() + G4_LOCK);
+		sound(level, p.position(), SoundEvents.FIRE_EXTINGUISH, 1.2F, 0.6F);
+		level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1.0, p.getZ(), 40, 0.5, 0.8, 0.5, 0.06);
+		p.sendSystemMessage(Component.literal("§cGear Fourth terminé : ton corps est épuisé"), true);
+	}
+
+	// ================================================================== touches
+
+	/** B : Gear suivant (base -> Second -> Third -> Fourth -> base). Pas pendant une technique. */
+	public static void cycleGear(ServerPlayer p) {
+		if (!isGomu(p) || !(p.level() instanceof ServerLevel level) || !p.isAlive() || p.isSpectator()) {
+			return;
+		}
+		if (!GEARS_ENABLED) {
+			p.sendSystemMessage(Component.literal("§7Les Gears du Gomu Gomu no Mi arrivent bientôt."), true);
+			return;
+		}
+		if (DemonCurse.isSuppressed(p)) {
+			p.sendSystemMessage(Component.literal("Ton fruit est scellé : pas de Gear."), true);
+			return;
+		}
+		if (ACTIVE.containsKey(p.getUUID())) {
+			return;
+		}
+		int next = (gear(p) + 1) % 4;
+		long now = level.getGameTime();
+		Long lock = G4_LOCKED.get(p.getUUID());
+		if (next == FOURTH && lock != null && now < lock) {
+			p.sendSystemMessage(Component.literal("§cGear Fourth : encore " + (lock - now + 19) / 20 + " s de repos"), false);
+			next = BASE;
+		}
+		setGear(level, p, next);
+	}
+
+	/** Change de Gear (effets, sons, message, synchronisation). */
+	public static void setGear(ServerLevel level, ServerPlayer p, int next) {
+		int old = gear(p);
+		if (next == BASE) {
+			GEARS.remove(p.getUUID());
+		} else {
+			GEARS.put(p.getUUID(), new Gear(next, level.getGameTime()));
+		}
+		sendGear(level, p, next, true);
+		Vec3 c = p.position().add(0, 1.0, 0);
+		switch (next) {
+			case SECOND -> {
+				sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.0F, 1.4F);
+				sound(level, c, SoundEvents.PISTON_EXTEND, 0.8F, 1.6F);
+				level.sendParticles(STEAM_PINK, c.x, c.y, c.z, 30, 0.4, 0.7, 0.4, 0.0);
+				p.sendSystemMessage(Component.literal("§dGear Second !"), true);
+			}
+			case THIRD -> {
+				sound(level, c, SoundEvents.PLAYER_BREATH, 1.4F, 0.5F);
+				sound(level, c, SoundEvents.BUCKET_FILL, 1.0F, 0.5F);
+				p.sendSystemMessage(Component.literal("§eGear Third ! Bone Balloon"), true);
+			}
+			case FOURTH -> {
+				sound(level, c, SoundEvents.FIRE_EXTINGUISH, 1.4F, 0.7F);
+				sound(level, c, SoundEvents.WARDEN_HEARTBEAT, 2.0F, 0.8F);
+				sound(level, c, SoundEvents.SLIME_JUMP, 1.4F, 0.5F);
+				level.sendParticles(ParticleTypes.CLOUD, c.x, c.y + 0.3, c.z, 30, 0.5, 0.6, 0.5, 0.05);
+				p.sendSystemMessage(Component.literal("§6Gear Fourth : Boundman !"), true);
+			}
+			default -> {
+				if (old != BASE) {
+					sound(level, c, SoundEvents.FIRE_EXTINGUISH, 0.8F, 1.0F);
+					p.sendSystemMessage(Component.literal("§7Retour à la forme de base"), true);
+				}
+			}
+		}
+	}
+
+	/** Coupe la technique en cours et le Gear (le fruit et les recharges ne changent pas). */
+	public static void forget(ServerPlayer p) {
+		Act a = ACTIVE.remove(p.getUUID());
+		Gear g = GEARS.remove(p.getUUID());
+		FLYING.remove(p.getUUID());
+		if (p.level() instanceof ServerLevel level) {
+			if (a != null) {
+				a.finish(level, p);
+				announceEnd(level, p, a);
+			}
+			if (g != null) {
+				sendGear(level, p, BASE, false);
+			}
+		}
+	}
+
+	/** Toutes les recharges sont lancées par le fruit (elles dépendent du Gear ; X à la fin de la rafale). */
+	public static boolean delayedCooldown(int slot) {
+		return true;
+	}
+
+	/** Lance la technique n° slot (0..3). Vrai si elle part. */
+	public static boolean cast(ServerPlayer p, ServerLevel level, int slot) {
+		if (ACTIVE.containsKey(p.getUUID())) {
+			return false;   // une technique à la fois
+		}
+		int gear = gear(p);
+		Act a = switch (slot) {
+			case 0 -> new Pistol();
+			case 1 -> new Gatling();
+			case 2 -> new Bazooka();
+			case 3 -> new Rocket();
+			default -> null;
+		};
+		if (a == null) {
+			return false;
+		}
+		a.gear = gear;
+		a.player = p;
+		a.level = level;
+		if (!a.start(level, p)) {
+			return false;
+		}
+		ACTIVE.put(p.getUUID(), a);
+		a.tick(level, p, 0);
+		a.age = 1;
+		if (!(a instanceof Gatling)) {
+			cooldown(p, slot, gear);
+		}
+		return true;
+	}
+
+	/** Touche relâchée : X arrête la rafale. */
+	public static void release(ServerPlayer p, int slot) {
+		if (slot == 1 && ACTIVE.get(p.getUUID()) instanceof Gatling g) {
+			g.held = false;
+		}
+	}
+
+	// ================================================================== techniques
+
+	abstract static class Act {
+		int age, gear;
+		ServerPlayer player;
+		ServerLevel level;
+
+		abstract int action();
+
+		/** Préparation au lancement ; faux si la technique ne peut pas partir. */
+		boolean start(ServerLevel level, ServerPlayer p) {
+			return true;
+		}
+
+		/** Appelé chaque tick (t croissant depuis 0) ; faux quand la technique est finie. */
+		abstract boolean tick(ServerLevel level, ServerPlayer p, int t);
+
+		/** Technique coupée avant sa fin (mort, déconnexion, changement de dimension). */
+		void finish(ServerLevel level, ServerPlayer p) {}
+	}
+
+	/**
+	 * W Pistol : préparation (le bras recule), extension (le poing file du coude vers le point visé), impact, rétractation
+	 * puis rebond. Collision continue : chaque tick, le trajet du poing depuis le tick précédent est testé contre les blocs
+	 * puis les créatures ; le premier obstacle arrête le poing (un seul coup par impact).
+	 */
+	static final class Pistol extends Act {
+		final Set<LivingEntity> touched = new HashSet<>();
+		Vec3 from = Vec3.ZERO, aim = Vec3.ZERO, prev = Vec3.ZERO, dir = Vec3.ZERO, reach = Vec3.ZERO;
+		boolean aimBlock;
+		int prep, ext, ret, bounce, impactT = -1, total;
+
+		@Override
+		int action() {
+			return ACT_PISTOL;
+		}
+
+		@Override
+		boolean start(ServerLevel level, ServerPlayer p) {
+			GomuConfig c = GomuConfig.get();
+			prep = c.pistolPrepTicks;
+			ext = c.pistolExtendTicks;
+			ret = c.pistolRetractTicks;
+			bounce = c.pistolBounceTicks;
+			Ray r = ray(level, p, p.getEyePosition(), p.getLookAngle(), c.pistolRange, PISTOL_RADIUS);
+			aim = r.at;
+			aimBlock = r.block;
+			from = shoulder(p, true);
+			prev = from;
+			Vec3 d = aim.subtract(from);
+			dir = d.lengthSqr() < 1.0E-6 ? p.getLookAngle() : d.normalize();
+			// le point visé est SUR la boîte (élargie) de la cible, vue de l oeil : le poing part de l épaule, il doit donc viser
+			// un peu au-delà, sinon son trajet ne fait qu effleurer la boîte et ne la touche jamais
+			reach = aim.add(dir.scale(r.victim() != null ? 0.45 : 0.08));
+			total = prep + ext + PISTOL_HOLD + ret + bounce;
+			return true;
+		}
+
+		@Override
+		boolean tick(ServerLevel level, ServerPlayer p, int t) {
+			if (t == 0) {
+				announce(level, p, ACT_PISTOL, gear, from, aim, total, GomuConfig.pack(prep, ext, ret, bounce));
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 0.9F, 0.6F);   // le caoutchouc se tend
+			}
+			if (t == prep) {
+				sound(level, p.position(), SoundEvents.CROSSBOW_SHOOT, 0.9F, 0.7F);
+				sound(level, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.6F, 1.6F);
+			}
+			if (impactT < 0 && t > prep && t <= prep + ext) {
+				float k = (t - prep) / (float) ext;
+				Vec3 cur = from.lerp(reach, easeOutCubic(k));
+				Hit h = sweep(level, p, prev, cur, PISTOL_RADIUS, touched);
+				prev = cur;
+				if (h != null) {
+					strike(level, p, t, h);
+				} else if (t == prep + ext) {
+					strike(level, p, t, new Hit(aim, null, aimBlock));
+				}
+			}
+			if (impactT >= 0 && t == impactT + PISTOL_HOLD) {
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 0.7F);   // le bras revient
+			}
+			if (impactT >= 0 && t == impactT + PISTOL_HOLD + ret) {
+				sound(level, p.position(), SoundEvents.SLIME_JUMP_SMALL, 0.7F, 1.3F);   // rebond
+			}
+			return t < total;
+		}
+
+		private void strike(ServerLevel level, ServerPlayer p, int t, Hit h) {
+			impactT = t;
+			total = t + PISTOL_HOLD + ret + bounce;
+			int kind = h.entity != null ? GomuFxPayload.IMPACT_ENTITY : h.block ? GomuFxPayload.IMPACT_BLOCK : GomuFxPayload.IMPACT_AIR;
+			send(level, GomuFxPayload.IMPACT, p, h.at, dir, 1, kind, t, 0);
+			GomuConfig c = GomuConfig.get();
+			if (h.entity != null) {
+				hurt(level, p, h.entity, damage(p, c.pistolDamage * GEAR_POWER[gear]));
+				double k = c.pistolKnockback;
+				push(h.entity, dir.multiply(k, 0, k).add(0, 0.2 + 0.1 * k, 0));
+				impact(level, p, h.at, 1.0, true);
+			} else if (h.block) {
+				impact(level, p, h.at, 0.9, false);
+			} else {
+				send(level, GomuFxPayload.HIT, p, h.at, h.at, 0.5, hakiKind(p), 10, 0);
+			}
+		}
+	}
+
+	/**
+	 * X Gatling : rafale (10 coups par seconde, bras gauche et droit en alternance) sur tout ce qui est dans le cône devant
+	 * le joueur, à portée et visible (pas à travers un mur). Les dégâts de la rafale sont répartis sur chaque coup et le
+	 * recul est presque nul, pour que la cible reste dedans.
+	 */
+	static final class Gatling extends Act {
+		boolean held = true;
+		int dur, every;
+		double range, cosHalf;
+		float perHit;
+
+		@Override
+		int action() {
+			return ACT_GATLING;
+		}
+
+		@Override
+		boolean start(ServerLevel level, ServerPlayer p) {
+			GomuConfig c = GomuConfig.get();
+			dur = c.gatlingDurationTicks;
+			every = c.gatlingHitEveryTicks;
+			range = c.gatlingRange;
+			cosHalf = Math.cos(Math.toRadians(c.gatlingConeDegrees));
+			int hits = Math.max(1, (dur - 2) / every);
+			perHit = (float) (c.gatlingTotalDamage * GEAR_POWER[gear] / hits);
+			return true;
+		}
+
+		@Override
+		boolean tick(ServerLevel level, ServerPlayer p, int t) {
+			GomuConfig c = GomuConfig.get();
+			if (t == 0) {
+				Vec3 eye = p.getEyePosition();
+				announce(level, p, ACT_GATLING, gear, eye, eye.add(p.getLookAngle().scale(range)), dur,
+						GomuConfig.pack(dur, every, (int) Math.round(c.gatlingConeDegrees), 0));
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 1.0F, 1.1F);
+			}
+			p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 6, 1, false, false, false));
+			if (t >= 2 && t % every == 0) {
+				Vec3 eye = p.getEyePosition();
+				Vec3 look = p.getLookAngle();
+				boolean any = false;
+				for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range + 1.0), e -> canTarget(p, e))) {
+					Vec3 aimAt = center(e);
+					Vec3 d = aimAt.subtract(eye);
+					double dist = d.length();
+					if (dist > range + e.getBbWidth() * 0.5 || dist < 1.0E-3) {
+						continue;
+					}
+					// cône : un peu plus large pour les grosses cibles proches
+					double widen = Math.atan2(e.getBbWidth() * 0.5, dist);
+					if (Math.acos(Mth.clamp(d.dot(look) / dist, -1, 1)) > Math.acos(cosHalf) + widen) {
+						continue;
+					}
+					if (!visible(level, p, eye, aimAt)) {
+						continue;   // pas à travers un mur
+					}
+					any = true;
+					hurt(level, p, e, damage(p, perHit));
+					double k = c.gatlingKnockback;
+					push(e, look.multiply(k, 0, k).add(0, 0.02, 0));
+					if ((t / every + e.getId()) % 2 == 0) {
+						Vec3 at = aimAt.subtract(d.scale(e.getBbWidth() * 0.5 / dist)).add(rnd(level, 0.6));
+						send(level, GomuFxPayload.HIT, p, at, at, 0.45, hakiKind(p), 6, 0);
+						level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0.15);
+					}
+				}
+				if (!any && (t / every) % 3 == 0) {
+					// les poings qui ne touchent personne frappent le premier bloc devant (éclats)
+					BlockHitResult bh = level.clip(new ClipContext(eye, eye.add(look.scale(range)), ClipContext.Block.COLLIDER,
+							ClipContext.Fluid.NONE, p));
+					if (bh.getType() == HitResult.Type.BLOCK) {
+						dust(level, bh.getLocation(), 1, 0.4);
+					}
+				}
+				float pitch = 0.8F + level.getRandom().nextFloat() * 0.6F;
+				sound(level, p.position(), switch ((t / every) % 3) {
+					case 0 -> SoundEvents.PLAYER_ATTACK_WEAK;
+					case 1 -> SoundEvents.PLAYER_ATTACK_STRONG;
+					default -> SoundEvents.PLAYER_ATTACK_NODAMAGE;
+				}, 0.8F, pitch);
+				if ((t / every) % 2 == 0) {
+					sound(level, p.position(), SoundEvents.SLIME_SQUISH_SMALL, 0.6F, 1.2F + level.getRandom().nextFloat() * 0.5F);
+				}
+			}
+			if ((c.gatlingStopOnRelease && !held && t >= 10) || t >= dur) {
+				cooldown(p, 1, gear);
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 0.8F, 0.8F);
+				return false;
+			}
+			return true;
+		}
+
+		@Override
+		void finish(ServerLevel level, ServerPlayer p) {
+			cooldown(p, 1, gear);
+		}
+	}
+
+	/**
+	 * C Bazooka : les deux bras s'étirent derrière le joueur et restent sous tension, puis les deux paumes reviennent
+	 * brutalement vers le point visé (collision continue) : gros dégâts et très forte projection autour de l'impact.
+	 */
+	static final class Bazooka extends Act {
+		final Set<LivingEntity> touched = new HashSet<>();
+		Vec3 from = Vec3.ZERO, aim = Vec3.ZERO, prev = Vec3.ZERO, dir = Vec3.ZERO;
+		boolean aimBlock;
+		int prep, proj, ret, bounce, impactT = -1, total;
+
+		@Override
+		int action() {
+			return ACT_BAZOOKA;
+		}
+
+		@Override
+		boolean start(ServerLevel level, ServerPlayer p) {
+			GomuConfig c = GomuConfig.get();
+			prep = c.bazookaPrepTicks;
+			proj = c.bazookaProjectTicks;
+			ret = c.bazookaRetractTicks;
+			bounce = c.bazookaBounceTicks;
+			Vec3 eye = p.getEyePosition();
+			Ray r = ray(level, p, eye, p.getLookAngle(), c.bazookaRange, 0.5);
+			aim = r.at;
+			aimBlock = r.block;
+			from = p.position().add(0, SHOULDER_Y, 0).add(p.getLookAngle().scale(0.4));
+			prev = from;
+			Vec3 d = aim.subtract(from);
+			dir = d.lengthSqr() < 1.0E-6 ? p.getLookAngle() : d.normalize();
+			total = prep + proj + BAZOOKA_HOLD + ret + bounce;
+			return true;
+		}
+
+		@Override
+		boolean tick(ServerLevel level, ServerPlayer p, int t) {
+			if (t == 0) {
+				announce(level, p, ACT_BAZOOKA, gear, from, aim, total, GomuConfig.pack(prep, proj, ret, bounce));
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 1.0F, 0.5F);
+				sound(level, p.position(), SoundEvents.CROSSBOW_LOADING_START, 0.9F, 0.6F);
+			}
+			if (impactT < 0) {
+				p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 4, 3, false, false, false));
+			}
+			if (t == Math.max(1, prep - 4)) {
+				sound(level, p.position(), SoundEvents.CROSSBOW_LOADING_MIDDLE, 1.0F, 0.5F);   // les bras sous tension
+			}
+			if (t == prep) {
+				sound(level, p.position(), SoundEvents.CROSSBOW_SHOOT, 1.2F, 0.5F);
+				sound(level, p.position(), SoundEvents.PLAYER_ATTACK_SWEEP, 0.9F, 0.6F);
+			}
+			if (impactT < 0 && t > prep && t <= prep + proj) {
+				float k = (t - prep) / (float) proj;
+				Vec3 cur = from.lerp(aim, k * k);   // les paumes accélèrent
+				Hit h = sweep(level, p, prev, cur, BAZOOKA_SWEEP_RADIUS, touched);
+				prev = cur;
+				if (h != null) {
+					strike(level, p, t, h);
+				} else if (t == prep + proj) {
+					strike(level, p, t, new Hit(aim, null, aimBlock));
+				}
+			}
+			if (impactT >= 0 && t == impactT + BAZOOKA_HOLD) {
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 0.9F, 0.8F);
+			}
+			return t < total;
+		}
+
+		private void strike(ServerLevel level, ServerPlayer p, int t, Hit h) {
+			impactT = t;
+			total = t + BAZOOKA_HOLD + ret + bounce;
+			int kind = h.entity != null ? GomuFxPayload.IMPACT_ENTITY : h.block ? GomuFxPayload.IMPACT_BLOCK : GomuFxPayload.IMPACT_AIR;
+			send(level, GomuFxPayload.IMPACT, p, h.at, dir, 3, kind, t, 0);
+			GomuConfig c = GomuConfig.get();
+			double r = c.bazookaRadius;
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(h.at, h.at).inflate(r + 1.5), e -> canTarget(p, e))) {
+				Vec3 ec = center(e);
+				if (ec.distanceTo(h.at) - e.getBbWidth() * 0.5 > r || !touched.add(e) && e != h.entity) {
+					continue;
+				}
+				hurt(level, p, e, damage(p, c.bazookaDamage * GEAR_POWER[gear]));
+				double k = c.bazookaKnockback;
+				push(e, dir.multiply(k, 0, k).add(0, 0.45 + 0.15 * k, 0));
+			}
+			impact(level, p, h.at, 1.8, h.entity != null);
+			dust(level, ground(level, p, h.at), 8, 1.2);
+			sound(level, h.at, SoundEvents.GENERIC_EXPLODE, 0.9F, 0.7F);
+			sound(level, h.at, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.6F, 0.5F);
+			sound(level, h.at, SoundEvents.SLIME_ATTACK, 1.2F, 0.5F);
+		}
+	}
+
+	/**
+	 * V Rocket : les deux mains filent vers le bloc solide visé et s'y accrochent, les bras se tendent, puis le joueur est
+	 * tiré de plus en plus vite vers le point d'accroche (les mains ne bougent pas, les bras raccourcissent). Les mains
+	 * lâchent à l'arrivée, contre un obstacle ou au bout du temps ; le joueur garde une partie de son élan. Les créatures
+	 * percutées en vol prennent un coup (une fois chacune).
+	 */
+	static final class Rocket extends Act {
+		final Set<LivingEntity> touched = new HashSet<>();
+		Vec3 anchor = Vec3.ZERO;
+		BlockPos anchorBlock = BlockPos.ZERO;
+		int grab, tension, maxFly, flyFrom = -1;
+		double speed;
+		Vec3 lastDir = Vec3.ZERO;
+
+		@Override
+		int action() {
+			return ACT_ROCKET;
+		}
+
+		@Override
+		boolean start(ServerLevel level, ServerPlayer p) {
+			GomuConfig c = GomuConfig.get();
+			Vec3 eye = p.getEyePosition();
+			BlockHitResult bh = level.clip(new ClipContext(eye, eye.add(p.getLookAngle().scale(c.rocketRange)), ClipContext.Block.COLLIDER,
+					ClipContext.Fluid.NONE, p));
+			if (bh.getType() != HitResult.Type.BLOCK || level.getBlockState(bh.getBlockPos()).isAir()) {
+				p.sendSystemMessage(Component.literal("§7" + NAMES[gear][3] + " : aucun bloc solide à moins de "
+						+ (int) c.rocketRange + " blocs (vise un mur, un arbre, le sol...)"), true);
+				return false;
+			}
+			anchorBlock = bh.getBlockPos();
+			Vec3 n = Vec3.atLowerCornerOf(bh.getDirection().getUnitVec3i());
+			anchor = bh.getLocation().add(n.scale(0.06));
+			grab = c.rocketGrabTicks;
+			tension = c.rocketTensionTicks;
+			maxFly = c.rocketMaxFlyTicks;
+			return true;
+		}
+
+		@Override
+		boolean tick(ServerLevel level, ServerPlayer p, int t) {
+			GomuConfig c = GomuConfig.get();
+			p.resetFallDistance();
+			if (t == 0) {
+				FLYING.add(p.getUUID());
+				announce(level, p, ACT_ROCKET, gear, p.position().add(0, SHOULDER_Y, 0), anchor, grab + tension + maxFly + 2,
+						GomuConfig.pack(grab, tension, maxFly, 0));
+				sound(level, p.position(), SoundEvents.SLIME_SQUISH, 1.0F, 0.9F);
+				sound(level, p.position(), SoundEvents.CROSSBOW_LOADING_MIDDLE, 1.0F, 0.6F);
+			}
+			if (t < grab + tension) {
+				// les mains partent, puis s'accrochent ; le corps reste presque sur place
+				p.setDeltaMovement(p.getDeltaMovement().multiply(0.2, 0.3, 0.2));
+				sendMotion(p);
+				if (t == grab) {
+					sound(level, anchor, SoundEvents.SLIME_ATTACK, 1.2F, 0.6F);
+					sound(level, anchor, SoundEvents.STONE_HIT, 1.0F, 0.8F);
+					dust(level, anchor, 3, 0.25);
+					send(level, GomuFxPayload.IMPACT, p, anchor, anchor.subtract(p.getEyePosition()).normalize(), 3,
+							GomuFxPayload.IMPACT_BLOCK, t, 0);
+				}
+				if (t == grab + tension - 1) {
+					sound(level, p.position(), SoundEvents.CROSSBOW_LOADING_END, 1.2F, 0.5F);   // les bras tendus au maximum
+				}
+				return true;
+			}
+			if (level.getBlockState(anchorBlock).isAir()) {
+				release(level, p, false);   // le bloc d'accroche a disparu : les mains lâchent
+				return false;
+			}
+			if (flyFrom < 0) {
+				flyFrom = t;
+				speed = c.rocketStartSpeed;
+				sound(level, p.position(), SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.4F, 0.7F);
+				sound(level, p.position(), SoundEvents.CROSSBOW_SHOOT, 1.2F, 0.5F);
+			} else {
+				speed = Math.min(c.rocketMaxSpeed, speed + c.rocketAcceleration);
+			}
+			Vec3 body = p.position().add(0, 0.9, 0);
+			Vec3 to = anchor.subtract(body);
+			double dist = to.length();
+			Vec3 dir = dist < 1.0E-4 ? lastDir : to.scale(1.0 / dist);
+			lastDir = dir;
+			boolean arrived = dist < Math.max(1.4, speed * 1.1);
+			boolean blocked = t > flyFrom + 1 && (p.horizontalCollision || (p.verticalCollision && dir.y > 0.3));
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(0.6).expandTowards(dir.scale(speed)),
+					e -> canTarget(p, e) && !touched.contains(e))) {
+				touched.add(e);
+				hurt(level, p, e, damage(p, c.rocketDamage * GEAR_POWER[gear]));
+				push(e, dir.multiply(1.4, 0, 1.4).add(0, 0.45, 0));
+				impact(level, p, center(e), 1.1, true);
+			}
+			if (arrived || blocked || t >= flyFrom + maxFly) {
+				release(level, p, !blocked);
+				return false;
+			}
+			p.setDeltaMovement(dir.scale(Math.min(speed, dist)));
+			p.needsSync = true;
+			sendMotion(p);
+			return true;
+		}
+
+		/** Les mains lâchent : le joueur garde une partie de son élan (rien s'il s'est cogné). */
+		private void release(ServerLevel level, ServerPlayer p, boolean keep) {
+			GomuConfig c = GomuConfig.get();
+			Vec3 v = keep && flyFrom >= 0 ? lastDir.scale(speed * c.rocketKeepMomentum).add(0, 0.15, 0) : new Vec3(0, 0.1, 0);
+			p.setDeltaMovement(v);
+			p.needsSync = true;
+			sendMotion(p);
+			sound(level, p.position(), SoundEvents.SLIME_SQUISH, 1.0F, 1.3F);
+			sound(level, anchor, SoundEvents.SLIME_JUMP, 0.9F, 0.8F);
+		}
+
+		@Override
+		void finish(ServerLevel level, ServerPlayer p) {
+			p.setDeltaMovement(p.getDeltaMovement().scale(0.3));
+			p.needsSync = true;
+			sendMotion(p);
+		}
+	}
+
+	// ================================================================== outils
+
+	record Ray(Vec3 at, LivingEntity victim, boolean block) {}
+
+	record Hit(Vec3 at, LivingEntity entity, boolean block) {}
+
+	static float easeOutCubic(float k) {
+		k = Mth.clamp(k, 0, 1);
+		float u = 1 - k;
+		return 1 - u * u * u;
+	}
+
+	/** Rayon de from dans la direction dir : première créature (rayon élargi de radius) ou premier bloc, sinon le bout. */
+	static Ray ray(ServerLevel level, ServerPlayer p, Vec3 from, Vec3 dir, double range, double radius) {
+		Vec3 to = from.add(dir.scale(range));
+		BlockHitResult bh = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		boolean block = bh.getType() == HitResult.Type.BLOCK;
+		if (block) {
+			to = bh.getLocation();
+		}
+		LivingEntity best = null;
+		Vec3 bestAt = null;
+		double bestD = Double.MAX_VALUE;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(radius + 1.0), e -> canTarget(p, e))) {
+			var hitAt = e.getBoundingBox().inflate(radius).clip(from, to);
+			if (hitAt.isPresent()) {
+				double d = hitAt.get().distanceToSqr(from);
+				if (d < bestD) {
+					bestD = d;
+					best = e;
+					bestAt = hitAt.get();
+				}
+			}
+		}
+		if (best != null) {
+			return new Ray(bestAt, best, false);
+		}
+		return new Ray(to, null, block);
+	}
+
+	/**
+	 * Collision continue d'un poing de rayon radius qui passe de a à b pendant un tick : le premier bloc coupe le trajet
+	 * (rien ne passe à travers un mur), puis la première créature touchée sur ce qui reste. Null : rien.
+	 */
+	static Hit sweep(ServerLevel level, ServerPlayer p, Vec3 a, Vec3 b, double radius, Set<LivingEntity> ignore) {
+		if (a.distanceToSqr(b) < 1.0E-8) {
+			return null;
+		}
+		BlockHitResult bh = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+		boolean block = bh.getType() == HitResult.Type.BLOCK;
+		Vec3 end = block ? bh.getLocation() : b;
+		LivingEntity best = null;
+		Vec3 bestAt = null;
+		double bestD = Double.MAX_VALUE;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(a, end).inflate(radius + 0.5),
+				e -> canTarget(p, e) && !ignore.contains(e))) {
+			AABB box = e.getBoundingBox().inflate(radius);
+			Vec3 at = box.contains(a) ? a : box.clip(a, end).orElse(null);
+			if (at != null && at.distanceToSqr(a) < bestD) {
+				bestD = at.distanceToSqr(a);
+				best = e;
+				bestAt = at;
+			}
+		}
+		if (best != null) {
+			ignore.add(best);
+			return new Hit(bestAt, best, false);
+		}
+		return block ? new Hit(end, null, true) : null;
+	}
+
+	/** Vrai si rien de solide ne sépare a de b. */
+	static boolean visible(ServerLevel level, ServerPlayer p, Vec3 a, Vec3 b) {
+		return level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS;
+	}
+
+	/** Effet d'impact (anneau, poussière, éclats de Haki), chez tous les joueurs proches. */
+	static void impact(ServerLevel level, ServerPlayer p, Vec3 at, double size, boolean creature) {
+		send(level, GomuFxPayload.HIT, p, at, at, size, hakiKind(p), 10, 0);
+		level.sendParticles(creature ? ParticleTypes.CRIT : ParticleTypes.POOF, at.x, at.y, at.z, 6, 0.15, 0.15, 0.15, 0.2);
+		if (!creature) {
+			dust(level, at, 3, 0.3);
+		}
+		hakiBurst(level, p, at, 8, 0.2 + size * 0.2);
+		sound(level, at, creature ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0F, 0.8F);
+	}
+
+	static void cooldown(ServerPlayer p, int slot, int gear) {
+		GomuConfig c = GomuConfig.get();
+		int base = switch (slot) {
+			case 0 -> c.pistolCooldown;
+			case 1 -> c.gatlingCooldown;
+			case 2 -> c.bazookaCooldown;
+			default -> c.rocketCooldown;
+		};
+		FruitAbilities.startCooldown(p, slot, (int) Math.round(base * GEAR_COOLDOWN[gear]));
+	}
+
+	/** Épaule droite (right) ou gauche du joueur (le corps est tourné comme le regard pendant les techniques). */
+	public static Vec3 shoulder(Player p, boolean right) {
+		float yaw = p.getYRot() * Mth.DEG_TO_RAD;
+		Vec3 r = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+		return p.position().add(r.scale(right ? SHOULDER_SIDE : -SHOULDER_SIDE)).add(0, p.isCrouching() ? SHOULDER_Y - 0.3 : SHOULDER_Y, 0);
+	}
+
+	static float damage(ServerPlayer p, double base) {
+		double d = base * (1.0 + Math.min(MAX_POWER_BONUS, ModAttachments.level(p).level() * POWER_PER_LEVEL));
+		if (HakiData.has(p, HakiData.F_ARM)) {
+			d *= HAKI_MULTIPLIER;
+		}
+		if (HakiData.has(p, HakiData.F_INFUSE)) {
+			d *= KING_MULTIPLIER;
+		}
+		return (float) d;
+	}
+
+	static int hakiKind(ServerPlayer p) {
+		if (!HakiData.has(p, HakiData.F_ARM)) {
+			return 0;
+		}
+		return HakiData.has(p, HakiData.F_INFUSE) ? 2 : 1;
+	}
+
+	/** Impact d'un poing recouvert de Haki : éclats noirs et violets (rouges pour le Haki des Rois), visibles de tous. */
+	static void hakiBurst(ServerLevel level, ServerPlayer p, Vec3 at, int n, double spread) {
+		int k = hakiKind(p);
+		if (k == 0) {
+			return;
+		}
+		level.sendParticles(HAKI_BLACK, at.x, at.y, at.z, n, spread, spread, spread, 0.02);
+		level.sendParticles(k == 2 ? HAKI_RED : HAKI_VIOLET, at.x, at.y, at.z, Math.max(1, n / 2), spread, spread, spread, 0.02);
+	}
+
+	static boolean canTarget(ServerPlayer owner, LivingEntity e) {
+		return e != owner && e.isAlive() && !e.isRemoved() && !e.isSpectator() && !(e instanceof Player pl && pl.isCreative())
+				&& !owner.isAlliedTo(e);
+	}
+
+	static Vec3 center(LivingEntity e) {
+		return e.position().add(0, e.getBbHeight() * 0.5, 0);
+	}
+
+	static Vec3 rnd(ServerLevel level, double s) {
+		return new Vec3((level.getRandom().nextDouble() - 0.5) * s, (level.getRandom().nextDouble() - 0.5) * s,
+				(level.getRandom().nextDouble() - 0.5) * s);
+	}
+
+	/** Dégâts de technique, sans le délai d'invulnérabilité entre deux coups. */
+	static void hurt(ServerLevel level, ServerPlayer owner, LivingEntity e, float amount) {
+		e.setInvulnerableTime(0);
+		e.damageCooldownTime = 0;
+		e.hurtServer(level, level.damageSources().playerAttack(owner), amount);
+	}
+
+	static void push(LivingEntity e, Vec3 v) {
+		double k = 1.0 - Math.min(1.0, e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)) * 0.7;
+		e.setDeltaMovement(e.getDeltaMovement().add(v.scale(k)));
+		e.needsSync = true;
+		if (e instanceof ServerPlayer sp) {
+			sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
+		}
+	}
+
+	static void sendMotion(ServerPlayer p) {
+		p.connection.send(new ClientboundSetEntityMotionPacket(p));
+	}
+
+	/** Sol sous un point (jusqu'à 30 blocs plus bas), ou le point lui-même. */
+	static Vec3 ground(ServerLevel level, Entity p, Vec3 at) {
+		Vec3 top = at.add(0, 0.5, 0);
+		HitResult g = level.clip(new ClipContext(top, top.add(0, -32, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p));
+		return g.getType() == HitResult.Type.MISS ? at : g.getLocation();
+	}
+
+	/** Éclats du sol (particules du bloc sous le point) et poussière. */
+	static void dust(ServerLevel level, Vec3 at, int n, double spread) {
+		BlockState st = level.getBlockState(BlockPos.containing(at.x, at.y - 0.1, at.z));
+		if (st.isAir()) {
+			st = level.getBlockState(BlockPos.containing(at));
+		}
+		if (!st.isAir()) {
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), at.x, at.y + 0.1, at.z, n * 3, spread, 0.1, spread, 0.15);
+		}
+		level.sendParticles(ParticleTypes.POOF, at.x, at.y + 0.2, at.z, n, spread, 0.1, spread, 0.03);
+	}
+
+	static void announce(ServerLevel level, ServerPlayer p, int act, int gear, Vec3 from, Vec3 target, int ticks, int timing) {
+		send(level, GomuFxPayload.ACTION, p, from, target, act, gear, ticks, timing);
+	}
+
+	/** Fin de technique (normale ou coupée) : les bras reviennent chez tous les joueurs proches. */
+	static void announceEnd(ServerLevel level, ServerPlayer p, Act a) {
+		announce(level, p, ACT_NONE, a.gear, p.position(), p.position(), 0, 0);
+	}
+
+	static void sendGear(ServerLevel level, ServerPlayer p, int gear, boolean change) {
+		send(level, GomuFxPayload.GEAR, p, p.position(), p.position(), gear, change ? 1 : 0, 0, 0);
+	}
+
+	static void send(ServerLevel level, int kind, ServerPlayer owner, Vec3 a, Vec3 b, double pa, double pb, int ticks, int timing) {
+		GomuFxPayload pl = new GomuFxPayload(kind, owner.getId(), a.x, a.y, a.z, b.x, b.y, b.z, (float) pa, (float) pb, ticks, timing);
+		for (ServerPlayer sp : level.players()) {
+			if ((sp == owner || sp.distanceToSqr(a) <= FX_RANGE * FX_RANGE) && ServerPlayNetworking.canSend(sp, GomuFxPayload.TYPE)) {
+				ServerPlayNetworking.send(sp, pl);
+			}
+		}
+	}
+
+	static void sound(ServerLevel level, Vec3 at, SoundEvent s, float volume, float pitch) {
+		level.playSound(null, at.x, at.y, at.z, s, SoundSource.PLAYERS, volume, pitch);
+	}
+
+	static void sound(ServerLevel level, Vec3 at, Holder<SoundEvent> s, float volume, float pitch) {
+		sound(level, at, s.value(), volume, pitch);
+	}
+}

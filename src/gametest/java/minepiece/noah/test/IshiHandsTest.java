@@ -68,31 +68,31 @@ public class IshiHandsTest implements FabricClientGameTest {
 				reset(ctx, server);
 				summon(server, 0, 8);
 				camera(ctx, cx - 9.0, cy + 3.0, cz + 6.0, cx, cy + 1.6, cz + 6.5);
-				cast(server, 3);
+				cast(server, 2);
 				log(server, "lancer");
 				shots(ctx, server, "ih_cote", 4, 9, 12, 15, 18, 21, 26, 32, 45, 60, 70, 72, 78, 86);
 				// de trois quarts, derrière le joueur
 				reset(ctx, server);
 				summon(server, 0, 8);
 				camera(ctx, cx + 3.5, cy + 3.2, cz - 4.0, cx, cy + 1.5, cz + 8.0);
-				cast(server, 3);
+				cast(server, 2);
 				shots(ctx, server, "ih_dos", 13, 20, 35, 70);
 				// gros plan de face (derrière la cible)
 				reset(ctx, server);
 				summon(server, 0, 8);
 				camera(ctx, cx + 2.0, cy + 2.6, cz + 14.0, cx, cy + 1.8, cz + 8.0);
-				cast(server, 3);
+				cast(server, 2);
 				shots(ctx, server, "ih_face", 13, 20, 33, 70);
 				// dans le vide (aucune cible) : vise le sol
 				reset(ctx, server);
 				camera(ctx, cx - 9.0, cy + 3.0, cz + 6.0, cx, cy + 1.6, cz + 6.5);
 				server.runOnServer(s -> player(s).setXRot(30.0F));
-				cast(server, 3);
+				cast(server, 2);
 				shots(ctx, server, "ih_vide", 20);
 			}
 
 			if (SCENES.contains("k")) {
-				// vraie touche V, 1re personne, HUD visible
+				// vraie touche C, 1re personne, HUD visible
 				reset(ctx, server);
 				summon(server, 0, 8);
 				TestCamera.active = false;
@@ -104,11 +104,11 @@ public class IshiHandsTest implements FabricClientGameTest {
 				});
 				ctx.waitTicks(10);
 				ctx.takeScreenshot("ih_touche_avant");
-				// la 4e technique de l'Ishi est sur V (comme tous les fruits)
-				ctx.getInput().pressKey(InputConstants.KEY_V);
+				// les mains de pierre sont sur C
+				ctx.getInput().pressKey(InputConstants.KEY_C);
 				ctx.waitTicks(22);
 				ctx.takeScreenshot("ih_touche_prise");
-				log(server, "touche V");
+				log(server, "touche C");
 				ctx.waitTicks(20);
 				ctx.takeScreenshot("ih_touche_hud_recharge");
 				ctx.waitTicks(60);
@@ -120,10 +120,10 @@ public class IshiHandsTest implements FabricClientGameTest {
 			}
 
 			if (SCENES.contains("t")) {
-				// version Titan : C (formation) puis V sur un groupe éloigné
+				// version Titan : V (formation) puis C sur un groupe éloigné
 				reset(ctx, server);
 				camera(ctx, cx - 34.0, cy + 22.0, cz - 6.0, cx, cy + 10.0, cz + 18.0);
-				cast(server, 2);
+				ctx.getInput().pressKey(InputConstants.KEY_V); // vraie touche V : le titan
 				ctx.waitTicks(125);
 				summon(server, -1.5, 28);
 				summon(server, 1.5, 29);
@@ -135,7 +135,7 @@ public class IshiHandsTest implements FabricClientGameTest {
 					p.setXRot(40.0F);
 				});
 				ctx.waitTicks(2);
-				cast(server, 3);
+				cast(server, 2);
 				log(server, "titan");
 				shots(ctx, server, "ih_titan", 12, 18, 24, 40, 72);
 			}
@@ -144,7 +144,7 @@ public class IshiHandsTest implements FabricClientGameTest {
 				// marche du titan : vraies touches avancer + sprint maintenues, saut tenté ; vitesse mesurée
 				reset(ctx, server);
 				camera(ctx, cx - 62.0, cy + 22.0, cz + 12.0, cx, cy + 18.0, cz + 12.0);
-				cast(server, 2);
+				cast(server, 3);
 				ctx.waitTicks(125);
 				server.runOnServer(s -> {
 					ServerPlayer p = player(s);

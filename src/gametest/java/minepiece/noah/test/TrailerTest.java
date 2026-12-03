@@ -741,10 +741,10 @@ public class TrailerTest implements FabricClientGameTest {
 				new Power("p_hie", minepiece.noah.data.DevilFruit.HIE_HIE_NO_MI, 2, 22, 240, 12000),
 				new Power("p_moku", minepiece.noah.data.DevilFruit.MOKU_MOKU_NO_MI, 3, 0, 300, 12000),
 				new Power("p_phoenix", minepiece.noah.data.DevilFruit.TORI_TORI_NO_MI_PHOENIX, 0, 0, 330, 12000),
-				new Power("p_zushi", minepiece.noah.data.DevilFruit.ZUSHI_ZUSHI_NO_MI, 2, 24, 300, 12000),
+				new Power("p_zushi", minepiece.noah.data.DevilFruit.ZUSHI_ZUSHI_NO_MI, 3, 24, 300, 12000),
 				new Power("p_bomu", minepiece.noah.data.DevilFruit.BOMU_BOMU_NO_MI, 0, 0, 200, 12000),
 				new Power("p_supa", minepiece.noah.data.DevilFruit.SUPA_SUPA_NO_MI, 2, 0, 220, 12000),
-				new Power("p_ishi", minepiece.noah.data.DevilFruit.ISHI_ISHI_NO_MI, 2, 0, 360, 12000),
+				new Power("p_ishi", minepiece.noah.data.DevilFruit.ISHI_ISHI_NO_MI, 3, 0, 360, 12000),
 				new Power("p_bara", minepiece.noah.data.DevilFruit.BARA_BARA_NO_MI, 3, 0, 240, 12000),
 				new Power("p_ushi", minepiece.noah.data.DevilFruit.USHI_USHI_NO_MI, 2, 0, 300, 12000),
 		};

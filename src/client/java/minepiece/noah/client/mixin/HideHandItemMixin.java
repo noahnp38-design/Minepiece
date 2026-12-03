@@ -26,6 +26,11 @@ public abstract class HideHandItemMixin {
 			if (g != null && (g.vis().k4() > 0.2F || g.vis().kh() > 0.05F)) {
 				ci.cancel();
 			}
+			// Buki Buki no Mi : Espada Girl, les bras sont devenus la lame
+			minepiece.noah.client.buki.BukiFx.View buki = avatar.getData(minepiece.noah.client.buki.BukiFx.KEY);
+			if (buki != null && buki.action() == minepiece.noah.ability.buki.BukiAbilities.ACT_ESPADA && buki.blade() > 0.02F) {
+				ci.cancel();
+			}
 		}
 	}
 
@@ -40,5 +45,18 @@ public abstract class HideHandItemMixin {
 			if (v != null && v.buzz() != null && v.buzz().hideArm()) {
 				ci.cancel();
 			}
-		}	}
+			// Buki Buki no Mi : Revolver Arm, l'avant-bras droit est devenu le revolver
+			minepiece.noah.client.buki.BukiFx.View buki = avatar.getData(minepiece.noah.client.buki.BukiFx.KEY);
+			if (buki != null && buki.action() == minepiece.noah.ability.buki.BukiAbilities.ACT_REVOLVER && buki.form() > 0.05F) {
+				ci.cancel();
+			}
+		}
+		// Gomu Gomu no Mi : pendant une technique, le bras étiré n'est plus là (GomuFx le dessine dans le monde)
+		if (state instanceof AvatarRenderState avatar) {
+			minepiece.noah.client.gomu.GomuFx.View gomu = avatar.getData(minepiece.noah.client.gomu.GomuFx.KEY);
+			if (gomu != null && (arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? gomu.hideRight() : gomu.hideLeft())) {
+				ci.cancel();
+			}
+		}
+	}
 }

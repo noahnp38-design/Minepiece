@@ -83,6 +83,10 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		minepiece.noah.client.soru.SoruRidePose.apply(this, state);
 		// Doku Doku no Mi : lancers (Chloro Ball), souffle, bras ouverts de l'Hydra, rugissement du Venom Demon
 		minepiece.noah.client.doku.DokuPose.apply(this, state);
+		// Buki Buki no Mi : jambe-revolver, jambe-Gatling pointées vers le viseur ; Espada Girl : haut du corps caché (la lame)
+		minepiece.noah.client.buki.BukiPose.apply(this, state.getData(minepiece.noah.client.buki.BukiFx.KEY));
+		// Gomu Gomu no Mi : bras étirés cachés (dessinés dans le monde), élans des coups, posture du Gear Second, Boundman
+		minepiece.noah.client.gomu.GomuPose.apply(this, state.getData(minepiece.noah.client.gomu.GomuFx.KEY));
 		// Clash entre fruits du démon : bras tendus vers l attaque, tremblement lié au QTE (en dernier : prioritaire)
 		minepiece.noah.client.clash.ClashPose.apply(this, state.getData(minepiece.noah.client.clash.ClashPose.KEY));
 	}

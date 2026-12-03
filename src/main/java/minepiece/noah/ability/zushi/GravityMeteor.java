@@ -30,7 +30,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Attaque 3 : Météorite gravitationnelle (touche MAINTENUE, 3 niveaux de charge).
+ * Attaque 4 (V) : Météorite gravitationnelle (touche MAINTENUE, 3 niveaux de charge).
  *
  * Charge : particules aspirées vers le lanceur, repère violet au sol à l'endroit visé (sa taille suit le niveau).
  * Relâchement (ou charge max) : une météorite 3D (fx/zushi_meteor, taille selon le niveau) sort d'un cercle violet dans
@@ -223,7 +223,7 @@ final class GravityMeteor {
 		Vec3 target = aim(player, level);
 		Meteor m = new Meteor(level, player, lvl, target, player.position());
 		FALLING.add(m);
-		FruitAbilities.startCooldown(player, 2, DevilFruit.ZUSHI_ZUSHI_NO_MI.cooldownTicks(2));
+		FruitAbilities.startCooldown(player, 3, DevilFruit.ZUSHI_ZUSHI_NO_MI.cooldownTicks(3));
 		player.sendSystemMessage(Component.literal("Météorite gravitationnelle ! (niveau " + lvl + ")"), true);
 		// apparition : les nuages se déchirent, un cercle violet s'ouvre et la météorite en sort
 		m.portal.scaleTo(m.scale * 1.6, 0.0, 10);

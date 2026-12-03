@@ -214,9 +214,23 @@ public class DokuVisualTest implements FabricClientGameTest {
 		ctx.waitTicks(5);
 		ctx.getInput().holdKey(InputConstants.KEY_C);
 		int shot = 0;
-		for (int i = 0; i < 8; i++) {
-			ctx.waitTicks(5);
-			ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_charge", shot++)));
+		if (up == 0) {
+			// sortie des têtes image par image (1 tick = 50 ms) : on en fait un GIF pour voir l'ondulation
+			for (int i = 0; i < 26; i++) {
+				ctx.waitTicks(1);
+				ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_sortie_%02d", i)));
+			}
+			// puis les têtes au repos, de près : elles ondulent, hochent, se penchent, claquent des mâchoires
+			TestCamera.lookAt(cx + 11.0, cy + 13.0, cz + 13.0, cx, cy + 11.5, cz - 1.5);
+			for (int i = 0; i < 24; i++) {
+				ctx.waitTicks(1);
+				ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_repos_%02d", i)));
+			}
+		} else {
+			for (int i = 0; i < 8; i++) {
+				ctx.waitTicks(5);
+				ctx.takeScreenshot(TestScreenshotOptions.of(base + String.format(Locale.ROOT, "_%02d_charge", shot++)));
+			}
 		}
 		// gros plan sur une tête, vue de face, vue de dos, puis la caméra du jeu (troisième personne, derrière le joueur)
 		TestCamera.lookAt(cx + 14.0 + up * 0.5, cy + 13.0 + up, cz + 8.0, cx + 7.0 + up * 0.2, cy + 11.0 + up, cz - 1.0 - up * 0.8);

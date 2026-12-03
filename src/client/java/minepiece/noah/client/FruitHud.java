@@ -41,6 +41,12 @@ public final class FruitHud {
 	/** Doku Doku no Mi : logos violets ; pendant le Venom Demon, W / X / C passent en rouge (doku_red_0..2). */
 	private static final Identifier[] DOKU_ICONS = icons("doku", 4);
 	private static final Identifier[] DOKU_RED_ICONS = icons("doku_red", 3);
+	/** Buki Buki no Mi : Revolver Arm, Gatling Girl, Espada Girl, Missile Girl. */
+	private static final Identifier[] BUKI_ICONS = icons("buki", 4);
+	/** Gomu Gomu no Mi : Pistol, Gatling, Bazooka, Rocket ; une série par Gear (base, Jet, Gigant, Kong). */
+	private static final Identifier[] GOMU_ICONS = icons("gomu", 4);
+	private static final Identifier[][] GOMU_GEAR_ICONS = {GOMU_ICONS, icons("gomu_jet", 4), icons("gomu_gigant", 4), icons("gomu_kong", 4)};
+	private static final int[] GOMU_GEAR_COLORS = {0xFFE8D0A8, 0xFFFF7FA8, 0xFFFFD24A, 0xFFE0303A};
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -73,6 +79,9 @@ public final class FruitHud {
 			case MOCHI_MOCHI_NO_MI -> MOCHI_ICONS;
 			case SORU_SORU_NO_MI -> SORU_ICONS;
 			case DOKU_DOKU_NO_MI -> DOKU_ICONS;
+			case BUKI_BUKI_NO_MI -> BUKI_ICONS;
+			case GOMU_GOMU_NO_MI -> GOMU_GEAR_ICONS[Math.max(0, Math.min(3,
+					minepiece.noah.client.gomu.GomuFx.gear(Minecraft.getInstance().player)))];
 		};
 	}
 
@@ -96,6 +105,8 @@ public final class FruitHud {
 			case MOCHI_MOCHI_NO_MI -> 0xFFF3E4C8;
 			case SORU_SORU_NO_MI -> 0xFFFF8FD0;
 			case DOKU_DOKU_NO_MI -> 0xFFB45CFF;
+			case BUKI_BUKI_NO_MI -> 0xFFC8D2DC;
+			case GOMU_GOMU_NO_MI -> 0xFFB48CFF;
 		};
 	}
 	private static final int SIZE = 18;
@@ -140,6 +151,12 @@ public final class FruitHud {
 			if (s > 0) {
 				zoanBanner(g, mc.font, x0, y - 13, "Venom Demon " + s + " s", 0xFFFF4A4A, AbilityKeys.formLabel());
 			}
+		}
+		if (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.GomuAbilities.GEARS_ENABLED) {
+			// Gomu : Gear actuel (B pour passer au suivant) ; les Gears 2 à 4 ne sont pas encore actifs
+			int gear = minepiece.noah.client.gomu.GomuFx.gear(mc.player);
+			zoanBanner(g, mc.font, x0, y - 13, minepiece.noah.ability.gomu.GomuAbilities.GEAR_NAMES[gear], GOMU_GEAR_COLORS[gear],
+					AbilityKeys.formHumanLabel());
 		}
 		for (int i = 0; i < count && page * count + i < fruit.abilityCount(); i++) {
 			button(g, mc.font, fruit, x0 + i * (SIZE + GAP), y, page * count + i);
@@ -207,7 +224,8 @@ public final class FruitHud {
 				|| fruit == DevilFruit.BARA_BARA_NO_MI || fruit == DevilFruit.GURA_GURA_NO_MI || fruit == DevilFruit.MERA_MERA_NO_MI
 				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX || fruit == DevilFruit.MOKU_MOKU_NO_MI || fruit == DevilFruit.MOCHI_MOCHI_NO_MI
 				|| fruit == DevilFruit.SUKE_SUKE_NO_MI || fruit == DevilFruit.HIE_HIE_NO_MI || fruit == DevilFruit.BOMU_BOMU_NO_MI || fruit == DevilFruit.USHI_USHI_NO_MI
-				|| fruit == DevilFruit.YAMI_YAMI_NO_MI || fruit == DevilFruit.SORU_SORU_NO_MI || fruit == DevilFruit.DOKU_DOKU_NO_MI) {
+				|| fruit == DevilFruit.YAMI_YAMI_NO_MI || fruit == DevilFruit.SORU_SORU_NO_MI || fruit == DevilFruit.DOKU_DOKU_NO_MI || fruit == DevilFruit.SUPA_SUPA_NO_MI
+				|| fruit == DevilFruit.BUKI_BUKI_NO_MI || fruit == DevilFruit.GOMU_GOMU_NO_MI) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
 			// Doku : pendant le Venom Demon, W / X / C passent du violet au rouge
 			Identifier icon = fruit == DevilFruit.DOKU_DOKU_NO_MI && slot < 3 && Minecraft.getInstance().player != null

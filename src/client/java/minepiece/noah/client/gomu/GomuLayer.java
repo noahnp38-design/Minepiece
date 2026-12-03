@@ -1,0 +1,75 @@
+package minepiece.noah.client.gomu;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import minepiece.noah.MinePiece;
+import minepiece.noah.ability.gomu.GomuAbilities;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+
+/**
+ * Peau du joueur au Gomu Gomu no Mi, redessinée par-dessus selon le Gear :
+ *  - Gear Second : tout le corps rougit (le sang pompé à toute vitesse), voile rose translucide ;
+ *  - Gear Fourth (Boundman) : bras et jambes rouge sombre presque noirs aux reflets rouges (Haki de l'Armement), motifs
+ *    de flammes sur le torse (texture-masque textures/fx/gomu/boundman.png, transparente ailleurs : la peau reste visible).
+ * Visible par tous, et sur les bras vus à la 1re personne (submitFirstPerson).
+ */
+@SuppressWarnings({"rawtypes", "unchecked"})
+public class GomuLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
+	static final Identifier BOUNDMAN = MinePiece.id("textures/fx/gomu/boundman.png");
+	private static final int FLUSH = 0xFF5A7A;
+
+	public GomuLayer(AvatarRenderer renderer) {
+		super(renderer);
+	}
+
+	private static int flush(float k) {
+		return Math.min(255, (int) (k * 0.38F * 255.0F)) << 24 | FLUSH;
+	}
+
+	@Override
+	public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
+		GomuFx.View v = state.getData(GomuFx.KEY);
+		if (v == null || state.isInvisible) {
+			return;
+		}
+		float k = GomuFx.sm(v.gearT() / 8.0F);
+		if (v.gear() == GomuAbilities.SECOND) {
+			collector.order(2).submitModel(this.getParentModel(), state, poseStack, RenderTypes.entityTranslucent(GomuFx.WHITE), light,
+					OverlayTexture.NO_OVERLAY, flush(k), null, state.outlineColor);
+		} else if (v.gear() == GomuAbilities.FOURTH) {
+			int a = Math.min(255, (int) (k * 255.0F));
+			collector.order(2).submitModel(this.getParentModel(), state, poseStack, RenderTypes.entityTranslucent(BOUNDMAN), light,
+					OverlayTexture.NO_OVERLAY, a << 24 | 0xFFFFFF, null, state.outlineColor);
+		}
+	}
+
+	/** 1re personne : le bras affiché prend la teinte du Gear (appelé à la fin du rendu d'une main). */
+	public static void submitFirstPerson(PoseStack poseStack, SubmitNodeCollector collector, ModelPart arm) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
+			return;
+		}
+		int gear = GomuFx.gear(mc.player);
+		if (gear != GomuAbilities.SECOND && gear != GomuAbilities.FOURTH) {
+			return;
+		}
+		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		float k = GomuFx.sm(GomuFx.gearTime(mc.player, partial) / 8.0F);
+		int light = mc.getEntityRenderDispatcher().getPackedLightCoords(mc.player, partial);
+		if (gear == GomuAbilities.SECOND) {
+			collector.order(2).submitModelPart(arm, poseStack, RenderTypes.entityTranslucent(GomuFx.WHITE), light, OverlayTexture.NO_OVERLAY, null, flush(k));
+		} else {
+			int a = Math.min(255, (int) (k * 255.0F));
+			collector.order(2).submitModelPart(arm, poseStack, RenderTypes.entityTranslucent(BOUNDMAN), light, OverlayTexture.NO_OVERLAY, null,
+					a << 24 | 0xFFFFFF);
+		}
+	}
+}

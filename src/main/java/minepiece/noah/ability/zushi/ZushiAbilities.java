@@ -12,8 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
  * Zushi Zushi no Mi (fruit de la Gravité, Fujitora) : point d'entrée des 4 attaques.
  * - attaque 1 : Plateforme gravitationnelle (GravityPlatform) ; la relancer = atterrir ;
  * - attaque 2 : Écrasement gravitationnel (GravityCrush) ;
- * - attaque 3 : Météorite gravitationnelle, touche maintenue = charge sur 3 niveaux (GravityMeteor).
- * - attaque 4 : Lévitation gravitationnelle (GravityLevitation) ;
+ * - attaque 3 (C) : Lévitation gravitationnelle (GravityLevitation) ;
+ * - attaque 4 (V) : Météorite gravitationnelle, touche maintenue = charge sur 3 niveaux (GravityMeteor).
  * Tout est calculé côté serveur (dégâts, terrain, modèles 3D, particules) : c'est identique pour tous les joueurs.
  */
 public final class ZushiAbilities {
@@ -45,15 +45,15 @@ public final class ZushiAbilities {
 		return switch (slot) {
 			case 0 -> GravityPlatform.cast(player, level);
 			case 1 -> GravityCrush.cast(player, level);
-			case 2 -> GravityMeteor.start(player, level);
-			case 3 -> GravityLevitation.cast(player, level);
+			case 2 -> GravityLevitation.cast(player, level);
+			case 3 -> GravityMeteor.start(player, level);
 			default -> false;
 		};
 	}
 
 	/** Touche relâchée (météorite : lancement). */
 	public static void release(ServerPlayer player, int slot) {
-		if (slot == 2) {
+		if (slot == 3) {
 			GravityMeteor.release(player);
 		}
 	}
@@ -63,7 +63,7 @@ public final class ZushiAbilities {
 	 * (au lancement).
 	 */
 	public static boolean delayedCooldown(int slot) {
-		return slot == 0 || slot == 2;
+		return slot == 0 || slot == 3;
 	}
 
 	/** Mort, déconnexion, fruit retiré : coupe les capacités en cours du joueur. */

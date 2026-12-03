@@ -29,8 +29,8 @@ public class FruitIconTest implements FabricClientGameTest {
 				ServerPlayer p = s.getPlayerList().getPlayers().get(0);
 				p.getInventory().setItem(0, new ItemStack(ModItems.MOKU_MOKU_NO_MI));
 				p.getInventory().setItem(1, new ItemStack(ModItems.MOCHI_MOCHI_NO_MI));
-				p.getInventory().setItem(2, new ItemStack(ModItems.GURA_GURA_NO_MI));
-				p.getInventory().setItem(3, new ItemStack(ModItems.MERA_MERA_NO_MI));
+				p.getInventory().setItem(2, new ItemStack(ModItems.MORGAN_SPAWN_EGG));
+				p.getInventory().setItem(3, new ItemStack(ModItems.BUGGY_SPAWN_EGG));
 				p.getInventory().setItem(4, new ItemStack(ModItems.MARINE_SPAWN_EGG));
 				p.getInventory().setItem(5, new ItemStack(ModItems.MARINE_GUNNER_SPAWN_EGG));
 				p.getInventory().setItem(6, new ItemStack(ModItems.ROGER_SPAWN_EGG));
@@ -51,7 +51,7 @@ public class FruitIconTest implements FabricClientGameTest {
 			ctx.takeScreenshot("fi_main_roger");
 			ctx.runOnClient(c -> c.player.getInventory().setSelectedSlot(3));
 			ctx.waitTicks(10);
-			ctx.takeScreenshot("fi_main_mera");
+			ctx.takeScreenshot("fi_main_buggy");
 			ctx.runOnClient(c -> c.player.getInventory().setSelectedSlot(7));
 			ctx.waitTicks(10);
 			ctx.takeScreenshot("fi_main_barbe");
@@ -87,6 +87,15 @@ public class FruitIconTest implements FabricClientGameTest {
 			server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).setAttached(minepiece.noah.data.ModAttachments.FRUIT, minepiece.noah.data.DevilFruit.SORU_SORU_NO_MI));
 			ctx.waitTicks(20);
 			ctx.takeScreenshot("fi_hud_soru");
+			server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).setAttached(minepiece.noah.data.ModAttachments.FRUIT, minepiece.noah.data.DevilFruit.SUPA_SUPA_NO_MI));
+			ctx.waitTicks(20);
+			ctx.takeScreenshot("fi_hud_supa");
+			server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).setAttached(minepiece.noah.data.ModAttachments.FRUIT, minepiece.noah.data.DevilFruit.ISHI_ISHI_NO_MI));
+			ctx.waitTicks(20);
+			ctx.takeScreenshot("fi_hud_ishi");
+			server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).setAttached(minepiece.noah.data.ModAttachments.FRUIT, minepiece.noah.data.DevilFruit.ZUSHI_ZUSHI_NO_MI));
+			ctx.waitTicks(20);
+			ctx.takeScreenshot("fi_hud_zushi");
 		}
 	}
 }

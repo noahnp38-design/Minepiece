@@ -74,32 +74,55 @@ final class Hydra {
 		return local(p, partial, a[0], a[1], a[2]);
 	}
 
-	/** Tête au repos n° i (elle jaillit du dos, se balance, regarde vers le viseur). */
+	/** Durée de la sortie d'une tête (ticks, dessin seulement) : elle monte en ondulant au lieu de jaillir d'un coup. */
+	static final float EMERGE = 24.0F;
+
+	/**
+	 * Tête au repos n° i : elle sort du dos en montant en S comme un serpent (la tête mène le mouvement), puis se balance
+	 * en huit autour de sa place, tête tournée dans le sens du mouvement, et regarde vers le viseur. (DokuFx.follow la fait
+	 * ensuite suivre en douceur.)
+	 */
 	static Head rest(Player p, DokuFx.State s, int i, long now, float partial, float time) {
 		float age = now - s.headBorn[i] + partial;
-		float e = Mth.clamp(age / DokuAbilities.HYDRA_EMERGE, 0, 1);
+		float e = Mth.clamp(age / EMERGE, 0, 1);
 		Vec3 a = anchor(p, i, partial);
 		boolean onDemon = DokuFx.demon(p);
 		float[] r = (onDemon ? REST_DEMON : REST)[i];
 		float sw = onDemon ? 2.6F : 1.7F;
-		Vec3 rest = local(p, partial, r[0] + Mth.sin(time * 0.06F + i * 2.0F) * 0.3F * sw, r[1] + Mth.sin(time * 0.1F + i * 2.1F) * 0.3F * sw,
-				r[2] + Mth.sin(time * 0.08F + i) * 0.2F * sw);
+		// balancement en huit (côté lent, hauteur deux fois plus vite), comme un serpent dressé ; par-dessus, la tête
+		// elle-même se faufile plus vite : elle ondule de côté, monte et descend, avance et recule
+		float ph = time * 0.05F + i * 2.1F;
+		float wv = time * 0.13F + i * 1.7F;
+		Vec3 rest = local(p, partial, r[0] + (Mth.sin(ph) * 0.65F + Mth.sin(wv) * 0.6F) * sw, r[1] + (Mth.sin(ph * 2.0F + 0.7F) * 0.35F
+				+ Mth.sin(wv * 1.4F + 0.9F) * 0.4F) * sw, r[2] + (Mth.cos(ph * 0.8F + i) * 0.3F + Mth.sin(wv * 0.7F + 2.0F) * 0.35F) * sw);
 		Head h = new Head();
 		h.owner = p;
 		h.index = i;
 		h.anchor = a;
-		h.pos = a.lerp(rest, DokuFx.easeOutBack(e));
-		// les têtes fouettent l'air : grand balancement, tête qui se tord (lacet, tangage, roulis)
-		float yaw = p.getViewYRot(partial) + (i - 1) * 20.0F + Mth.sin(time * 0.07F + i * 1.3F) * 16.0F + Mth.sin(time * 0.19F + i) * 5.0F
-				+ Mth.sin(time * 1.7F + i * 3.0F) * 2.5F;
-		float pitch = Mth.clamp(p.getViewXRot(partial) + 26.0F + Mth.sin(time * 0.11F + i * 2.2F) * 10.0F, -50.0F, 70.0F);
+		// sortie en S : courbe du dos vers sa place (au-dessus du milieu), avec une ondulation de côté qui s'éteint
+		float u = DokuFx.smooth(e);
+		Vec3 mid = a.lerp(rest, 0.45).add(0, 2.5, 0);
+		Vec3 side = new Vec3(rest.z - a.z, 0, a.x - rest.x);
+		side = side.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : side.normalize();
+		h.pos = emerge(a, mid, rest, side, u, sw);
+		// les têtes regardent vers le viseur, mais bougent sans cesse : elles se tournent dans le sens où elles ondulent,
+		// hochent la tête, et de temps en temps jettent un coup d'oeil de côté (celles des bords vers l'extérieur)
+		float glance = Math.max(0, Mth.sin(time * 0.035F + i * 2.5F) - 0.55F) / 0.45F;
+		glance = glance * glance * (3 - 2 * glance);
+		float yaw = p.getViewYRot(partial) + (i - 1) * 20.0F + Mth.cos(ph) * 14.0F + Mth.cos(wv) * 24.0F + glance * 45.0F * (i == 0 ? 1 : i == 2 ? -1
+				: Mth.sin(time * 0.01F) > 0 ? 1 : -1);
+		float pitch = Mth.clamp(p.getViewXRot(partial) + 24.0F + Mth.sin(wv * 1.4F + 2.1F) * 14.0F - glance * 10.0F, -50.0F, 70.0F);
 		Vec3 look = Vec3.directionFromRotation(pitch, yaw);
-		h.fwd = new Vec3(0, 1, 0).lerp(look, DokuFx.smooth(e * 1.4F)).normalize();
-		h.scale = SCALE * (onDemon ? DEMON_SCALE : s.headsDemon ? 1.2F : 1.0F) * (0.2F + 0.8F * e);
+		// pendant la sortie, la tête mène : elle regarde dans le sens de la montée
+		Vec3 along = emerge(a, mid, rest, side, Math.min(1, u + 0.04F), sw).subtract(emerge(a, mid, rest, side, Math.max(0, u - 0.04F), sw));
+		Vec3 lead = along.lengthSqr() < 1.0E-6 ? new Vec3(0, 1, 0) : along.normalize();
+		h.fwd = lead.lerp(look, DokuFx.smooth(e * 1.25F - 0.25F)).normalize();
+		h.scale = SCALE * (onDemon ? DEMON_SCALE : s.headsDemon ? 1.2F : 1.0F) * (0.25F + 0.75F * DokuFx.smooth(e * 1.6F));
 		h.time = time;
-		h.roll = Mth.sin(time * 0.09F + i * 1.9F) * 0.22F + Mth.sin(time * 2.3F + i) * 0.05F;
-		// rage : gueule grande ouverte sur les crocs (elle siffle), tremblement, claquements fréquents (la gueule se referme d'un coup) et coups de tête en avant
-		float hiss = 0.74F + 0.14F * Mth.sin(time * 0.23F + i * 1.7F);
+		// elle penche la tête d'un côté puis de l'autre en ondulant
+		h.roll = Mth.sin(wv + 0.6F) * 0.35F + Mth.sin(ph + 1.2F) * 0.12F;
+		// rage : gueule grande ouverte sur les crocs (elle siffle), claquements fréquents (la gueule se referme d'un coup) et coups de tête en avant
+		float hiss = 0.68F + 0.22F * Mth.sin(time * 0.2F + i * 1.7F) + 0.08F * Mth.sin(time * 0.53F + i);
 		float snap = Math.max(0, Mth.sin(time * 0.085F + i * 2.4F) - 0.72F) / 0.28F;
 		h.jaw = Mth.clamp(hiss - snap * 0.9F, 0, 1) * (0.4F + 0.6F * e);
 		h.pos = h.pos.add(h.fwd.scale(snap * 0.75 * h.scale));
@@ -114,6 +137,13 @@ final class Hydra {
 		h.pal = DokuMesh.hydra(s.headsDemon);
 		h.red = s.headsDemon;
 		return h;
+	}
+
+	/** Point de la sortie en S à l'avancement u (0 : dos, 1 : sa place) : courbe par-dessus, ondulation de côté qui s'éteint. */
+	static Vec3 emerge(Vec3 a, Vec3 mid, Vec3 rest, Vec3 side, float u, float sw) {
+		float v = 1 - u;
+		Vec3 q = a.scale(v * v).add(mid.scale(2 * v * u)).add(rest.scale(u * u));
+		return q.add(side.scale(Mth.sin(u * (float) Math.PI * 2.0F) * (1 - u) * 1.4F * sw));
 	}
 
 	/** Points du cou, du dos du joueur jusqu'à l'arrière du crâne : il monte, ondule comme un serpent. */
@@ -132,12 +162,14 @@ final class Hydra {
 		Vec3 dir = d.subtract(a);
 		Vec3 perp = new Vec3(-dir.z, 0, dir.x);
 		perp = perp.lengthSqr() < 1.0E-6 ? new Vec3(1, 0, 0) : perp.normalize();
-		double amp = 0.5 * neckScale(h) * (h.strike ? 0.5 : 1.0);
+		double amp = 0.75 * neckScale(h) * (h.strike ? 0.45 : 1.0);
 		List<Vec3> out = new ArrayList<>(n);
 		for (int i = 0; i < n; i++) {
 			float t = i / (float) (n - 1);
-			double w = amp * Mth.sin((float) Math.PI * t) * Mth.sin(t * 8.0F - h.time * 0.2F + h.index * 2.0F);
-			double wy = amp * 0.55 * Mth.sin((float) Math.PI * t) * Mth.sin(t * 6.0F - h.time * 0.16F + h.index);
+			// deux vagues qui montent du dos vers la tête (côté et hauteur décalés) : le cou ondule en S comme un serpent
+			double env = Math.pow(Mth.sin((float) Math.PI * t), 0.8);
+			double w = amp * env * (Mth.sin(t * 9.0F - h.time * 0.22F + h.index * 2.0F) + 0.35 * Mth.sin(t * 4.0F - h.time * 0.09F + h.index));
+			double wy = amp * 0.5 * env * Mth.sin(t * 7.0F - h.time * 0.18F + h.index + 1.3F);
 			out.add(DokuFx.bez(a, b, c, d, t).add(perp.scale(w)).add(0, wy, 0));
 		}
 		return out;

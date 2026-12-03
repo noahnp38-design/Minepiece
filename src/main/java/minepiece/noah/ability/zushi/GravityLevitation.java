@@ -26,7 +26,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Attaque 4 : Lévitation gravitationnelle (centrée sur le lanceur).
+ * Attaque 3 (C) : Lévitation gravitationnelle (centrée sur le lanceur).
  *
  * - un cercle violet (fx/zushi_ring) s'ouvre au sol, la gravité s'inverse dans toute la zone ;
  * - SOULÈVEMENT : les créatures décollent lentement jusqu'à levitateHeight blocs, et des morceaux du sol (copies

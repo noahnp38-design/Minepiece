@@ -61,7 +61,7 @@ public final class StoneTitan {
 	private static final Identifier BLOCK_REACH = MinePiece.id("ishi_titan_block_reach");
 	private static final Identifier MELEE = MinePiece.id("ishi_titan_melee");
 	private static final Identifier KNOCKBACK = MinePiece.id("ishi_titan_kb");
-	private static final int COOLDOWN_SLOT = 2;
+	private static final int COOLDOWN_SLOT = 3;
 
 	private static final Map<UUID, Titan> TITANS = new HashMap<>();
 
@@ -300,7 +300,7 @@ public final class StoneTitan {
 			IshiFx.shockwave(level, feet, 18, 16);
 			ZushiFx.shake(level, feet, 90, 4, 16);
 			IshiFx.sound(level, feet, SoundEvents.RAVAGER_ROAR, 5.0F, 0.35F);
-			p.sendSystemMessage(Component.literal("§7Titan de pierre §8: §fW / X / N amplifiés, C pour te libérer."), true);
+			p.sendSystemMessage(Component.literal("§7Titan de pierre §8: §fW / X / C amplifiés, V pour te libérer."), true);
 		} else {
 			active(t, cfg);
 		}

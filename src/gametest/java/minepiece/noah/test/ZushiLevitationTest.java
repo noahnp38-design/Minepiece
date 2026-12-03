@@ -23,7 +23,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Test visuel et fonctionnel de la 4e attaque du Zushi Zushi no Mi (Lévitation gravitationnelle), lancée avec la
- * vraie touche V : HUD à 4 icônes, cibles (husks) soulevées, morceaux de sol en suspension, écrasement et dégâts.
+ * vraie touche C : HUD à 4 icônes, cibles (husks) soulevées, morceaux de sol en suspension, écrasement et dégâts.
  * Journal : lignes "[ZUSHI-TEST]".
  *   ./gradlew runClientGameTest     (captures : build/run/clientGameTest/screenshots)
  */
@@ -83,18 +83,8 @@ public class ZushiLevitationTest implements FabricClientGameTest {
 				FruitAbilities.resetCooldowns(player(s));
 				hp0[0] = husks(s).get(0).getHealth();
 			});
-			// vraie touche V : ne doit plus rien lancer pour le Zushi
-			ctx.getInput().pressKey(InputConstants.KEY_V);
-			ctx.waitTicks(30);
-			server.runOnServer(s -> {
-				double maxRise = 0;
-				for (Husk h : husks(s)) {
-					maxRise = Math.max(maxRise, h.getY() - cy);
-				}
-				log("touche V : hauteur max des cibles " + String.format("%.1f", maxRise) + (maxRise < 1.0 ? " OK (rien lance)" : " ECHEC"));
-			});
-			// vraie touche V : Lévitation
-			ctx.getInput().pressKey(InputConstants.KEY_V);
+			// vraie touche C : Lévitation
+			ctx.getInput().pressKey(InputConstants.KEY_C);
 			int t = 0;
 			for (int shot : new int[] {8, 20, 40, 60}) {
 				ctx.waitTicks(shot - t);
@@ -139,6 +129,15 @@ public class ZushiLevitationTest implements FabricClientGameTest {
 			TestCamera.active = false;
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 			ctx.takeScreenshot("zushi_lev_3_fin");
+			// vraie touche V maintenue : Météorite (charge puis lancement au relâchement)
+			server.runOnServer(s -> FruitAbilities.resetCooldowns(player(s)));
+			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			ctx.getInput().holdKeyFor(InputConstants.KEY_V, 50);
+			ctx.takeScreenshot("zushi_meteor_relache");
+			for (int shot : new int[] {20, 40, 60}) {
+				ctx.waitTicks(20);
+				ctx.takeScreenshot("zushi_meteor_t" + shot);
+			}
 		}
 	}
 

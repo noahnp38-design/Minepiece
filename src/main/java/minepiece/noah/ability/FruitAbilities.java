@@ -48,6 +48,8 @@ public final class FruitAbilities {
 		minepiece.noah.ability.mochi.MochiAbilities.init();
 		minepiece.noah.ability.soru.SoruAbilities.init();
 		minepiece.noah.ability.doku.DokuAbilities.init();
+		minepiece.noah.ability.buki.BukiAbilities.init();
+		minepiece.noah.ability.gomu.GomuAbilities.init();
 		minepiece.noah.ability.hie.HieAbilities.init();
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
@@ -106,6 +108,8 @@ public final class FruitAbilities {
 			minepiece.noah.ability.mochi.MochiAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.soru.SoruAbilities.forget(handler.getPlayer());
 			minepiece.noah.ability.doku.DokuAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.buki.BukiAbilities.forget(handler.getPlayer());
+			minepiece.noah.ability.gomu.GomuAbilities.forget(handler.getPlayer());
 		});
 	}
 
@@ -158,7 +162,7 @@ public final class FruitAbilities {
 		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.MAX_ABILITIES]);
 		if (now < ready[slot]) {
 			long seconds = (ready[slot] - now + 19) / 20;
-			player.sendSystemMessage(Component.literal(fruit.abilityName(slot) + " : encore " + seconds + " s"), true);
+			player.sendSystemMessage(Component.literal(abilityName(player, fruit, slot) + " : encore " + seconds + " s"), true);
 			return;
 		}
 
@@ -180,6 +184,8 @@ public final class FruitAbilities {
 			case MOCHI_MOCHI_NO_MI -> minepiece.noah.ability.mochi.MochiAbilities.cast(player, level, slot);
 			case SORU_SORU_NO_MI -> minepiece.noah.ability.soru.SoruAbilities.cast(player, level, slot);
 			case DOKU_DOKU_NO_MI -> minepiece.noah.ability.doku.DokuAbilities.cast(player, level, slot);
+			case BUKI_BUKI_NO_MI -> minepiece.noah.ability.buki.BukiAbilities.cast(player, level, slot);
+			case GOMU_GOMU_NO_MI -> minepiece.noah.ability.gomu.GomuAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
@@ -197,12 +203,14 @@ public final class FruitAbilities {
 					|| (fruit == DevilFruit.BOMU_BOMU_NO_MI && BomuAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.SUPA_SUPA_NO_MI && SupaAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.SORU_SORU_NO_MI && minepiece.noah.ability.soru.SoruAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.DOKU_DOKU_NO_MI && minepiece.noah.ability.doku.DokuAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.DOKU_DOKU_NO_MI && minepiece.noah.ability.doku.DokuAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.BUKI_BUKI_NO_MI && minepiece.noah.ability.buki.BukiAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.GomuAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
 			}
-			player.sendSystemMessage(Component.literal(fruit.abilityName(slot) + " !"), true);
+			player.sendSystemMessage(Component.literal(abilityName(player, fruit, slot) + " !"), true);
 		}
 	}
 
@@ -231,6 +239,10 @@ public final class FruitAbilities {
 			minepiece.noah.ability.yami.YamiAbilities.release(player, slot);   // Black Hole (X, maintenu)
 		} else if (fruit == DevilFruit.DOKU_DOKU_NO_MI) {
 			minepiece.noah.ability.doku.DokuAbilities.release(player, slot);   // Hydra (C, maintenue)
+		} else if (fruit == DevilFruit.BUKI_BUKI_NO_MI) {
+			minepiece.noah.ability.buki.BukiAbilities.release(player, slot);   // Gatling Girl (X, maintenue)
+		} else if (fruit == DevilFruit.GOMU_GOMU_NO_MI) {
+			minepiece.noah.ability.gomu.GomuAbilities.release(player, slot);   // Gatling (X, maintenue)
 		}
 	}
 
@@ -252,6 +264,13 @@ public final class FruitAbilities {
 		minepiece.noah.ability.mochi.MochiAbilities.forget(player);
 		minepiece.noah.ability.soru.SoruAbilities.forget(player);
 		minepiece.noah.ability.doku.DokuAbilities.forget(player);
+		minepiece.noah.ability.buki.BukiAbilities.forget(player);
+		minepiece.noah.ability.gomu.GomuAbilities.forget(player);
+	}
+
+	/** Nom affiché d'une technique (Gomu Gomu no Mi : le nom change avec le Gear). */
+	private static String abilityName(ServerPlayer player, DevilFruit fruit, int slot) {
+		return fruit == DevilFruit.GOMU_GOMU_NO_MI ? minepiece.noah.ability.gomu.GomuAbilities.name(player, slot) : fruit.abilityName(slot);
 	}
 
 	/** Lance la recharge d'une attaque (pour les attaques qui se terminent plus tard que l'appui). */

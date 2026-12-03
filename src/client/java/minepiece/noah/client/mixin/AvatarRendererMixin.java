@@ -163,6 +163,10 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		state.setData(minepiece.noah.client.mera.MeraAnim.KEY, minepiece.noah.client.mera.MeraAnim.of(entity, partialTicks));
 		// Doku Doku no Mi : pendant le Venom Demon, le corps du joueur devient du poison brillant (DokuLayer)
 		state.setData(minepiece.noah.client.doku.DokuLayer.KEY, minepiece.noah.client.doku.DokuLayer.extract(entity, partialTicks));
+		// Buki Buki no Mi : armes (jambe-revolver, Gatling, épée, missile) ; corps face au regard ; missile = corps caché
+		minepiece.noah.client.buki.BukiFx.extract(entity, state, partialTicks);
+		// Gomu Gomu no Mi : technique (bras étirés cachés, corps face au regard) et Gear (pose, peau rougie, Boundman)
+		minepiece.noah.client.gomu.GomuFx.extract(entity, state, partialTicks);
 
 		// Hommes-Poissons : tête de l espèce à la place de celle du joueur, branchies (après les transformations des fruits)
 		minepiece.noah.client.fishman.FishmanRenderer.extract(entity, state, race, partialTicks);
@@ -257,6 +261,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.rightArm, true);
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.rightArm, true);
 		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.rightArm, skin);
+		minepiece.noah.client.gomu.GomuLayer.submitFirstPerson(poseStack, collector, model.rightArm);
 	}
 
 	/** Hommes-Poissons : main palmée, avant-bras et nageoire sur les bras vus à la 1re personne. */
@@ -291,6 +296,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.mera.MeraLayer.submitFirstPerson(poseStack, collector, model.leftArm, false);
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.leftArm, false);
 		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.leftArm, skin);
+		minepiece.noah.client.gomu.GomuLayer.submitFirstPerson(poseStack, collector, model.leftArm);
 	}
 
 	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
@@ -340,6 +346,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 			CallbackInfo ci) {
 		minepiece.noah.client.bomu.BomuAnim.body(state.getData(minepiece.noah.client.bomu.BomuAnim.KEY), poseStack);
 		minepiece.noah.client.supa.SupaAnim.body(state.getData(minepiece.noah.client.supa.SupaAnim.KEY), poseStack);
+		// Gomu Gomu no Mi : le corps se penche vers le coup, ou se couche vers le point d'accroche du Rocket
+		minepiece.noah.client.gomu.GomuFx.body(state.getData(minepiece.noah.client.gomu.GomuFx.KEY), poseStack);
 	}
 
 	/** Haki : le corps entier se décale pendant les esquives (pas de côté, recul, se baisser). */

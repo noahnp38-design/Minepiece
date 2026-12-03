@@ -18,7 +18,7 @@ import minepiece.noah.client.doku.VenomBody.Prim;
  */
 final class HydraShape {
 	/** Ouvertures de la mâchoire gardées (0 = fermée, 1 = grande ouverte). */
-	static final int JAW_LEVELS = 6;
+	static final int JAW_LEVELS = 9;
 	/** Angle de la mâchoire grande ouverte (radians). */
 	static final float JAW_MAX = 1.0F;
 

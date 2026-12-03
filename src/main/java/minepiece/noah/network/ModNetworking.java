@@ -69,8 +69,8 @@ public final class ModNetworking {
 			} else if (slot == SLOT_PAGE) {
 				// R : la page est changée côté client, rien à faire ici pour les autres fruits.
 			} else if (slot == GiraffeAbilities.SLOT_CYCLE && (heldFruit == DevilFruit.MERA_MERA_NO_MI || heldFruit == DevilFruit.GORO_GORO_NO_MI
-					|| heldFruit == DevilFruit.YAMI_YAMI_NO_MI)) {
-				// Mera Mera no Mi : V = Dai Enkai : Entei ; Goro Goro no Mi : V = Raigo ; Yami Yami no Mi : V = Soleil Noir.
+					|| heldFruit == DevilFruit.YAMI_YAMI_NO_MI || heldFruit == DevilFruit.ZUSHI_ZUSHI_NO_MI)) {
+				// Mera Mera no Mi : V = Dai Enkai : Entei ; Goro Goro no Mi : V = Raigo ; Yami Yami no Mi : V = Soleil Noir ; Zushi Zushi no Mi : V = Météorite.
 				// Touche MAINTENUE (appui = charge, relâche = lancer)
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 3);
@@ -87,6 +87,9 @@ public final class ModNetworking {
 				if (payload.pressed()) {
 					if (heldFruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
 						minepiece.noah.ability.phoenix.PhoenixAbilities.requestForm(context.player(), false);
+					} else if (heldFruit == DevilFruit.GOMU_GOMU_NO_MI) {
+						// Gomu Gomu no Mi : B = Gear suivant (base -> Second -> Third -> Fourth -> base)
+						minepiece.noah.ability.gomu.GomuAbilities.cycleGear(context.player());
 					} else {
 						GiraffeAbilities.requestForm(context.player(), heldFruit != DevilFruit.USHI_USHI_NO_MI);
 					}

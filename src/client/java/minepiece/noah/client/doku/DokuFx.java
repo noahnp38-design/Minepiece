@@ -49,6 +49,35 @@ public final class DokuFx {
 		int poseLen;
 		/** Corps teinté de violet pendant les attaques (forme normale) : début de la teinte et fin de l'attaque en cours. */
 		long tintStart = Long.MIN_VALUE, tintUntil = Long.MIN_VALUE;
+		/**
+		 * Têtes au repos telles que dessinées : elles suivent leur place en douceur (ressort amorti), comme des serpents,
+		 * au lieu de sauter avec chaque rotation du corps (au bout de longs cous, le moindre à-coup se voyait).
+		 */
+		final Vec3[] smPos = new Vec3[3], smFwd = new Vec3[3];
+		final float[] smJaw = new float[3];
+		final double[] smAt = new double[3];
+	}
+
+	/** La tête n° i suit sa place (pos, direction, mâchoire) en douceur ; appelé une fois par image (now : ticks de jeu). */
+	static void follow(State s, int i, Hydra.Head h, double now) {
+		double t = now;
+		if (s.smPos[i] == null) {
+			s.smPos[i] = h.pos;
+			s.smFwd[i] = h.fwd;
+			s.smJaw[i] = h.jaw;
+			s.smAt[i] = t;
+			return;
+		}
+		float dt = (float) Math.min(0.1, Math.max(0, (t - s.smAt[i]) / 20.0));
+		s.smAt[i] = t;
+		float kp = 1 - (float) Math.exp(-dt * 6.0), kf = 1 - (float) Math.exp(-dt * 7.0), kj = 1 - (float) Math.exp(-dt * 14.0);
+		s.smPos[i] = s.smPos[i].lerp(h.pos, kp);
+		Vec3 f = s.smFwd[i].lerp(h.fwd, kf);
+		s.smFwd[i] = f.lengthSqr() < 1.0E-6 ? h.fwd : f.normalize();
+		s.smJaw[i] += (h.jaw - s.smJaw[i]) * kj;
+		h.pos = s.smPos[i];
+		h.fwd = s.smFwd[i];
+		h.jaw = s.smJaw[i];
 	}
 
 	static final Map<Integer, State> STATES = new HashMap<>();
@@ -249,10 +278,12 @@ public final class DokuFx {
 				if (n == 0) {
 					s.heads = 0;
 					java.util.Arrays.fill(s.launched, false);
+					java.util.Arrays.fill(s.smPos, null);
 				} else {
 					for (int i = s.heads; i < n; i++) {
 						s.headBorn[i] = now;
 						s.launched[i] = false;
+						s.smPos[i] = null;
 					}
 					s.heads = n;
 					s.headsDemon = demon;
@@ -281,7 +312,8 @@ public final class DokuFx {
 				if (e instanceof Player pl) {
 					Hydra.Head h = Hydra.rest(pl, s, i, now, 0, (float) (now % 100000));
 					if (h != null) {
-						from = h.pos;
+						// la morsure part d'où la tête était dessinée
+						from = s.smPos[i] != null ? s.smPos[i] : h.pos;
 					}
 				}
 				s.launched[i] = true;
@@ -442,6 +474,11 @@ public final class DokuFx {
 				}
 				Hydra.Head h = Hydra.rest(p, s, i, now, 0, time);
 				if (h != null) {
+					// (les gouttes tombent de la tête telle qu'elle est dessinée : position lissée)
+					if (s.smPos[i] != null) {
+						h.pos = s.smPos[i];
+						h.fwd = s.smFwd[i];
+					}
 					Pal pal = h.pal;
 					// gouttes qui tombent des coulures de la gueule et du cou
 					Vec3 chin = h.pos.add(h.fwd.scale((0.5 + RND.nextDouble() * 1.3) * h.scale)).add(0, -0.45 * h.scale, 0);
@@ -559,6 +596,7 @@ public final class DokuFx {
 				if (!s.launched[i]) {
 					Hydra.Head h = Hydra.rest(p, s, i, ls.gameTime, partial, time);
 					if (h != null) {
+						follow(s, i, h, now);
 						heads.add(h);
 					}
 				}

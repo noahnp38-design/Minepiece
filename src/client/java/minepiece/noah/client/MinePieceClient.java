@@ -55,6 +55,8 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.mochi.MochiClient.init();
 		minepiece.noah.client.soru.SoruClient.init();
 		minepiece.noah.client.doku.DokuClient.init();
+		minepiece.noah.client.buki.BukiClient.init();
+		minepiece.noah.client.gomu.GomuClient.init();
 		minepiece.noah.client.giraffe.GiraffeClient.init();
 		minepiece.noah.client.hie.HieClient.init();
 		minepiece.noah.client.bomu.BomuClient.init();
