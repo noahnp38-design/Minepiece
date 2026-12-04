@@ -537,54 +537,95 @@ public final class MarineShipModel {
 
 	private static final String[] FLAG_GULL = {".##.##.", "#..#..#"};
 
-	/** Voile sous la vergue (yTop = rang du haut, yBot = rang du bas), un peu plus étroite en haut, bombée vers +x. */
+	/**
+	 * Voile carrée sous sa vergue (yTop = rang du haut, yBot = rang du bas) : toile pleine un peu plus étroite en haut,
+	 * gonflée vers l'avant en arc de haut en bas (creux le plus profond au milieu, la toile revient sur la vergue en haut
+	 * et sur la vergue du dessous en bas). Chaque marche de l'arc est adoucie par des escaliers en laine, devant et
+	 * derrière : vue de côté la voile est une courbe lisse, vue de face une toile nette où la mouette et « MARINE » ne
+	 * sont pas déformés.
+	 */
 	private void sail(int mx, int yTop, int yBot, int hw, int motif) {
 		for (int z = -hw - 1; z <= hw + 1; z++) set(mx + 1, yTop + 1, z, Math.abs(z) >= hw ? YARD_END : YARD);
 		int h = yTop - yBot;
-		for (int y = yBot; y <= yTop; y++) {
-			int row = yTop - y;
-			int w = hw - (row <= h / 3 ? 1 : 0);
-			int prev = Integer.MIN_VALUE;
-			double sy = Math.sin(Math.PI * (row + 0.5) / (h + 1));
+		int depth = h >= 11 ? 3 : 2;
+		int[] d = new int[h + 1];
+		for (int row = 0; row <= h; row++) d[row] = (int) Math.round(depth * Math.sin(Math.PI * (row + 0.5) / (h + 1)));
+		for (int row = 0; row <= h; row++) {
+			int y = yTop - row, x = mx + 1 + d[row];
+			int w = width(hw, h, row);
 			for (int z = -w; z <= w; z++) {
-				double sz = Math.sin(Math.PI * (z + w + 0.5) / (2 * w + 1));
-				int x = mx + 1 + (int) Math.round(2.2 * sz * Math.sqrt(sy));
-				// motif vu de face (depuis +x, la gauche du spectateur est +z)
-				int col = hw - z;
-				boolean mark = switch (motif) {
-					// le blanc entre « MAR » et « INE » tombe sur l'axe : le foc, vu de face, ne coupe aucune lettre
-					case 2 -> gull(col - (hw - 10), row - 1) || glyph(col - (hw - 14), row - 7);
-					case 1 -> gull(col - (hw - 10), row - (h - 4) / 2);
-					default -> false;
-				};
-				set(x, y, z, mark ? MARK : SAIL);
-				if (prev != Integer.MIN_VALUE && prev != x) set(prev, y, z, SAIL);   // pas de trou entre deux plis
-				prev = x;
+				int col = hw - z;   // motif vu de face (depuis +x, la gauche du spectateur est +z)
+				boolean m = mark(motif, hw, h, col, row);
+				set(x, y, z, m ? MARK : SAIL);
+				if (row == h || Math.abs(z) > width(hw, h, row + 1)) continue;
+				boolean mb = mark(motif, hw, h, col, row + 1);
+				if (d[row + 1] == d[row] + 1) {          // la toile avance en descendant
+					set(x + 1, y, z, cloth(m, Direction.WEST, false));
+					set(x, y - 1, z, cloth(mb, Direction.EAST, true));
+				} else if (d[row + 1] == d[row] - 1) {   // elle recule en descendant
+					set(x, y - 1, z, cloth(mb, Direction.WEST, true));
+					set(x - 1, y, z, cloth(m, Direction.EAST, false));
+				}
 			}
 		}
 	}
 
-	/** Mouette de la Marine (21 x 5) : ailes épaisses en arcs, corps au centre, pointes tombantes. */
+	/** Demi-largeur de la voile au rang row (le tiers du haut est plus étroit d'un bloc de chaque côté). */
+	private static int width(int hw, int h, int row) {
+		return hw - (row <= h / 3 ? 1 : 0);
+	}
+
+	/** Escalier de laine (blanc, ou bleu sur le motif) qui adoucit un pli de la voile. */
+	private static BlockState cloth(boolean mark, Direction d, boolean top) {
+		return stairs(Blocks.WOOL_STAIRS.pick(mark ? DyeColor.BLUE : DyeColor.WHITE), d, top);
+	}
+
+	/**
+	 * Pixel bleu du motif (col depuis la gauche vue de face, row depuis le haut) : 2 = grande mouette + « MARINE »
+	 * centré dessous (le blanc entre « MAR » et « INE » tombe pile sur l'axe : le foc et le beaupré, vus de face, ne
+	 * coupent aucune lettre),
+	 * 1 = mouette au milieu, 0 = voile unie.
+	 */
+	private static boolean mark(int motif, int hw, int h, int col, int row) {
+		return switch (motif) {
+			case 2 -> gull(hw, col - hw, row - 1) || glyph(col - (hw - 13), row - 7);
+			case 1 -> gull(hw, col - hw, row - (h + 1 - (hw >= 13 ? GULL_BIG : GULL).length) / 2);
+			default -> false;
+		};
+	}
+
+	/**
+	 * Mouette de la Marine vue de face : tête au centre, ailes en arcs épais qui retombent en pointe, corps et queue
+	 * dessous. Grande (25 x 5) sur les basses voiles, petite (21 x 4) ailleurs.
+	 */
+	private static final String[] GULL_BIG = {
+			"....######.###.######....",
+			"..###....#######....###..",
+			".##........###........##.",
+			"##.........###.........##",
+			"#...........#...........#"};
 	private static final String[] GULL = {
-			"...#####.....#####...",
-			".#########.#########.",
-			"###.....#####.....###",
+			"...#####.###.#####...",
+			".##....#######....##.",
 			"##.......###.......##",
 			"#.........#.........#"};
 
-	private static boolean gull(int col, int row) {
-		return row >= 0 && row < GULL.length && col >= 0 && col < GULL[0].length() && GULL[row].charAt(col) == '#';
+	/** dc = écart à la colonne du milieu de la voile. */
+	private static boolean gull(int hw, int dc, int row) {
+		String[] g = hw >= 13 ? GULL_BIG : GULL;
+		int col = dc + g[0].length() / 2;
+		return row >= 0 && row < g.length && col >= 0 && col < g[0].length() && g[row].charAt(col) == '#';
 	}
 
 	private static final Map<Character, String[]> FONT = Map.of(
 			'M', new String[] {"#...#", "##.##", "#.#.#", "#...#", "#...#"},
-			'A', new String[] {".##.", "#..#", "####", "#..#", "#..#"},
+			'A', new String[] {".#.", "#.#", "###", "#.#", "#.#"},
 			'R', new String[] {"##.", "#.#", "##.", "#.#", "#.#"},
-			'I', new String[] {"#", "#", "#", "#", "#"},
-			'N', new String[] {"#..#", "##.#", "#.##", "#..#", "#..#"},
+			'I', new String[] {"###", ".#.", ".#.", ".#.", "###"},
+			'N', new String[] {"#...#", "##..#", "#.#.#", "#..##", "#...#"},
 			'E', new String[] {"###", "#..", "##.", "#..", "###"});
 
-	/** Pixel (col, row) du mot « MARINE » (25 de large ; col depuis la gauche, row depuis le haut). */
+	/** Pixel (col, row) du mot « MARINE » (27 de large : « MAR » 13, blanc, « INE » 13 ; col depuis la gauche, row depuis le haut). */
 	private static boolean glyph(int col, int row) {
 		if (col < 0 || row < 0 || row >= 5) return false;
 		for (char c : "MARINE".toCharArray()) {
@@ -604,24 +645,52 @@ public final class MarineShipModel {
 		triangle(39, 15, 25, 20, 19, 40);
 	}
 
-	/** Voile triangulaire dans le plan z = 0 (amure, point d'écoute, point de drisse). */
+	/**
+	 * Voile triangulaire dans le plan z = 0 (amure, point d'écoute, point de drisse). Chaque case est découpée en quatre
+	 * quarts : pleine si les quatre sont dans la voile, escalier de laine s'il en manque un, dalle s'il ne reste que la
+	 * moitié haute ou basse : les bords en biais sont lissés au lieu de faire des marches d'un bloc.
+	 */
 	private void triangle(int ax, int ay, int bx, int by, int cx, int cy) {
 		int x0 = Math.min(ax, Math.min(bx, cx)), x1 = Math.max(ax, Math.max(bx, cx));
 		int y0 = Math.min(ay, Math.min(by, cy)), y1 = Math.max(ay, Math.max(by, cy));
-		for (int x = x0; x <= x1; x++)
-			for (int y = y0; y <= y1; y++) {
-				boolean in = false;
-				for (double sx = 0.25; sx < 1 && !in; sx += 0.5)
-					for (double sy = 0.25; sy < 1 && !in; sy += 0.5) {
-						double px = x + sx - 0.5, py = y + sy - 0.5;
-						double d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
-						double d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
-						double d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
-						boolean neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
-						in = !(neg && pos);
-					}
-				if (in) soft(x, y, 0, SAIL);
+		for (int x = x0 - 1; x <= x1 + 1; x++)
+			for (int y = y0 - 1; y <= y1 + 1; y++) {
+				// quarts : 0 = bas-ouest, 1 = bas-est, 2 = haut-ouest, 3 = haut-est
+				boolean[] q = new boolean[4];
+				int n = 0;
+				for (int k = 0; k < 4; k++) {
+					int hits = 0;
+					for (int i = 0; i < 2; i++)
+						for (int j = 0; j < 2; j++) {
+							double px = x - 0.5 + (k % 2) * 0.5 + 0.125 + i * 0.25;
+							double py = y - 0.5 + (k / 2) * 0.5 + 0.125 + j * 0.25;
+							if (inTriangle(px, py, ax, ay, bx, by, cx, cy)) hits++;
+						}
+					q[k] = hits >= 2;
+					if (q[k]) n++;
+				}
+				BlockState b = null;
+				if (n == 4) {
+					b = SAIL;
+				} else if (n == 3) {
+					boolean bottom = q[0] && q[1];   // le quart manquant est en haut : escalier posé
+					boolean westFull = bottom ? q[2] : q[0];
+					b = stairs(Blocks.WOOL_STAIRS.pick(DyeColor.WHITE), westFull ? Direction.WEST : Direction.EAST, !bottom);
+				} else if (n == 2 && q[0] && q[1]) {
+					b = slab(Blocks.WOOL_SLAB.pick(DyeColor.WHITE), SlabType.BOTTOM);
+				} else if (n == 2 && q[2] && q[3]) {
+					b = slab(Blocks.WOOL_SLAB.pick(DyeColor.WHITE), SlabType.TOP);
+				}
+				if (b != null) soft(x, y, 0, b);
 			}
+	}
+
+	private static boolean inTriangle(double px, double py, int ax, int ay, int bx, int by, int cx, int cy) {
+		double d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+		double d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+		double d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+		boolean neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+		return !(neg && pos);
 	}
 
 	/** Barre, étrave, ancres, tonneaux, lanternes sur les garde-corps. */
