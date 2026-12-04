@@ -64,11 +64,12 @@ public class MarineShipVisualTest implements FabricClientGameTest {
 					new AABB(origin).inflate(40, 30, 40)).size());
 			System.out.println("[MARINE-SHIP] Marines à bord : " + marines + (marines >= 6 ? " : OK" : " : ÉCHEC"));
 			shot(ctx, server, "ms_face", 60, 14, 0, 0, 16, 0);
+			shot(ctx, server, "ms_maquette", 48, 9, -40, 0, 17, 0);
 			shot(ctx, server, "ms_profil", 2, 14, 62, 2, 18, 0);
 			shot(ctx, server, "ms_poupe", -54, 20, -30, 0, 16, 0);
-			shot(ctx, server, "ms_pont", -18, 7.4, 3, 16, 6.5, 0);
-			shot(ctx, server, "ms_tourelle", 34, 13, 7, 20, 9, 0);
-			shot(ctx, server, "ms_cabine", -21, 7.6, 0, -27, 7.5, 0);
+			shot(ctx, server, "ms_pont", -18, 9.4, 3, 16, 8.5, 0);
+			shot(ctx, server, "ms_tourelle", 34, 15, 7, 20, 11, 0);
+			shot(ctx, server, "ms_cabine", -21, 9.6, 0, -27, 9.5, 0);
 			shot(ctx, server, "ms_coque", 34, 3, 26, 0, 4, 0);
 			shot(ctx, server, "ms_dessus", 0, 80, 1, 0, 0, 0);
 			TestCamera.active = false;
