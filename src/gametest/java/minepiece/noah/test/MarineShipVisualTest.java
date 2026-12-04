@@ -59,18 +59,18 @@ public class MarineShipVisualTest implements FabricClientGameTest {
 			server.runCommand("gamemode spectator @a");
 			ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 			TestCamera.hideHud = true;
-			shot(ctx, server, "ms_trois_quarts", 46, 18, 34, 0, 18, 0);
+			shot(ctx, server, "ms_trois_quarts", 50, 20, 40, 2, 20, 0);
 			int marines = server.computeOnServer(s -> s.overworld().getEntitiesOfClass(MarineEntity.class,
 					new AABB(origin).inflate(40, 30, 40)).size());
 			System.out.println("[MARINE-SHIP] Marines à bord : " + marines + (marines >= 6 ? " : OK" : " : ÉCHEC"));
-			shot(ctx, server, "ms_face", 60, 14, 0, 0, 16, 0);
-			shot(ctx, server, "ms_maquette", 48, 9, -40, 0, 17, 0);
-			shot(ctx, server, "ms_profil", 2, 14, 62, 2, 18, 0);
-			shot(ctx, server, "ms_poupe", -54, 20, -30, 0, 16, 0);
-			shot(ctx, server, "ms_pont", -18, 9.4, 3, 16, 8.5, 0);
-			shot(ctx, server, "ms_tourelle", 34, 15, 7, 20, 11, 0);
-			shot(ctx, server, "ms_cabine", -21, 9.6, 0, -27, 9.5, 0);
-			shot(ctx, server, "ms_coque", 34, 3, 26, 0, 4, 0);
+			shot(ctx, server, "ms_face", 64, 16, 0, 0, 20, 0);
+			shot(ctx, server, "ms_maquette", 52, 10, -44, 0, 19, 0);
+			shot(ctx, server, "ms_profil", 4, 18, 70, 4, 21, 0);
+			shot(ctx, server, "ms_poupe", -56, 20, -32, -6, 16, 0);
+			shot(ctx, server, "ms_pont", -12, 12.6, 3.5, 16, 9, 0);
+			shot(ctx, server, "ms_tourelle", 38, 17, 9, 24, 13, 0);
+			shot(ctx, server, "ms_cabine", -23.2, 11.6, 0.5, -28, 10.8, 0.5);
+			shot(ctx, server, "ms_coque", -40, 4, 26, -18, 7, 0);
 			shot(ctx, server, "ms_dessus", 0, 80, 1, 0, 0, 0);
 			TestCamera.active = false;
 			TestCamera.hideHud = false;
