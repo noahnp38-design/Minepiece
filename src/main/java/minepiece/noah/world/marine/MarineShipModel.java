@@ -7,19 +7,29 @@ import java.util.Map;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
 import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LayeredCauldronBlock;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -43,7 +53,15 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  *   fenêtres sombres, galerie de poupe, barre, cabine du capitaine, lanternes ;
  * - trois mâts (bas-mâts épais), hunes à garde-corps, haubans, vergues aux bouts effilés, voiles bombées en trapèze ;
  *   pavillon blanc de la Marine au grand mât, flammes bleu clair ailleurs ;
- * - entrepont (plancher, tonneaux, hamacs, lanternes) : de l'air, jamais l'eau de la mer.
+ * - aménagements intérieurs (de l'air, jamais l'eau de la mer), tous éclairés :
+ *   - château arrière : cabine du capitaine (bureau face à la porte, lit, bibliothèque, tapis), salle des cartes, carré
+ *     des officiers (lits, table, lutrin) ;
+ *   - gaillard d'avant : cuisine (fumoir, four, chaudron, plan de travail, gâteau, provisions) ;
+ *   - entrepont (sous le pont principal) : armurerie (râteliers de fusils, canon de rechange, boulets, poudre, cible),
+ *     couchettes superposées de l'équipage, réfectoire (longue table, bancs), prison à l'avant (cellules à barreaux,
+ *     portes de fer ouvertes par levier) ;
+ *   - cale (tout en bas) : tonneaux, foin, sacs, boulets, citrouilles et melons le long des bords ;
+ *   - coffres à butin (tables minepiece:chests/marine_ship_*) dans chaque pièce.
  * Les barrières sont raccordées ici (le modèle connaît tous ses voisins).
  */
 public final class MarineShipModel {
@@ -60,12 +78,16 @@ public final class MarineShipModel {
 	/** Un Marine de l'équipage (gunner : tireur). */
 	public record Crew(double x, double y, double z, boolean gunner) {}
 
+	/** Coffre (ou tonneau) rempli à la génération avec la table de butin minepiece:chests/<table>. */
+	public record Loot(int x, int y, int z, String table) {}
+
 	private static MarineShipModel instance;
 
 	private final List<BlockState> palette = new ArrayList<>();
 	private final Map<BlockState, Short> index = new HashMap<>();
 	private final short[] cells = new short[SX * SY * SZ];
 	private final List<Crew> crew = new ArrayList<>();
+	private final List<Loot> loot = new ArrayList<>();
 
 	public static synchronized MarineShipModel get() {
 		if (instance == null) {
@@ -92,6 +114,10 @@ public final class MarineShipModel {
 
 	public List<Crew> crew() {
 		return crew;
+	}
+
+	public List<Loot> loot() {
+		return loot;
 	}
 
 	private static int idx(int x, int y, int z) {
@@ -283,12 +309,15 @@ public final class MarineShipModel {
 		mast(MIZZEN, 9, new int[][] {{11, 9, 1}, {9, 7, 0}}, false);
 		bowsprit();
 		details();
-		below();
-		// équipage : sur le pont principal (on y marche en y = 7), deux tireurs sur le gaillard et la dunette
+		rooms();
+		// équipage : sur le pont principal (on y marche en y = 7), deux tireurs sur le gaillard et la dunette,
+		// un gardien devant la prison et un dans la cale
 		double[][] spots = {{6, 3}, {6, -3}, {-3, 3}, {-5, -3}, {12, -2}, {-9, 3}};
 		for (double[] s : spots) crew.add(new Crew(s[0] + 0.5, 7, s[1] + 0.5, false));
 		crew.add(new Crew(22.5, 10, 4.5, true));
 		crew.add(new Crew(-25.5, 13, 3.5, true));
+		crew.add(new Crew(23.5, 3, 0.5, false));
+		crew.add(new Crew(7.5, -2, 0.5, false));
 	}
 
 	/** Bordé : couleurs par rang, ceinture en escaliers, sabords, châteaux lavande à fenêtres ; garde-corps. */
@@ -425,20 +454,6 @@ public final class MarineShipModel {
 			set(STERN - 1, y, 0, Blocks.DARK_OAK_PLANKS);
 			if (y <= 4) set(STERN - 2, y, 0, Blocks.DARK_OAK_PLANKS);
 		}
-		// cabine du capitaine (sous le château de poupe) : bureau, carte, fauteuil, coffre, étagère
-		set(-26, 10, 0, Blocks.CARTOGRAPHY_TABLE);
-		set(-25, 10, 0, stairs(Blocks.SPRUCE_STAIRS, Direction.EAST, false));
-		set(-27, 10, -3, Blocks.BOOKSHELF);
-		set(-27, 11, -3, Blocks.BOOKSHELF);
-		set(-27, 10, 3, Blocks.BARREL);
-		set(-24, 11, 0, hanging());
-		// pièces sous la dunette et sous le gaillard
-		set(-17, 8, 3, hanging());
-		set(-20, 7, -4, Blocks.BARREL);
-		set(-20, 7, 4, Blocks.BARREL);
-		set(24, 8, 0, hanging());
-		set(28, 7, 2, Blocks.BARREL);
-		set(28, 7, -2, Blocks.BARREL);
 	}
 
 	/** Cloison blanche en travers en x, de y0 à y1, porte au milieu, deux fenêtres. */
@@ -448,9 +463,13 @@ public final class MarineShipModel {
 				if (!inHull(x, y, z) || sideEdge(x, y, z)) continue;
 				set(x, y, z, y == y0 + 1 && Math.abs(z) == 3 ? GLASS : BAND);
 			}
-		BlockState door = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, face).setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
-		set(x, y0, 0, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-		set(x, y0 + 1, 0, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		door(x, y0, 0, face, Blocks.SPRUCE_DOOR);
+	}
+
+	private void door(int x, int y, int z, Direction face, Block b) {
+		BlockState door = b.defaultBlockState().setValue(DoorBlock.FACING, face).setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
+		set(x, y, z, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+		set(x, y + 1, z, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 	}
 
 	private static BlockState hanging() {
@@ -727,21 +746,313 @@ public final class MarineShipModel {
 		}
 	}
 
-	/** Entrepont : plancher, tonneaux, hamacs, lanternes sous le pont. */
-	private void below() {
+	// ------------------------------------------------------------------ aménagements intérieurs
+
+	/**
+	 * Pièces du navire. Sous le pont principal, un faux-pont (y = 2) sépare l'entrepont (y 3..5) de la cale (y -2..1,
+	 * plancher en y = -3) ; les bouts de la cale, trop bas et trop étroits, sont comblés (pas de recoin noir où des
+	 * monstres apparaîtraient). Puis l'ameublement, pièce par pièce.
+	 */
+	private void rooms() {
 		for (int x = MIN_X; x <= MAX_X; x++)
-			for (int z = MIN_Z; z <= MAX_Z; z++)
+			for (int z = MIN_Z; z <= MAX_Z; z++) {
 				if (inHull(x, -3, z) && !shell(x, -3, z)) set(x, -3, z, PLANK);
-		for (int x : new int[] {-14, -10, 8, 11}) {
-			set(x, -2, 4, Blocks.BARREL);
-			set(x, -2, -4, Blocks.BARREL);
+				for (int y = MIN_Y; y <= 1; y++)
+					if ((x <= -14 || x >= 18) && air(x, y, z)) set(x, y, z, PLANK);
+				if (air(x, 2, z)) set(x, 2, z, PLANK);   // (l'échelle et les mâts traversent)
+			}
+		hold();
+		partition(-18, 3, 5, Direction.EAST);
+		partition(19, 3, 5, Direction.WEST);
+		armory();
+		crewDeck();
+		brig();
+		galley();
+		officers();
+		chartRoom();
+		captain();
+	}
+
+	/** Case d'air à l'intérieur de la coque. */
+	private boolean air(int x, int y, int z) {
+		BlockState s = at(x, y, z);
+		return s != null && s.isAir();
+	}
+
+	/** Demi-largeur intérieure en (x, y) : |z| de la dernière case d'air avant le bordé. */
+	private static int inner(int x, int y) {
+		int z = 0;
+		while (inHull(x, y, z + 1) && !shell(x, y, z + 1)) z++;
+		return z;
+	}
+
+	/** Cloison de planches en travers en x (de y0 à y1), porte au milieu. */
+	private void partition(int x, int y0, int y1, Direction face) {
+		for (int y = y0; y <= y1; y++)
+			for (int z = MIN_Z; z <= MAX_Z; z++)
+				if (air(x, y, z)) set(x, y, z, PLANK);
+		door(x, y0, 0, face, Blocks.SPRUCE_DOOR);
+	}
+
+	/** Coffre tourné vers front, rempli avec minepiece:chests/<table>. */
+	private void chest(int x, int y, int z, Direction front, String table) {
+		set(x, y, z, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, front));
+		loot.add(new Loot(x, y, z, table));
+	}
+
+	private static BlockState barrel(Direction d) {
+		return Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, d);
+	}
+
+	/** Lit : pied en (x, y, z), tête un bloc plus loin vers toHead. */
+	private void bed(int x, int y, int z, Direction toHead, DyeColor color) {
+		BlockState b = Blocks.BED.pick(color).defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, toHead);
+		set(x, y, z, b.setValue(BlockStateProperties.BED_PART, BedPart.FOOT));
+		set(x + toHead.getStepX(), y, z + toHead.getStepZ(), b.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
+	}
+
+	private static BlockState facing(Block b, Direction d) {
+		return b.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, d);
+	}
+
+	private static BlockState candles(int n) {
+		return Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, n).setValue(CandleBlock.LIT, true);
+	}
+
+	private static BlockState onFloor(Block b, Direction d) {
+		return facing(b, d).setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR);
+	}
+
+	private static final BlockState SHELF = slab(Blocks.SPRUCE_SLAB, SlabType.TOP);
+	private static final BlockState DESK = slab(Blocks.DARK_OAK_SLAB, SlabType.TOP);
+	private static final BlockState WATER_CAULDRON = Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3);
+
+	/**
+	 * Cale : marchandises contre chaque bord (une lettre par x de -13 à 17 : B tonneaux debout sur deux rangs, b un seul,
+	 * X tonneaux couchés, H foin sur deux rangs et deux de profondeur, h une botte, K boulets, S sacs, P citrouille,
+	 * M melon, C coffre, L tonneau à butin), allée au milieu, lanternes au plafond.
+	 */
+	private void hold() {
+		String[] rows = {"HHhBBXX.CKK.SSb..BBXXPM.CbHHhBB", "BBXXhH.KC.SSS.bB..XXBBLMP.CBBhH"};
+		for (int side = 0; side < 2; side++) {
+			int s = side == 0 ? -1 : 1;
+			Direction in = s > 0 ? Direction.NORTH : Direction.SOUTH;
+			for (int i = 0; i < rows[side].length(); i++) {
+				int x = -13 + i, e = inner(x, -2) * s, e1 = e - s;
+				switch (rows[side].charAt(i)) {
+					case 'B' -> { set(x, -2, e, barrel(Direction.UP)); set(x, -1, e, barrel(Direction.UP)); }
+					case 'b' -> set(x, -2, e, barrel(Direction.UP));
+					case 'X' -> { set(x, -2, e, barrel(in)); set(x, -1, e, barrel(in)); }
+					case 'H' -> { set(x, -2, e, Blocks.HAY_BLOCK); set(x, -1, e, Blocks.HAY_BLOCK); set(x, -2, e1, Blocks.HAY_BLOCK); }
+					case 'h' -> set(x, -2, e, Blocks.HAY_BLOCK);
+					case 'K' -> { set(x, -2, e, Blocks.HEAVY_CORE); set(x, -2, e1, Blocks.HEAVY_CORE); }
+					case 'S' -> { set(x, -2, e, SAIL); set(x, -2, e1, slab(Blocks.WOOL_SLAB.pick(DyeColor.WHITE), SlabType.BOTTOM)); }
+					case 'P' -> set(x, -2, e, Blocks.PUMPKIN);
+					case 'M' -> set(x, -2, e, Blocks.MELON);
+					case 'C' -> chest(x, -2, e, in, "marine_ship_hold");
+					case 'L' -> {
+						set(x, -2, e, barrel(Direction.UP));
+						loot.add(new Loot(x, -2, e, "marine_ship_hold"));
+					}
+					default -> { }
+				}
+			}
 		}
-		for (int x = -8; x <= 4; x += 4) {
-			if (x == 0) continue;
-			set(x, -2, 3, SAIL);
-			set(x, -2, -3, SAIL);
+		for (int x : new int[] {-10, -4, 6, 12}) set(x, 1, 0, hanging());
+	}
+
+	/**
+	 * Armurerie (arrière de l'entrepont) : râteliers de fusils sous une tablette le long des deux bords, deux coffres,
+	 * établi de forgeron et meule, canon de rechange sur son affût, boulets, tonneaux de poudre, cible de paille.
+	 */
+	private void armory() {
+		Block rifle = Blocks.LIGHTNING_ROD.waxed().unaffected();
+		for (int s : new int[] {-1, 1}) {
+			Direction in = s > 0 ? Direction.NORTH : Direction.SOUTH;
+			for (int x = -26; x <= -21; x++) {
+				int e = Math.min(inner(x, 3), inner(x, 4)) * s;
+				if (x == -23) {
+					chest(x, 3, e, in, "marine_ship_armory");
+					continue;
+				}
+				set(x, 3, e, rifle);
+				set(x, 4, e, SHELF);
+			}
+			int e = inner(-20, 3) * s;
+			set(-20, 3, e, s > 0 ? onFloor(Blocks.GRINDSTONE, Direction.EAST) : Blocks.SMITHING_TABLE.defaultBlockState());
+			// poudre : tonneaux debout contre le tableau arrière
+			int eb = inner(-27, 3) * s;
+			set(-27, 3, eb, barrel(Direction.UP));
+			set(-27, 4, eb, barrel(Direction.UP));
+			set(-27, 3, eb - s, barrel(Direction.UP));
 		}
-		for (int x : new int[] {-9, -5, 7, 12}) set(x, 5, 2, hanging());
+		// cible de paille contre le tableau, boulets en tas
+		set(-27, 3, 0, Blocks.HAY_BLOCK);
+		set(-27, 4, 0, Blocks.TARGET);
+		for (int[] k : new int[][] {{-27, -2}, {-27, -3}, {-26, -3}, {-27, 2}}) set(k[0], 3, k[1], Blocks.HEAVY_CORE);
+		// canon de rechange : fût (enclume), culasse, roues
+		set(-25, 3, 0, Blocks.ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.NORTH));
+		set(-24, 3, 0, stairs(Blocks.POLISHED_BLACKSTONE_STAIRS, Direction.EAST, false));
+		set(-24, 3, 1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.SOUTH, true, false));
+		set(-24, 3, -1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.NORTH, true, false));
+		set(-23, 5, 0, hanging());
+		set(-20, 5, 0, hanging());
+	}
+
+	/**
+	 * Entrepont de l'équipage : couchettes superposées tête contre la coque (coffres et tonneaux entre elles), réfectoire
+	 * au milieu (longue table, bancs, bougies, gâteau), tonneaux d'eau et chaudron le long des bords, lanternes.
+	 */
+	private void crewDeck() {
+		for (int x : new int[] {-15, -13, -11, -9, -7, -5, 13, 15, 17})
+			for (int s : new int[] {-1, 1}) {
+				int e = Math.min(inner(x, 3), inner(x, 5));
+				Direction out = s > 0 ? Direction.SOUTH : Direction.NORTH;
+				bed(x, 3, s * (e - 1), out, DyeColor.WHITE);
+				set(x, 4, s * e, SHELF);
+				set(x, 4, s * (e - 1), SHELF);
+				bed(x, 5, s * (e - 1), out, DyeColor.BLUE);
+			}
+		chest(-14, 3, inner(-14, 3), Direction.NORTH, "marine_ship_crew");
+		chest(-10, 3, -inner(-10, 3), Direction.SOUTH, "marine_ship_crew");
+		chest(-6, 3, inner(-6, 3), Direction.NORTH, "marine_ship_crew");
+		for (int[] b : new int[][] {{-12, -1}, {-8, 1}}) {
+			int z = inner(b[0], 3) * b[1];
+			set(b[0], 3, z, barrel(Direction.UP));
+			set(b[0], 4, z, Blocks.LANTERN);
+		}
+		// réfectoire
+		for (int x = 6; x <= 12; x++) {
+			set(x, 3, 0, x == 6 || x == 12 ? RAIL : SHELF);
+			if (x > 6 && x < 12) {
+				set(x, 3, 1, stairs(Blocks.SPRUCE_STAIRS, Direction.SOUTH, false));
+				set(x, 3, -1, stairs(Blocks.SPRUCE_STAIRS, Direction.NORTH, false));
+			}
+		}
+		set(7, 4, 0, candles(3));
+		set(9, 4, 0, Blocks.CAKE);
+		set(11, 4, 0, candles(2));
+		for (int s : new int[] {-1, 1}) {
+			int e = inner(5, 3) * s;
+			Direction in = s > 0 ? Direction.NORTH : Direction.SOUTH;
+			set(5, 3, e, barrel(in));
+			set(6, 3, e, barrel(in));
+			set(5, 4, e, barrel(in));
+			set(8, 3, inner(8, 3) * s, s > 0 ? WATER_CAULDRON : barrel(Direction.UP));
+		}
+		for (int x : new int[] {-11, -6, 9, 16}) set(x, 5, 0, hanging());
+	}
+
+	/** Prison à l'avant de l'entrepont : deux cellules à barreaux, portes de fer (levier devant), coffre des effets saisis. */
+	private void brig() {
+		for (int s : new int[] {-1, 1}) {
+			for (int y = 3; y <= 5; y++) {
+				for (int x = 20; x <= 24; x++) set(x, y, 2 * s, Blocks.IRON_BARS);
+				for (int z = 2; z <= inner(25, y); z++) set(25, y, z * s, Blocks.IRON_BARS);
+			}
+			door(22, 3, 2 * s, s > 0 ? Direction.NORTH : Direction.SOUTH, Blocks.IRON_DOOR);
+			set(22, 3, s, onFloor(Blocks.LEVER, Direction.EAST));
+			// dans la cellule : paillasse, chaînes, toile d'araignée
+			set(20, 3, 5 * s, axis(Blocks.HAY_BLOCK, Direction.Axis.X));
+			set(21, 3, 5 * s, axis(Blocks.HAY_BLOCK, Direction.Axis.X));
+			set(24, 5, 4 * s, Blocks.IRON_CHAIN);
+			set(24, 4, 4 * s, Blocks.IRON_CHAIN);
+			set(23, 5, 3 * s, Blocks.COBWEB);
+		}
+		set(22, 5, 0, hanging());
+		// coin du gardien : coffre des effets saisis, tonneaux, lanterne
+		chest(27, 3, 0, Direction.WEST, "marine_ship_brig");
+		set(26, 3, 2, barrel(Direction.UP));
+		set(26, 4, 2, Blocks.LANTERN);
+		set(26, 3, -2, barrel(Direction.UP));
+	}
+
+	/** Cuisine sous le gaillard d'avant : fumoir, four, plan de travail, chaudron, garde-manger, gâteau. */
+	private void galley() {
+		set(20, 7, -5, facing(Blocks.SMOKER, Direction.SOUTH).setValue(AbstractFurnaceBlock.LIT, false));
+		set(21, 7, -5, facing(Blocks.FURNACE, Direction.SOUTH));
+		set(22, 7, -5, Blocks.CRAFTING_TABLE);
+		set(23, 7, -4, WATER_CAULDRON);
+		set(24, 7, -4, barrel(Direction.UP));
+		set(24, 8, -4, Blocks.LANTERN);
+		chest(20, 7, 5, Direction.NORTH, "marine_ship_galley");
+		set(21, 7, 5, SHELF);
+		set(21, 8, 5, Blocks.CAKE);
+		set(22, 7, 5, SHELF);
+		set(22, 8, 5, Blocks.LANTERN);
+		set(23, 7, 4, barrel(Direction.UP));
+		loot.add(new Loot(23, 7, 4, "marine_ship_galley"));
+		set(24, 7, 4, SAIL);   // sac de farine
+		for (int s : new int[] {-1, 1}) {
+			set(26, 7, 3 * s, barrel(Direction.UP));
+			set(28, 7, 2 * s, barrel(Direction.UP));
+		}
+		set(29, 7, 1, Blocks.MELON);
+		set(29, 7, -1, Blocks.PUMPKIN);
+		set(28, 8, 2, Blocks.LANTERN);
+	}
+
+	/** Carré des officiers (sous la dunette) : quatre lits, coffre, table et chaises, lutrin, bibliothèque. */
+	private void officers() {
+		bulkhead(-22, 7, 8, Direction.EAST);
+		for (int s : new int[] {-1, 1}) {
+			Direction out = s > 0 ? Direction.SOUTH : Direction.NORTH;
+			bed(-21, 7, 4 * s, out, DyeColor.LIGHT_BLUE);
+			bed(-19, 7, 5 * s, out, DyeColor.LIGHT_BLUE);
+		}
+		chest(-20, 7, -5, Direction.SOUTH, "marine_ship_officer");
+		set(-20, 7, 5, barrel(Direction.UP));
+		set(-20, 8, 5, Blocks.LANTERN);
+		set(-16, 7, -3, DESK);
+		set(-15, 7, -3, DESK);
+		set(-17, 7, -3, stairs(Blocks.DARK_OAK_STAIRS, Direction.WEST, false));
+		set(-14, 7, -3, stairs(Blocks.DARK_OAK_STAIRS, Direction.EAST, false));
+		set(-16, 8, -3, Blocks.LANTERN);
+		set(-15, 8, -3, candles(1));
+		set(-15, 7, 5, facing(Blocks.LECTERN, Direction.NORTH));
+		set(-14, 7, 6, Blocks.BOOKSHELF);
+		set(-14, 8, 6, Blocks.BOOKSHELF);
+		set(-17, 7, 6, Blocks.POTTED_FERN);
+	}
+
+	/** Salle des cartes (sous le château de poupe, derrière le carré) : table à cartes, bibliothèque, coffre. */
+	private void chartRoom() {
+		for (int x = -26; x <= -25; x++)
+			for (int z = -1; z <= 1; z++) {
+				set(x, 7, z, SHELF);
+				if (x == -25 && z == 1) set(x, 8, z, Blocks.LANTERN);
+				else set(x, 8, z, Blocks.CARPET.pick(DyeColor.WHITE));   // cartes étalées
+			}
+		for (int x = -25; x <= -24; x++) {
+			set(x, 7, -5, Blocks.BOOKSHELF);
+			set(x, 8, -5, Blocks.BOOKSHELF);
+		}
+		chest(-23, 7, -5, Direction.SOUTH, "marine_ship_officer");
+		set(-26, 7, 5, Blocks.POTTED_FERN);
+		set(-25, 7, 5, Blocks.CARTOGRAPHY_TABLE);
+		set(-24, 7, 5, facing(Blocks.LECTERN, Direction.NORTH));
+		set(-23, 7, 5, barrel(Direction.UP));
+	}
+
+	/** Cabine du capitaine : bureau face à la porte devant les fenêtres de poupe, lit, coffre, bibliothèque, tapis bleu. */
+	private void captain() {
+		for (int z = -1; z <= 1; z++) set(-26, 10, z, DESK);
+		set(-27, 10, 0, stairs(Blocks.DARK_OAK_STAIRS, Direction.WEST, false));
+		set(-26, 11, 1, Blocks.LANTERN);
+		set(-26, 11, 0, Blocks.CARPET.pick(DyeColor.WHITE));
+		set(-26, 11, -1, candles(2));
+		bed(-26, 10, -4, Direction.WEST, DyeColor.BLUE);
+		chest(-25, 10, -4, Direction.SOUTH, "marine_ship_captain");
+		set(-23, 10, -4, Blocks.DECORATED_POT);
+		set(-27, 10, 4, Blocks.BOOKSHELF);
+		set(-26, 10, 4, Blocks.BOOKSHELF);
+		for (int x = -25; x <= -24; x++) {
+			set(x, 10, 4, Blocks.BOOKSHELF);
+			set(x, 11, 4, Blocks.BOOKSHELF);
+		}
+		set(-23, 10, 4, Blocks.POTTED_FERN);
+		for (int x = -25; x <= -23; x++)
+			for (int z = -2; z <= 2; z++) set(x, 10, z, Blocks.CARPET.pick(DyeColor.BLUE));
 	}
 
 	// ------------------------------------------------------------------ liaisons

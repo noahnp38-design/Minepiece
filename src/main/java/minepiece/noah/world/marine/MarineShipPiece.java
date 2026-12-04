@@ -1,9 +1,13 @@
 package minepiece.noah.world.marine;
 
 
+import minepiece.noah.MinePiece;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -20,7 +24,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 /**
  * Un navire de la Marine posé à un endroit (centre du navire au niveau de la mer) avec une rotation. Pendant la
  * génération, chaque chunk ne reçoit que les blocs du modèle qui tombent chez lui (aucune écriture hors du chunk), puis
- * les Marines de l'équipage qui s'y trouvent.
+ * le butin de ses coffres et les Marines de l'équipage qui s'y trouvent.
  */
 public class MarineShipPiece extends StructurePiece {
 	private final BlockPos origin;
@@ -97,7 +101,7 @@ public class MarineShipPiece extends StructurePiece {
 		place(level, origin, rotation, chunkBox);
 	}
 
-	/** Pose le navire (limité à la boîte clip) : blocs, puis équipage. */
+	/** Pose le navire (limité à la boîte clip) : blocs, butin des coffres, puis équipage. */
 	static void place(ServerLevelAccessor level, BlockPos origin, Rotation rotation, BoundingBox clip) {
 		MarineShipModel model = MarineShipModel.get();
 		BoundingBox box = box(origin, rotation);
@@ -117,6 +121,14 @@ public class MarineShipPiece extends StructurePiece {
 						level.setBlock(m.set(x, y, z), s.rotate(rotation), Block.UPDATE_CLIENTS);
 					}
 				}
+			}
+		}
+		for (MarineShipModel.Loot l : model.loot()) {
+			int[] w = toWorld(l.x(), l.z(), rotation);
+			BlockPos pos = origin.offset(w[0], l.y(), w[1]);
+			if (clip.isInside(pos)) {
+				RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), pos,
+						ResourceKey.create(Registries.LOOT_TABLE, MinePiece.id("chests/" + l.table())));
 			}
 		}
 		for (MarineShipModel.Crew c : model.crew()) {
