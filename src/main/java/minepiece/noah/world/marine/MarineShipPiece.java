@@ -8,7 +8,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
+import minepiece.noah.item.ModItems;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.StructureManager;
@@ -85,6 +91,12 @@ public class MarineShipPiece extends StructurePiece {
 		};
 	}
 
+	/** Case monde d'une case locale du modèle. */
+	static BlockPos cell(BlockPos origin, Rotation rot, int x, int y, int z) {
+		int[] w = toWorld(x, z, rot);
+		return origin.offset(w[0], y, w[1]);
+	}
+
 	/** Point local (x, z) d'un décalage monde. */
 	static int[] toLocal(int wx, int wz, Rotation rot) {
 		return switch (rot) {
@@ -101,7 +113,7 @@ public class MarineShipPiece extends StructurePiece {
 		place(level, origin, rotation, chunkBox);
 	}
 
-	/** Pose le navire (limité à la boîte clip) : blocs, butin des coffres, puis équipage. */
+	/** Pose le navire (limité à la boîte clip) : blocs, butin des coffres, armes exposées, puis équipage. */
 	static void place(ServerLevelAccessor level, BlockPos origin, Rotation rotation, BoundingBox clip) {
 		MarineShipModel model = MarineShipModel.get();
 		BoundingBox box = box(origin, rotation);
@@ -124,11 +136,29 @@ public class MarineShipPiece extends StructurePiece {
 			}
 		}
 		for (MarineShipModel.Loot l : model.loot()) {
-			int[] w = toWorld(l.x(), l.z(), rotation);
-			BlockPos pos = origin.offset(w[0], l.y(), w[1]);
+			BlockPos pos = cell(origin, rotation, l.x(), l.y(), l.z());
 			if (clip.isInside(pos)) {
 				RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), pos,
 						ResourceKey.create(Registries.LOOT_TABLE, MinePiece.id("chests/" + l.table())));
+			}
+		}
+		for (MarineShipModel.Frame f : model.frames()) {
+			BlockPos pos = cell(origin, rotation, f.x(), f.y(), f.z());
+			if (clip.isInside(pos)) {
+				ItemFrame frame = new ItemFrame(level.getLevel(), pos, rotation.rotate(f.facing()));
+				frame.setItem(new ItemStack(f.item()), false);
+				level.addFreshEntity(frame);
+			}
+		}
+		for (MarineShipModel.Stand st : model.stands()) {
+			BlockPos pos = cell(origin, rotation, st.x(), st.y(), st.z());
+			if (clip.isInside(pos)) {
+				ArmorStand a = new ArmorStand(level.getLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+				a.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rotation.rotate(st.facing()).toYRot(), 0.0F);
+				a.setShowArms(true);
+				a.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+				a.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.MARINE_SABER));
+				level.addFreshEntity(a);
 			}
 		}
 		for (MarineShipModel.Crew c : model.crew()) {

@@ -75,6 +75,13 @@ public class MarineShipVisualTest implements FabricClientGameTest {
 			shot(ctx, server, "ms_coque", -40, 4, 26, -18, 7, 0);
 			shot(ctx, server, "ms_dessus", 0, 80, 1, 0, 0, 0);
 			System.out.println("[MARINE-SHIP] " + server.computeOnServer(MarineShipVisualTest::loot));
+			int[] shown = server.computeOnServer(s -> {
+				AABB area = new AABB(origin).inflate(45, 25, 45);
+				return new int[] {s.overworld().getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, area, f -> !f.getItem().isEmpty()).size(),
+						s.overworld().getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, area).size()};
+			});
+			System.out.println("[MARINE-SHIP] armurerie : " + shown[0] + " cadres garnis, " + shown[1] + " porte-armures"
+					+ (shown[0] == 6 && shown[1] == 2 ? " : OK" : " : ÉCHEC"));
 			// pièces intérieures (grand angle)
 			ctx.runOnClient(mc -> mc.options.fov().set(95));
 			shot(ctx, server, "ms_in_capitaine", -23, 11.5, 2.6, -27, 10.2, -2);
@@ -85,7 +92,9 @@ public class MarineShipVisualTest implements FabricClientGameTest {
 			shot(ctx, server, "ms_in_refectoire", 14, 4.7, -3, 5, 3.3, 1);
 			shot(ctx, server, "ms_in_armurerie", -19, 4.7, 2, -27, 3.4, -1);
 			shot(ctx, server, "ms_in_prison", 20, 4.7, 0, 27, 3.4, 0);
-			shot(ctx, server, "ms_in_cale", 16, 0.7, 0, -13, -2, 0);
+			shot(ctx, server, "ms_in_cale", 17, 0.7, -2.5, -13, -2, 1.5);
+			shot(ctx, server, "ms_in_cale2", -13, 0.7, 2.5, 14, -2, -1.5);
+			shot(ctx, server, "ms_in_canon", -21, 4.6, -2.5, -27, 3.2, 1.5);
 			ctx.runOnClient(mc -> mc.options.fov().set(70));
 			TestCamera.active = false;
 			TestCamera.hideHud = false;

@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.core.Direction;
+import minepiece.noah.item.ModItems;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.AnvilBlock;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -57,7 +59,8 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  *   - château arrière : cabine du capitaine (bureau face à la porte, lit, bibliothèque, tapis), salle des cartes, carré
  *     des officiers (lits, table, lutrin) ;
  *   - gaillard d'avant : cuisine (fumoir, four, chaudron, plan de travail, gâteau, provisions) ;
- *   - entrepont (sous le pont principal) : armurerie (râteliers de fusils, canon de rechange, boulets, poudre, cible),
+ *   - entrepont (sous le pont principal) : armurerie (sabres et pistolets dans des cadres, porte-armures, canon de rechange, boulets,
+ *     poudre, cible),
  *     couchettes superposées de l'équipage, réfectoire (longue table, bancs), prison à l'avant (cellules à barreaux,
  *     portes de fer ouvertes par levier) ;
  *   - cale (tout en bas) : tonneaux, foin, sacs, boulets, citrouilles et melons le long des bords ;
@@ -81,6 +84,12 @@ public final class MarineShipModel {
 	/** Coffre (ou tonneau) rempli à la génération avec la table de butin minepiece:chests/<table>. */
 	public record Loot(int x, int y, int z, String table) {}
 
+	/** Cadre accroché au mur dans la case (x, y, z), tourné vers facing, avec un objet. */
+	public record Frame(int x, int y, int z, Direction facing, Item item) {}
+
+	/** Porte-armure dans la case (x, y, z), tourné vers facing : plastron de fer et sabre de la Marine. */
+	public record Stand(int x, int y, int z, Direction facing) {}
+
 	private static MarineShipModel instance;
 
 	private final List<BlockState> palette = new ArrayList<>();
@@ -88,6 +97,8 @@ public final class MarineShipModel {
 	private final short[] cells = new short[SX * SY * SZ];
 	private final List<Crew> crew = new ArrayList<>();
 	private final List<Loot> loot = new ArrayList<>();
+	private final List<Frame> frames = new ArrayList<>();
+	private final List<Stand> stands = new ArrayList<>();
 
 	public static synchronized MarineShipModel get() {
 		if (instance == null) {
@@ -118,6 +129,14 @@ public final class MarineShipModel {
 
 	public List<Loot> loot() {
 		return loot;
+	}
+
+	public List<Frame> frames() {
+		return frames;
+	}
+
+	public List<Stand> stands() {
+		return stands;
 	}
 
 	private static int idx(int x, int y, int z) {
@@ -862,39 +881,45 @@ public final class MarineShipModel {
 	}
 
 	/**
-	 * Armurerie (arrière de l'entrepont) : râteliers de fusils sous une tablette le long des deux bords, deux coffres,
-	 * établi de forgeron et meule, canon de rechange sur son affût, boulets, tonneaux de poudre, cible de paille.
+	 * Armurerie (arrière de l'entrepont) : sabres et pistolets de la Marine dans des cadres le long des deux bords,
+	 * tonneaux de poudre, boulets, deux coffres, établi de forgeron et meule, deux porte-armures équipés, canon de
+	 * rechange sur son affût pointé sur une cible de paille.
 	 */
 	private void armory() {
-		Block rifle = Blocks.LIGHTNING_ROD.waxed().unaffected();
 		for (int s : new int[] {-1, 1}) {
 			Direction in = s > 0 ? Direction.NORTH : Direction.SOUTH;
 			for (int x = -26; x <= -21; x++) {
-				int e = Math.min(inner(x, 3), inner(x, 4)) * s;
-				if (x == -23) {
-					chest(x, 3, e, in, "marine_ship_armory");
-					continue;
+				int e = inner(x, 3) * s;
+				switch (x) {
+					case -23 -> chest(x, 3, e, in, "marine_ship_armory");
+					case -24, -22 -> set(x, 3, e, Blocks.HEAVY_CORE);
+					default -> set(x, 3, e, barrel(Direction.UP));
 				}
-				set(x, 3, e, rifle);
-				set(x, 4, e, SHELF);
 			}
+			frames.add(new Frame(-25, 4, inner(-25, 4) * s, in, ModItems.MARINE_SABER));
+			frames.add(new Frame(-23, 4, inner(-23, 4) * s, in, ModItems.PISTOLET_SILEX_MARINE));
+			frames.add(new Frame(-21, 4, inner(-21, 4) * s, in, ModItems.MARINE_SABER));
 			int e = inner(-20, 3) * s;
 			set(-20, 3, e, s > 0 ? onFloor(Blocks.GRINDSTONE, Direction.EAST) : Blocks.SMITHING_TABLE.defaultBlockState());
-			// poudre : tonneaux debout contre le tableau arrière
+			// poudre : tonneaux debout contre le tableau arrière, boulets à côté
 			int eb = inner(-27, 3) * s;
 			set(-27, 3, eb, barrel(Direction.UP));
 			set(-27, 4, eb, barrel(Direction.UP));
 			set(-27, 3, eb - s, barrel(Direction.UP));
+			set(-27, 3, eb - 2 * s, Blocks.HEAVY_CORE);
+			stands.add(new Stand(-26, 3, 3 * s, Direction.EAST));
 		}
-		// cible de paille contre le tableau, boulets en tas
+		// cible de paille contre le tableau
 		set(-27, 3, 0, Blocks.HAY_BLOCK);
 		set(-27, 4, 0, Blocks.TARGET);
-		for (int[] k : new int[][] {{-27, -2}, {-27, -3}, {-26, -3}, {-27, 2}}) set(k[0], 3, k[1], Blocks.HEAVY_CORE);
-		// canon de rechange : fût (enclume), culasse, roues
-		set(-25, 3, 0, Blocks.ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.NORTH));
+		// canon de rechange : long fût (deux enclumes dans l'axe), culasse, roues, boulets
+		BlockState barrelX = Blocks.ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.EAST);
+		set(-26, 3, 0, barrelX);
+		set(-25, 3, 0, barrelX);
 		set(-24, 3, 0, stairs(Blocks.POLISHED_BLACKSTONE_STAIRS, Direction.EAST, false));
-		set(-24, 3, 1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.SOUTH, true, false));
-		set(-24, 3, -1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.NORTH, true, false));
+		set(-25, 3, 1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.SOUTH, true, false));
+		set(-25, 3, -1, trapdoor(Blocks.DARK_OAK_TRAPDOOR, Direction.NORTH, true, false));
+		set(-23, 3, 1, Blocks.HEAVY_CORE);
 		set(-23, 5, 0, hanging());
 		set(-20, 5, 0, hanging());
 	}
