@@ -37,7 +37,9 @@ public class BlackLegLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		if (v == null || state.isInvisible) {
 			return;
 		}
-		Identifier skin = state.skin.body().texturePath();
+		// skin durci du Haki de l'Armement (sur les jambes quand le style est affiché), sinon le skin du joueur
+		Identifier buso = state.getData(minepiece.noah.client.haki.HakiRenderData.BUSO_SKIN);
+		Identifier skin = buso != null ? buso : state.skin.body().texturePath();
 		int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
 		if (v.pose() != null) {
 			int inner = BlackLegBody.ALL & ~BlackLegBody.OUTER;

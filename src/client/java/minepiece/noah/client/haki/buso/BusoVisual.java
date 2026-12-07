@@ -85,8 +85,14 @@ public final class BusoVisual {
 		if (c <= 0.0F) {
 			return null;
 		}
-		Identifier id = BusoSkin.texture(skin.body().texturePath(), skin.model() == PlayerModelType.SLIM, e.getMainArm() == HumanoidArm.LEFT, c);
+		Identifier id = BusoSkin.texture(skin.body().texturePath(), skin.model() == PlayerModelType.SLIM, e.getMainArm() == HumanoidArm.LEFT, c,
+				onLegs(e));
 		return id == skin.body().texturePath() ? null : id;
+	}
+
+	/** Style Jambe Noire affiché (page du style, donnée envoyée à tous) : le Haki recouvre les jambes au lieu des poings. */
+	public static boolean onLegs(Entity e) {
+		return Boolean.TRUE.equals(e.getAttached(minepiece.noah.ability.blackleg.BlackLegStyle.GUARD));
 	}
 
 	/** Vue à la 1re personne : remplace le skin des bras du joueur local par sa version durcie. */

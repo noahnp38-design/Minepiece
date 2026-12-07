@@ -42,7 +42,8 @@ public final class BlackLegStyle {
 	public static final int SLOT_GUARD_ON = 64, SLOT_GUARD_OFF = 65;
 	/**
 	 * Clic gauche hors bloc, style affiché, mains vides : coup de pied simple (jambe droite / gauche, en alternance). Le
-	 * client le joue tout de suite ; le serveur le montre aux autres joueurs. Les dégâts restent ceux du coup normal.
+	 * client le joue tout de suite ; le serveur le montre aux autres joueurs. Les dégâts restent ceux du coup normal (Haki
+	 * de l'Armement compris : il recouvre alors les jambes) ; en Diable Jambe, la cible brûle (BlackLegAttacks.basicKickLanded).
 	 */
 	public static final int SLOT_KICK_R = 66, SLOT_KICK_L = 67;
 	/** Ticks entre le début de l'activation et l'embrasement de la jambe (2,3 s), puis la fin de la cinématique (3,5 s). */
@@ -80,6 +81,8 @@ public final class BlackLegStyle {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> forget(handler.getPlayer()));
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer p && source.is(DamageTypeTags.IS_FALL) && BlackLegAttacks.noFallDamage(p)));
+		// coup de pied simple en Diable Jambe : la cible brûle
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> BlackLegAttacks.basicKickLanded(entity, source, blocked));
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer p) {
 				BlackLegAttacks.cancel(p);

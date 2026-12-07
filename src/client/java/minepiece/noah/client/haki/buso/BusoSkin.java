@@ -55,7 +55,10 @@ public final class BusoSkin {
 	private static final Map<Key, Entry> CACHE = new HashMap<>();
 	private static int serial;
 
-	private record Key(Identifier skin, boolean slim, boolean leftFirst) {}
+	/** Jambes (style Jambe Noire) : rangées recouvertes au-dessus du pied, du bout du pied jusqu'au-dessus du genou. */
+	private static final int CORE_LEGS = 8;
+
+	private record Key(Identifier skin, boolean slim, boolean leftFirst, boolean legs) {}
 
 	private BusoSkin() {}
 
@@ -64,11 +67,20 @@ public final class BusoSkin {
 	 * n'a pas pu être lu. leftFirst : le bras gauche est le bras principal (il durcit en premier).
 	 */
 	public static Identifier texture(Identifier skin, boolean slim, boolean leftFirst, float c) {
+		return texture(skin, slim, leftFirst, c, false);
+	}
+
+	/**
+	 * legs : le Haki recouvre les JAMBES (pieds, tibias, genoux ; style Jambe Noire) au lieu des poings. Sur les jambes
+	 * tout est recouvert, pantalon et chaussures compris (couche de base et seconde couche) ; la jambe droite durcit en
+	 * premier (leftFirst : la gauche).
+	 */
+	public static Identifier texture(Identifier skin, boolean slim, boolean leftFirst, float c, boolean legs) {
 		int f = Math.min(FRAMES, Math.round(c / STEP));
 		if (f <= 0 || skin == null) {
 			return skin;
 		}
-		Key key = new Key(skin, slim, leftFirst);
+		Key key = new Key(skin, slim, leftFirst, legs);
 		Entry e = CACHE.get(key);
 		long now = Util.getMillis();
 		if (e == null) {
@@ -207,8 +219,13 @@ public final class BusoSkin {
 				boolean slim = key.slim();
 				byte right = (byte) (key.leftFirst() ? 2 : 1);
 				byte left = (byte) (key.leftFirst() ? 1 : 2);
-				analyse(right, 40, 16, 40, 32, slim, false);
-				analyse(left, 32, 48, 48, 48, slim, true);
+				if (key.legs()) {
+					analyse(right, 0, 16, 0, 32, false, false, true);
+					analyse(left, 16, 48, 0, 48, false, true, true);
+				} else {
+					analyse(right, 40, 16, 40, 32, slim, false, false);
+					analyse(left, 32, 48, 48, 48, slim, true, false);
+				}
 				return true;
 			} catch (Exception ex) {
 				MinePiece.LOGGER.warn("Skin illisible pour le Haki de l'Armement : {}", key.skin(), ex);
@@ -266,9 +283,11 @@ public final class BusoSkin {
 		 * Un bras : base (ub, vb) et seconde couche (uo, vo) dans le skin 64 x 64. Disposition des faces (UV de cube) :
 		 * dessus (ub+D, vb), dessous = bout du poing (ub+D+W, vb), puis le tour du bras sur 12 rangées depuis (ub, vb+D).
 		 */
-		private void analyse(byte tag, int ub, int vb, int uo, int vo, boolean slim, boolean mirror) {
+		private void analyse(byte tag, int ub, int vb, int uo, int vo, boolean slim, boolean mirror, boolean legs) {
 			final int d = 4;
 			final int w = slim ? 3 : 4;
+			final int core = legs ? CORE_LEGS : CORE;
+			final float reach = core + 3.5F;
 			final int cols = 2 * d + 2 * w;
 			// ---- couleur de référence de la peau : médiane du poing sur la couche de BASE (la seconde couche peut être un gant ou une manche)
 			int[] rs = new int[cols * 2 + w * d], gs = new int[rs.length], bs = new int[rs.length];
@@ -299,12 +318,12 @@ public final class BusoSkin {
 			for (int k = 0; k < cols; k++) {
 				int sx = satinColumn(k, d, w, mirror);
 				float nz = (hash(sx - 1, 0, 41) + 2.0F * hash(sx, 0, 41) + hash(sx + 1, 0, 41)) * 0.25F;
-				int maxCore = CORE + Math.round(nz * 2.4F - 1.2F);
+				int maxCore = core + Math.round(nz * 2.4F - 1.2F);
 				int top = -1;
 				boolean cloth = false;
 				for (int hb = 0; hb <= Math.min(11, maxCore); hb++) {
 					int r = 11 - hb;
-					if (hb <= 1 || skinLike(visible(ub + k, vb + d + r, uo + k, vo + d + r), ref)) {
+					if (legs || hb <= 1 || skinLike(visible(ub + k, vb + d + r, uo + k, vo + d + r), ref)) {
 						top = hb;
 						continue;
 					}
@@ -330,18 +349,18 @@ public final class BusoSkin {
 					} else {
 						break;
 					}
-					if (s < 1.0F && !skinLike(visible(ub + k, vb + d + r, uo + k, vo + d + r), ref)) {
+					if (s < 1.0F && !legs && !skinLike(visible(ub + k, vb + d + r, uo + k, vo + d + r), ref)) {
 						break;
 					}
-					float a = (hb + 0.35F + (hash(sx, hb, 7) - 0.5F) * 1.1F) / 9.5F;
+					float a = (hb + 0.35F + (hash(sx, hb, 7) - 0.5F) * 1.1F) / reach;
 					float sat = (satin[Math.min(11, hb) * 16 + sx] - 128) / 128.0F;
 					float veil = hb < 4 ? 1.0F - hb / 4.0F : 0.0F;
 					// base : toujours (même cachée par une manche transparente par endroits)
 					int base = px(ub + k, vb + d + r);
 					set(ub + k, vb + d + r, tag, s, a, toneOf(base, lref, sat), hb, veil);
-					// seconde couche : seulement la peau (les accessoires et le tissu restent tels quels)
+					// seconde couche : seulement la peau (les accessoires et le tissu restent tels quels) ; jambes : tout
 					int over = px(uo + k, vo + d + r);
-					if ((over >>> 24) > 0 && skinLike(over & 0xFFFFFF, ref)) {
+					if ((over >>> 24) > 0 && (legs || skinLike(over & 0xFFFFFF, ref))) {
 						set(uo + k, vo + d + r, tag, s, a, toneOf(over, lref, sat + 0.04F), hb, veil);
 					}
 				}
@@ -356,7 +375,7 @@ public final class BusoSkin {
 					set(u, v, tag, 1.0F, a, toneOf(px(u, v), lref, sat) - 0.04F, 0.0F, 1.0F);
 					int uo2 = uo + d + w + x, vo2 = vo + y;
 					int over = px(uo2, vo2);
-					if ((over >>> 24) > 0 && skinLike(over & 0xFFFFFF, ref)) {
+					if ((over >>> 24) > 0 && (legs || skinLike(over & 0xFFFFFF, ref))) {
 						set(uo2, vo2, tag, 1.0F, a, toneOf(over, lref, sat), 0.0F, 1.0F);
 					}
 				}
