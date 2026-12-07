@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 731904562,
+    "separation": 12,
+    "spacing": 36,
+    "exclusion_zone": {
+      "other_set": "minepiece:marine_ship",
+      "chunk_count": 8
+    }
+  },
+  "structures": [
+    {
+      "structure": "minepiece:marine_galleon",
+      "weight": 1
+    }
+  ]
+}
