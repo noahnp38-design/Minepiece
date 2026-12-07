@@ -79,6 +79,18 @@ public class MarineEntity extends PathfinderMob {
 		return factionOf(entity) == faction;
 	}
 
+	/**
+	 * Oublie sa cible et sa colère (joueur devenu Marine, /faction). Les buts de ciblage en cours sont arrêtés : sinon
+	 * TargetGoal remettrait aussitôt la cible qu'il retient, sans relire la faction.
+	 */
+	public void forgetTarget() {
+		this.targetSelector.getAvailableGoals().stream()
+				.filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
+				.forEach(net.minecraft.world.entity.ai.goal.WrappedGoal::stop);
+		this.setTarget(null);
+		this.angryAt = null;
+	}
+
 	// ------------------------------------------------------------------ IA
 
 	@Override
@@ -208,11 +220,30 @@ public class MarineEntity extends PathfinderMob {
 		}
 	}
 
-	/** Une place sur la terre ferme à 3 blocs au plus du Marine (dans un chunk chargé), ou null. */
+	/**
+	 * Une place sur la terre ferme à 3 blocs au plus du Marine (dans un chunk chargé), ou null.
+	 * <p>
+	 * Pendant la création du monde (le niveau est alors une {@link net.minecraft.server.level.WorldGenRegion}), la place
+	 * reste dans le chunk en cours de création, comme pour les apparitions de Minecraft. Un compagnon posé dans un chunk
+	 * voisin était rangé dans la liste d'entités de ce voisin, alors que le fil principal pouvait être en train de la
+	 * parcourir pour le charger : ConcurrentModificationException dans addWorldGenChunkEntities (crash du 2026-12-05).
+	 */
 	private BlockPos companionSpot(ServerLevelAccessor level, RandomSource random) {
+		int minX = this.getBlockX() - 3, maxX = this.getBlockX() + 3;
+		int minZ = this.getBlockZ() - 3, maxZ = this.getBlockZ() + 3;
+		if (level instanceof net.minecraft.server.level.WorldGenRegion region) {
+			net.minecraft.world.level.ChunkPos center = region.getCenter();
+			minX = Math.max(minX, center.getMinBlockX());
+			maxX = Math.min(maxX, center.getMaxBlockX());
+			minZ = Math.max(minZ, center.getMinBlockZ());
+			maxZ = Math.min(maxZ, center.getMaxBlockZ());
+			if (minX > maxX || minZ > maxZ) {
+				return null; // le Marine lui-même n'est pas dans ce chunk : pas de compagnon
+			}
+		}
 		for (int tries = 0; tries < 8; tries++) {
-			int x = this.getBlockX() + random.nextInt(7) - 3;
-			int z = this.getBlockZ() + random.nextInt(7) - 3;
+			int x = minX + random.nextInt(maxX - minX + 1);
+			int z = minZ + random.nextInt(maxZ - minZ + 1);
 			if (!level.hasChunk(x >> 4, z >> 4)) {
 				continue;
 			}

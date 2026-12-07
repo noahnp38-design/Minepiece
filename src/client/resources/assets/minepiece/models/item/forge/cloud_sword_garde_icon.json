@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/cloud_sword_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.9956, -34.8883], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -10.9956, -34.8883], "scale": [4, 4, 4]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.9956, -34.8883], "scale": [4, 4, 4]}
+  }
+}

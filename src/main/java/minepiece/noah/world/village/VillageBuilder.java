@@ -12,6 +12,7 @@ import java.util.Set;
 import minepiece.noah.MinePiece;
 import minepiece.noah.entity.ModEntities;
 import minepiece.noah.entity.NpcEntity;
+import minepiece.noah.quest.StoryNpcs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -20,8 +21,10 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.item.DyeColor;
@@ -49,6 +52,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BellAttachType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -104,6 +108,8 @@ final class VillageBuilder {
 		int fMinZ;
 		int fMaxZ;
 		int index;
+		/** Maison aménagée en forge (Tetsu, le forgeron). */
+		boolean smithy;
 
 		Plot(Kind kind, int w, int d, int wallH, int split, int apron) {
 			this.kind = kind;
@@ -212,7 +218,7 @@ final class VillageBuilder {
 	SpawnVillage.Layout layout() {
 		List<SpawnVillage.PlotInfo> infos = new ArrayList<>();
 		for (Plot p : plots) {
-			infos.add(new SpawnVillage.PlotInfo(p.kind.name(), p.ax, p.az, p.y0, p.w, p.d, p.rot, p.facing));
+			infos.add(new SpawnVillage.PlotInfo(p.smithy ? "SMITHY" : p.kind.name(), p.ax, p.az, p.y0, p.w, p.d, p.rot, p.facing));
 		}
 		BlockPos landing = null;
 		BlockPos end = null;
@@ -245,6 +251,7 @@ final class VillageBuilder {
 			}
 		}
 		siting = false;
+		pickSmithy();
 		groundCache.clear();
 		computeBox();
 		clearTrees();
@@ -255,7 +262,13 @@ final class VillageBuilder {
 		stalls();
 		for (Plot p : plots) {
 			switch (p.kind) {
-				case HOUSE -> house(p);
+				case HOUSE -> {
+					if (p.smithy) {
+						smithy(p);
+					} else {
+						house(p);
+					}
+				}
 				case BIG_HOUSE -> bigHouse(p);
 				case TAVERN -> tavern(p);
 				case FARM -> farm(p);
@@ -282,6 +295,19 @@ final class VillageBuilder {
 		villagers();
 		int[] sp = uv(0, 3);
 		return new BlockPos(sp[0], plazaY + 1, sp[1]);
+	}
+
+	/** La maison la plus proche de la place devient la forge de Tetsu (le forgeron qui vend la première épée). */
+	private void pickSmithy() {
+		Plot best = null;
+		for (Plot p : plots) {
+			if (p.kind == Kind.HOUSE && (best == null || plazaDist(p.ax, p.az) < plazaDist(best.ax, best.az))) {
+				best = p;
+			}
+		}
+		if (best != null) {
+			best.smithy = true;
+		}
 	}
 
 	private static Plot create(Kind k) {
@@ -1298,10 +1324,15 @@ final class VillageBuilder {
 
 	/** Enseigne suspendue perpendiculaire à la façade (texte lisible des deux côtés de la rue). */
 	private void sign(Plot p, int lx, int dy, String line1, String line2) {
+		sign(p, lx, dy, Component.literal(line1), Component.literal(line2));
+	}
+
+	/** Même enseigne, texte traduit chez chaque joueur (Component.translatable). */
+	private void sign(Plot p, int lx, int dy, Component line1, Component line2) {
 		put(p, lx, dy, -1, Blocks.SPRUCE_WALL_HANGING_SIGN.defaultBlockState().setValue(WallHangingSignBlock.FACING, Direction.EAST));
 		BlockEntity be = level.getBlockEntity(at(p, lx, dy, -1));
 		if (be instanceof SignBlockEntity sign) {
-			List<Component> lines = List.of(Component.empty(), Component.literal(line1), Component.literal(line2), Component.empty());
+			List<Component> lines = List.of(Component.empty(), line1, line2, Component.empty());
 			SignText text = new SignText(lines, lines, DyeColor.YELLOW, true);
 			sign.setText(text, SignTextSlot.FRONT);
 			sign.setText(text, SignTextSlot.BACK);
@@ -1386,6 +1417,80 @@ final class VillageBuilder {
 		put(p, 6, 1, 1, Blocks.DECORATED_POT.defaultBlockState());
 		put(p, 7, 1, 1, jobBlock(job));
 		put(p, 4, 3, 3, hangingLantern());
+	}
+
+	/**
+	 * Forge de Tetsu : la maison 9 x 7 aménagée en atelier de forgeron.
+	 * - sol de pierre (pas de plancher près du feu) ;
+	 * - forge (fond droit) : four et haut fourneau allumés sous la hotte de briques et la cheminée, bac de trempe
+	 *   (chaudron d'eau) ;
+	 * - enclume au milieu, Tetsu derrière, face à la porte : le client lui parle par-dessus l'enclume ;
+	 * - entrée : établi et table de forgeron ; meule, coffre de charbon, tonneaux, étagères de matières (aucune arme ni
+	 *   aucun lingot à prendre : l'épée se gagne chez Tetsu) ;
+	 * - dehors : enseigne « Forge de Tetsu », une seule fenêtre en façade, lanterne sous l'avant-toit.
+	 */
+	private void smithy(Plot p) {
+		shell(p);
+		for (int lx = 1; lx < p.w - 1; lx++) {
+			for (int lz = 1; lz < p.d - 1; lz++) {
+				float f = random.nextFloat();
+				put(p, lx, 0, lz, (f < 0.6F ? Blocks.STONE_BRICKS : f < 0.85F ? Blocks.COBBLESTONE : Blocks.ANDESITE).defaultBlockState());
+			}
+		}
+		door(p, 4, DoorHingeSide.LEFT);
+		window(p, FRONT, 1, 2, 2);
+		window(p, BACK, 4, 1, 2);
+		window(p, LEFT, 3, 1, 2);
+		window(p, RIGHT, 3, 1, 2);
+		planters(p, FRONT, 1, 2);
+		put(p, 4, 3, -1, hangingLantern());
+		sign(p, 6, 3, Component.translatableWithFallback("story.minepiece.sign.forge.1", "Forge"),
+				Component.translatableWithFallback("story.minepiece.sign.forge.2", "de Tetsu"));
+		woodpile(p, 1);
+		// forge : four et haut fourneau allumés sous la hotte, cheminée, bac de trempe
+		put(p, 7, 1, 5, facing(Blocks.FURNACE, Direction.NORTH).setValue(BlockStateProperties.LIT, true));
+		chimney(p, 7, 5, 2);
+		put(p, 6, 1, 5, facing(Blocks.BLAST_FURNACE, Direction.NORTH).setValue(BlockStateProperties.LIT, true));
+		put(p, 6, 2, 5, Blocks.BRICKS.defaultBlockState());
+		put(p, 6, 3, 5, Blocks.BRICK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM));
+		put(p, 5, 1, 5, Blocks.WATER_CAULDRON.defaultBlockState().setValue(BlockStateProperties.LEVEL_CAULDRON, 3));
+		// enclume (grand côté en travers de la pièce) et lanterne à la poutre au-dessus
+		put(p, 4, 1, 3, facing(Blocks.ANVIL, Direction.EAST));
+		put(p, 4, 3, 3, hangingLantern());
+		// entrée : établi, table de forgeron, paillasson ; tonneau et jarre
+		put(p, 1, 1, 1, Blocks.CRAFTING_TABLE.defaultBlockState());
+		put(p, 2, 1, 1, Blocks.SMITHING_TABLE.defaultBlockState());
+		put(p, 4, 1, 1, Blocks.CARPET.brown().defaultBlockState());
+		put(p, 6, 1, 1, Blocks.DECORATED_POT.defaultBlockState());
+		put(p, 7, 1, 1, barrel(Direction.UP));
+		// réserve : tas de charbon, tonneau, coffre de charbon, meule, étagères de matières
+		put(p, 1, 1, 3, Blocks.COAL_BLOCK.defaultBlockState());
+		put(p, 1, 1, 4, barrel(Direction.UP));
+		chest(p, 1, 1, 5, Direction.NORTH, new ItemStack(Items.COAL, 6 + random.nextInt(6)), new ItemStack(Items.CHARCOAL, 4));
+		put(p, 2, 1, 5, facing(Blocks.GRINDSTONE, Direction.NORTH).trySetValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR));
+		put(p, 3, 1, 5, barrel(Direction.UP));
+		shelf(p, 1, 2, 5, Direction.NORTH, new ItemStack(Items.IRON_NUGGET, 5), new ItemStack(Items.COAL, 3), new ItemStack(Items.FLINT, 2));
+		shelf(p, 2, 2, 5, Direction.NORTH, new ItemStack(Items.IRON_CHAIN), new ItemStack(Items.BUCKET), new ItemStack(Items.IRON_NUGGET, 3));
+		put(p, 7, 1, 3, Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+		put(p, 7, 2, 3, candle());
+		forgeron(p);
+	}
+
+	/** Tetsu derrière son enclume, face à la porte. */
+	private void forgeron(Plot p) {
+		Entity tetsu = StoryNpcs.FORGERON_TYPE.create(level, EntitySpawnReason.STRUCTURE);
+		if (tetsu == null) {
+			return;
+		}
+		BlockPos pos = at(p, 4, 1, 4);
+		float yaw = p.rot.rotate(Direction.NORTH).toYRot();
+		tetsu.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0F);
+		if (tetsu instanceof Mob mob) {
+			mob.setYHeadRot(yaw);
+			mob.setYBodyRot(yaw);
+			mob.setPersistenceRequired();
+		}
+		level.addFreshEntity(tetsu);
 	}
 
 	/**

@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/funkfreed_manche",
+ "textures": {
+  "0": "minepiece:item/haki/funkfreed_koka_2",
+  "particle": "minepiece:item/haki/funkfreed_koka_2"
+ }
+}

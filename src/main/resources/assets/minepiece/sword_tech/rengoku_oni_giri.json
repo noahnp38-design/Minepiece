@@ -1,0 +1,35 @@
+{
+  "_doc": "Santoryu : Oni Giri du purgatoire. Garde croisée longue (3-12), traversée plus longue (tick 13), triple coupe en X noircie (tick 15) puis réception lourde (tick 17) : onde de choc et sol fendu.",
+  "name": "Rengoku Oni Giri", "style": "santoryu", "swords": 3, "level": 62,
+  "damage": 1.7, "cooldown": 320, "stamina": 34, "range": 8, "duration": 32,
+  "moves": [{"tick": 13, "type": "dash", "distance": 8, "ticks": 2}, {"tick": 15, "type": "stop"}],
+  "hits": [{"tick": 15, "shape": "path", "width": 2.1, "coef": 1.0, "knock": 1.0, "up": 0.4},
+           {"tick": 17, "shape": "ring", "range": 3.5, "height": 2.5, "coef": 0.45, "knock": 1.0, "up": 0.5}],
+  "sounds": [
+    {"tick": 3, "id": "minepiece:sword_tech.charge", "volume": 0.9, "pitch": 0.85},
+    {"tick": 8, "id": "minepiece:sword_tech.growl", "volume": 0.8, "pitch": 0.7},
+    {"tick": 13, "id": "minepiece:sword_tech.dash", "volume": 1.0, "pitch": 0.9},
+    {"tick": 14, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.2, "pitch": 0.85},
+    {"tick": 15, "id": "minepiece:sword_tech.cut", "volume": 1.2, "pitch": 0.9},
+    {"tick": 17, "id": "minepiece:sword_tech.ground_split", "volume": 1.3, "pitch": 0.85}
+  ],
+  "impacts": [15, 17],
+  "fx": [
+    {"type": "compress", "tick": 4, "repeat": 2, "every": 4, "at": "chest", "radius": 1.8, "life": 8},
+    {"type": "ring", "tick": 6, "radius": 2.4, "wall": 0.4, "life": 14, "style": "wind"},
+    {"type": "dash", "from": 13, "to": 15, "count": 8},
+    {"type": "afterimage", "from": 13, "to": 15, "every": 1, "life": 12, "style": "haki"},
+    {"type": "trail", "from": 12, "to": 17, "length": 5, "width": 1.6, "style": "haki"},
+    {"type": "spirit", "tick": 14, "animal": "oni", "size": 4.6, "life": 16, "forward": -4, "height": 1.0, "drift": 0.06, "style": "dark"},
+    {"type": "cross", "tick": 15, "at": "chest", "forward": -4, "height": 0.2, "roll": 0, "angle": 40, "stagger": 1, "radius": 3.4, "from_deg": -80, "to_deg": 80, "width": 0.9, "sweep": 1, "hold": 4, "life": 14, "style": "haki"},
+    {"type": "slash", "tick": 15, "at": "chest", "forward": -4, "height": 0.6, "roll": 0, "radius": 3.6, "from_deg": -85, "to_deg": 85, "width": 0.7, "sweep": 1, "hold": 4, "life": 14, "style": "haki"},
+    {"type": "flash", "tick": 15, "at": "chest", "forward": -4, "size": 2.0, "life": 5},
+    {"type": "impact_frame", "tick": 15, "strength": 0.6, "lines": true},
+    {"type": "fissure", "tick": 17, "forward": -0.5, "length": 5, "width": 1.0, "grow": 4, "life": 60},
+    {"type": "ring", "tick": 17, "radius": 4.0, "wall": 0.9, "life": 14},
+    {"type": "debris", "tick": 17, "radius": 1.8, "count": 16, "speed": 0.22},
+    {"type": "dust", "tick": 17, "radius": 2.4, "count": 18, "speed": 0.2},
+    {"type": "shake", "tick": 17, "strength": 2.0, "ticks": 7},
+    {"type": "bolts", "tick": 15, "haki": "king", "at": "chest", "forward": -4, "count": 5, "length": 3.5}
+  ]
+}

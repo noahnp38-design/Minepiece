@@ -202,7 +202,8 @@ public final class HakiManager {
 					exhaust(p);
 				}
 			} else if (now - (long) st[1] > cfg.energyRegenDelay) {
-				st[0] = Math.min(cfg.energyMax, st[0] + cfg.energyRegenPerSecond / 20.0);
+				// Humain : +10 % de récupération d endurance (RaceEffects.staminaRegen)
+				st[0] = Math.min(cfg.energyMax, st[0] + cfg.energyRegenPerSecond / 20.0 * minepiece.noah.data.RaceEffects.staminaRegen(p));
 			}
 			if (now % 4 == 0) {
 				sync(p, st[0]);

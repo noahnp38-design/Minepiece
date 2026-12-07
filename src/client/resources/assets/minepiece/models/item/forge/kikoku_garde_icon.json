@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/kikoku_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.7261, -34.1479], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.8897, -18.7506], "scale": [2.1964, 2.1964, 2.1964]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.6015, -33.7511], "scale": [3.9535, 3.9535, 3.9535]}
+  }
+}

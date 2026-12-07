@@ -51,13 +51,13 @@ public class SelectionScreen extends Screen {
 
 	// ---- choix proposés (dans l'ordre d'affichage)
 	private static final Race[] RACES = {Race.HUMAN, Race.SKYPIEAN, Race.FISHMAN, Race.MINK, Race.LUNARIAN};
-	private static final String[] RACE_NAMES = {"Humain", "Skypiéen", "Homme-Poisson", "Mink", "Lunarian"};
+	private static final String[] RACE_NAMES = {"Humain", "Skypiéen", "Homme-Poisson", "Mink", "Lunarien"};
 	private static final String[] RACE_TEXTS = {
-			"La race la plus répandue des mers : polyvalente, sans bonus ni malus.",
-			"Peuple des îles célestes : ses petites ailes lui permettent de voler et de planer.",
-			"Un peuple venu des profondeurs, parfaitement adapté à la vie sous-marine.",
-			"Peuple guerrier aux oreilles de lapin, d'une agilité et d'une vitesse hors du commun.",
-			"Race légendaire aux ailes noires et à la flamme dorsale, robuste et volante.",
+			"Race polyvalente, idéale pour progresser : endurance récupérée +10 % et expérience de maîtrise +5 %.",
+			"Peuple du ciel aux petites ailes blanches : dégâts de chute -50 % et contrôle en plein air +15 %.",
+			"Venu des profondeurs, idéal pour explorer les mers : respiration illimitée sous l'eau, nage +25 %.",
+			"Peuple guerrier aux oreilles de lapin, tout en agilité : vitesse +8 % et hauteur de saut +10 %.",
+			"Ailes noires et flamme dans le dos. Allumée : dégâts reçus -8 % ; éteinte : vitesse +8 %.",
 	};
 	private static final Faction[] FACTIONS = {Faction.PIRATE, Faction.MARINE, Faction.REVOLUTIONARY};
 	private static final String[] FACTION_NAMES = {"Pirate", "Marine", "Révolutionnaire"};

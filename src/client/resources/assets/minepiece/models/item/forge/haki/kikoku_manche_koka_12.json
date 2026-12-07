@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/kikoku_manche",
+ "textures": {
+  "0": "minepiece:item/haki/kikoku_koka_12",
+  "particle": "minepiece:item/haki/kikoku_koka_12"
+ }
+}

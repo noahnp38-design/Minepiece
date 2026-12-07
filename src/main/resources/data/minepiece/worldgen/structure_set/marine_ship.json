@@ -2,8 +2,8 @@
   "placement": {
     "type": "minecraft:random_spread",
     "salt": 418630275,
-    "separation": 9,
-    "spacing": 26,
+    "separation": 12,
+    "spacing": 36,
     "exclusion_zone": {
       "other_set": "minepiece:shells_town",
       "chunk_count": 10

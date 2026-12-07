@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/mogura_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [16.1529, 16.7933, 0], "scale": [1.4094, 1.4094, 1.4094]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.0764, 8.3966, 0], "scale": [0.7047, 0.7047, 0.7047]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [14.5376, 15.114, 0], "scale": [1.2685, 1.2685, 1.2685]}
+  }
+}

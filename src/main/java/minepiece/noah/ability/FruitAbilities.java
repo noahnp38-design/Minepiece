@@ -35,6 +35,7 @@ public final class FruitAbilities {
 		BomuAbilities.init();
 		SupaAbilities.init();
 		GiraffeAbilities.init();
+		minepiece.noah.ability.neko.NekoAbilities.init();
 		LogiaProtection.init();
 		MeraAbilities.init();
 		minepiece.noah.ability.zushi.ZushiAbilities.init();
@@ -51,6 +52,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.buki.BukiAbilities.init();
 		minepiece.noah.ability.gomu.GomuAbilities.init();
 		minepiece.noah.ability.hie.HieAbilities.init();
+		minepiece.noah.ability.magu.MaguAbilities.init();   // Magu Magu no Mi : tick, passif, déconnexion et mort gérés chez lui
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			DemonCurse.tick(server);
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -137,6 +139,7 @@ public final class FruitAbilities {
 		for (int slot = 0; slot < DevilFruit.MAX_ABILITIES; slot++) {
 			ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, 0, 1));
 		}
+		minepiece.noah.ability.gomu.GomuAbilities.resetGearCooldown(player);   // Gear Second rechargé aussi
 	}
 
 	/** Appelé quand le client demande de lancer l'attaque n° slot (0, 1 ou 2). Tout est revérifié ici. */
@@ -186,6 +189,8 @@ public final class FruitAbilities {
 			case DOKU_DOKU_NO_MI -> minepiece.noah.ability.doku.DokuAbilities.cast(player, level, slot);
 			case BUKI_BUKI_NO_MI -> minepiece.noah.ability.buki.BukiAbilities.cast(player, level, slot);
 			case GOMU_GOMU_NO_MI -> minepiece.noah.ability.gomu.GomuAbilities.cast(player, level, slot);
+			case MAGU_MAGU_NO_MI -> minepiece.noah.ability.magu.MaguAbilities.cast(player, level, slot);
+			case NEKO_NEKO_NO_MI -> minepiece.noah.ability.neko.NekoAbilities.cast(player, level, slot);
 		};
 		if (cast) {
 			// Les attaques maintenues du Mera Mera no Mi lancent elles-mêmes leur recharge quand elles se terminent.
@@ -205,7 +210,8 @@ public final class FruitAbilities {
 					|| (fruit == DevilFruit.SORU_SORU_NO_MI && minepiece.noah.ability.soru.SoruAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.DOKU_DOKU_NO_MI && minepiece.noah.ability.doku.DokuAbilities.delayedCooldown(slot))
 					|| (fruit == DevilFruit.BUKI_BUKI_NO_MI && minepiece.noah.ability.buki.BukiAbilities.delayedCooldown(slot))
-					|| (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.GomuAbilities.delayedCooldown(slot));
+					|| (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.GomuAbilities.delayedCooldown(slot))
+					|| (fruit == DevilFruit.MAGU_MAGU_NO_MI && minepiece.noah.ability.magu.MaguAbilities.delayedCooldown(slot));
 			if (!holdAttack) {
 				ready[slot] = now + fruit.cooldownTicks(slot);
 				ServerPlayNetworking.send(player, new FruitCooldownPayload(slot, fruit.cooldownTicks(slot), fruit.cooldownTicks(slot)));
@@ -266,6 +272,8 @@ public final class FruitAbilities {
 		minepiece.noah.ability.doku.DokuAbilities.forget(player);
 		minepiece.noah.ability.buki.BukiAbilities.forget(player);
 		minepiece.noah.ability.gomu.GomuAbilities.forget(player);
+		minepiece.noah.ability.magu.MaguAbilities.forget(player);
+		minepiece.noah.ability.neko.NekoAttacks.cancel(player);
 	}
 
 	/** Nom affiché d'une technique (Gomu Gomu no Mi : le nom change avec le Gear). */

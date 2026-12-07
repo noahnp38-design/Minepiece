@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/enma_manche",
+ "textures": {
+  "0": "minepiece:item/haki/enma_koka_5",
+  "particle": "minepiece:item/haki/enma_koka_5"
+ }
+}

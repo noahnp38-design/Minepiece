@@ -91,6 +91,11 @@ public final class LogiaProtection {
 			minepiece.noah.ability.hie.HieAbilities.shatter(p, at, dir);
 			return;
 		}
+		if (fruit == DevilFruit.MAGU_MAGU_NO_MI) {
+			// la partie touchée fond en magma puis se reforme (client/magu/MagmaBody)
+			minepiece.noah.ability.magu.MaguLogia.passThrough(p, at, dir);
+			return;
+		}
 		// Mera / Goro : la partie touchée devient flammes ou éclairs, puis se reforme (LogiaBody, client/logia/LogiaBodyLayer)
 		boolean fresh = false;
 		if (fruit == DevilFruit.MERA_MERA_NO_MI) {
@@ -159,6 +164,10 @@ public final class LogiaProtection {
 		}
 		// Malédiction du Démon : le corps n'est plus que chair, l'invulnérabilité Logia est scellée avec le reste.
 		if (DemonCurse.isSuppressed(player)) {
+			return false;
+		}
+		// Magu Magu no Mi : magma figé par l'eau ou la pluie, coup porté avec du granit marin : le vrai corps est touché.
+		if (fruit == DevilFruit.MAGU_MAGU_NO_MI && minepiece.noah.ability.magu.MaguLogia.vulnerable(player, source)) {
 			return false;
 		}
 		// Le vide, /kill, etc. passent toujours.

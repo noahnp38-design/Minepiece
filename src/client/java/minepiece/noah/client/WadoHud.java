@@ -15,7 +15,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * HUD de la Wado Ichimonji : icone + barre de recharge de chaque competence (images fournies, non redessinees).
- * Visible uniquement quand le sabre est en main. La barre se vide a l'utilisation, se remplit pendant la recharge,
+ * Visible quand la Wado est le sabre principal équipé (emplacements de sabre : elle sort d'elle-même au lancement d'une technique). La barre se vide a l'utilisation, se remplit pendant la recharge,
  * et retrouve toute sa luminosite quand la competence est prete. Le temps vient du serveur (WadoCooldownPayload).
  */
 public final class WadoHud {
@@ -56,9 +56,15 @@ public final class WadoHud {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, MinePiece.id("wado_hud"), WadoHud::extract);
 	}
 
+	/** La Wado est le premier sabre équipé (celui de la main droite). */
+	private static boolean wadoFirst(net.minecraft.world.entity.player.Player p) {
+		java.util.List<net.minecraft.world.item.ItemStack> held = minepiece.noah.sword.SwordGear.slots(p).held(1);
+		return !held.isEmpty() && held.get(0).getItem() == ModItems.WADO_ICHIMONJI;
+	}
+
 	private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.player.getMainHandItem().getItem() != ModItems.WADO_ICHIMONJI) {
+		if (mc.player == null || !wadoFirst(mc.player) || minepiece.noah.client.sword.tech.TechHud.visible(mc.player)) {
 			return;
 		}
 		int w = g.guiWidth();

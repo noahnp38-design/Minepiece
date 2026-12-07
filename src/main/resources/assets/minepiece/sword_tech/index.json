@@ -1,0 +1,8 @@
+{
+  "_doc": "Ordre d'affichage (= ordre de déblocage) des techniques d'épéiste ; chaque id renvoie à <id>.json dans ce dossier.",
+  "techniques": [
+    "shishi_sonson", "pound_36", "yakkodori", "baki", "contre_samourai", "daishinkan", "hiryu_kaen", "pound_360", "homurasaki", "shi_shishi_sonson",
+    "taka_nami", "sai_kuru", "pound_72", "nigiri_toro", "nigiri_otoro", "nigiri_hirameki", "nigiri_samon", "nigiri_maguma", "pound_720", "rashomon",
+    "oni_giri", "tora_gari", "tatsu_maki", "ushi_bari", "gazami_dori", "pound_108", "yaki_oni_giri", "rengoku_oni_giri", "kokujo_o_tatsu_maki", "sanzen_sekai"
+  ]
+}

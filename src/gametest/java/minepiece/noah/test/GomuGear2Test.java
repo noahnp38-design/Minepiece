@@ -101,6 +101,9 @@ public class GomuGear2Test implements FabricClientGameTest {
 			ctx.waitTicks(10);
 			server.runOnServer(s -> System.out.println("[Gear2Test] fruit = " + player(s).getAttached(ModAttachments.FRUIT)));
 			server.runCommand("effect give @a saturation 1000 20 true");
+			// prises longues et passages répétés : pas de limite de durée ni de recharge du Gear Second pendant ce test
+			minepiece.noah.ability.gomu.GomuConfig.get().gear2DurationSeconds = 3600;
+			minepiece.noah.ability.gomu.GomuConfig.get().gear2CooldownSeconds = 0;
 			server.runCommand("effect give @a resistance infinite 4 true");
 			TestCamera.hideHud = true;
 

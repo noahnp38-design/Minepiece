@@ -1,0 +1,8 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "camp_pirate",
+  "biomes": "#minepiece:has_structure/camp_pirate",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

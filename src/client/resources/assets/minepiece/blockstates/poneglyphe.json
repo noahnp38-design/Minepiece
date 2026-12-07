@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": [{ "model": "minepiece:block/poneglyphe" }, { "model": "minepiece:block/poneglyphe_2" }, { "model": "minepiece:block/poneglyphe_3" }],
+    "facing=east": [{ "model": "minepiece:block/poneglyphe", "y": 90 }, { "model": "minepiece:block/poneglyphe_2", "y": 90 }, { "model": "minepiece:block/poneglyphe_3", "y": 90 }],
+    "facing=south": [{ "model": "minepiece:block/poneglyphe", "y": 180 }, { "model": "minepiece:block/poneglyphe_2", "y": 180 }, { "model": "minepiece:block/poneglyphe_3", "y": 180 }],
+    "facing=west": [{ "model": "minepiece:block/poneglyphe", "y": 270 }, { "model": "minepiece:block/poneglyphe_2", "y": 270 }, { "model": "minepiece:block/poneglyphe_3", "y": 270 }]
+  }
+}

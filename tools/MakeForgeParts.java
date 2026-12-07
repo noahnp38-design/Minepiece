@@ -1,7 +1,10 @@
 /*
  * Pièces de la forge à sabre : découpe les cinq sabres de tools/MakeSwordModels.java (Yoru, Wado Ichimonji, Shisui,
  * Sandai Kitetsu, Yubashiri) en trois pièces : manche (groupe « Poignée »), garde (« Garde », « Habaki et tsuba ») et
- * lame (« Lame », et « Plaque de lame » de Yoru).
+ * lame (« Lame », et « Plaque de lame » de Yoru). Puis les 20 styles de tools/MakeForgeCustom.java et les sabres ajoutés
+ * depuis (Enma, Ame no Habakiri, Yakuza Kasen, Shigure, Kiribachi, Kikoku, Funkfreed, Gryphon, Mogura, Cloud Sword, Sabre de
+ * la Marine : « Hampe » et « Pommeau » vont au manche ; bague / colliers dorés de la canne de Fujitora et du Kiribachi à la
+ * garde).
  *
  * Toutes les pièces sont converties dans le MÊME repère (celui du Sandai Kitetsu d'origine, tools/MakeWeaponItem.java) :
  * dans les .bbmodel la garde est toujours en y = 0, la lame vers +y et la poignée vers -y, donc n'importe quel manche
@@ -25,15 +28,65 @@ import java.util.*;
 public class MakeForgeParts {
 	static final Path ROOT = Path.of(System.getProperty("user.dir"));
 	static final Path ASSETS = ROOT.resolve("src/client/resources/assets/minepiece");
+
+	/**
+	 * Sabres ajoutés au mod après coup (tools/MakeSwordModels.java) : leurs pièces sont ramenées dans le repère commun
+	 * SANS le changer (voir {@link #fit}) ; les pièces trop longues pour lui sont réduites.
+	 */
+	static final String[][] ADDED = {
+			{"enma", "enma"}, {"ame_no_habakiri", "ame_no_habakiri"}, {"yakuza_kasen", "yakuza_kasen"}, {"shigure", "shigure"},
+			{"kiribachi", "kiribachi"}, {"kikoku", "kikoku"}, {"funkfreed", "funkfreed"}, {"gryphon", "gryphon"}, {"mogura", "mogura"},
+			{"cloud_sword", "cloud_sword"}, {"sabre_marine", "marine_saber"}};
 	/** Clé courte (composants de l'objet, noms des pièces) -> nom du sabre (textures, .bbmodel). */
 	static final String[][] SWORDS = swords();
 
-	/** Les cinq sabres d'origine, puis les 20 styles de tools/MakeForgeCustom.java (forge_corail...). */
+	/** Les cinq sabres d'origine, les 20 styles de tools/MakeForgeCustom.java (forge_corail...), puis {@link #ADDED}. */
 	static String[][] swords() {
 		List<String[]> l = new ArrayList<>(List.of(new String[][] {
 				{"wado", "wado_ichimonji"}, {"shisui", "shisui"}, {"kitetsu", "sandai_kitetsu"}, {"yubashiri", "yubashiri"}, {"yoru", "yoru"}}));
 		for (String[] st : MakeForgeCustom.STYLES) l.add(new String[] {st[0], "forge_" + st[0]});
+		l.addAll(List.of(ADDED));
 		return l.toArray(new String[0][]);
+	}
+
+	static boolean added(String key) {
+		for (String[] a : ADDED) if (a[0].equals(key)) return true;
+		return false;
+	}
+
+	/**
+	 * Pièce d'un sabre ajouté ramenée dans le repère commun (bornes -15,8..31,8 une fois mise à l'échelle k et décalée de
+	 * off) : lame et garde réduites d'un même facteur autour de la garde (x = 0) ; manche raccourci seulement en longueur
+	 * (hampe du Mogura), pour qu'il ne devienne pas un fil.
+	 */
+	static List<Cube> fit(List<Cube> cubes, String part, double k, double[] off, double grow) {
+		double[][] b = bounds(cubes);
+		double f = grow;
+		for (int i = 0; i < 3; i++) {
+			if (part.equals("manche") && i == 0) continue;
+			double lo = (-15.8 - off[i]) / k, hi = (31.8 - off[i]) / k;
+			if (b[1][i] * f > hi && b[1][i] > 0) f = hi / b[1][i];
+			if (b[0][i] * f < lo && b[0][i] < 0) f = lo / b[0][i];
+		}
+		double fx = f;
+		if (part.equals("manche")) {
+			double lo = (-15.8 - off[0]) / k, hi = (31.8 - off[0]) / k;
+			if (b[0][0] * fx < lo) fx = lo / b[0][0];
+			if (b[1][0] * fx > hi) fx = hi / b[1][0];
+		}
+		if (f == 1 && fx == 1) return cubes;
+		List<Cube> out = new ArrayList<>();
+		for (Cube cb : cubes) {
+			double[] c = {cb.c()[0] * fx, cb.c()[1] * f, cb.c()[2] * f};
+			double[] h = {cb.h()[0] * f, cb.h()[1] * f, cb.h()[2] * f};
+			if (fx != f) {
+				// axe local du cube qui suit x (la longueur du manche) : seul lui est raccourci en plus
+				for (int j = 0; j < 3; j++) if (Math.abs(cb.R()[0][j]) > 0.999) h[j] = cb.h()[j] * fx;
+			}
+			out.add(new Cube(c, h, cb.R(), cb.faces(), cb.name(), cb.uvW(), cb.uvH()));
+		}
+		System.out.printf(Locale.ROOT, "  %s ajusté : x %.3f, reste %.3f%n", part, fx, f);
+		return out;
 	}
 	static final String[] PARTS = {"manche", "garde", "lame"};
 	static final int FRAMES = 12;
@@ -66,6 +119,7 @@ public class MakeForgeParts {
 		for (String[] s : SWORDS) {
 			Map<String, List<Cube>> p = load(s[1], G);
 			parts.put(s[0], p);
+			if (added(s[0])) continue;   // repère commun : celui des 25 premiers sabres, inchangé
 			for (String part : PARTS) {
 				double[][] b = bounds(p.get(part));
 				System.out.printf(Locale.ROOT, "%-10s %-7s %3d cubes  x %7.2f..%7.2f  y %6.2f..%6.2f  z %6.2f..%6.2f%n",
@@ -91,6 +145,13 @@ public class MakeForgeParts {
 		double s = k / kKit;
 		System.out.printf(Locale.ROOT, "repère commun : k = %.4f (Kitetsu %.4f, rapport %.3f), décalage (%.2f, %.2f, %.2f) au lieu de (%.2f, %.2f, %.2f)%n",
 				k, kKit, s, off[0], off[1], off[2], offKit[0], offKit[1], offKit[2]);
+		for (String[] sw : ADDED) {
+			System.out.println(sw[0] + " :");
+			Map<String, List<Cube>> p = parts.get(sw[0]);
+			// Mogura : tête de lance courte au bout d'une longue hampe ; grossie pour faire une vraie lame de sabre
+			double grow = sw[0].equals("mogura") ? 1.5 : 1.0;
+			for (String part : PARTS) p.put(part, fit(p.get(part), part, k, off, part.equals("manche") ? 1.0 : grow));
+		}
 
 		// 3. affichage : celui du Kitetsu (models/item/sandai_kitetsu.json) ramené au repère commun
 		@SuppressWarnings("unchecked")
@@ -143,7 +204,9 @@ public class MakeForgeParts {
 				double fit = guard ? 13.0 / Math.max(ext[1], ext[2]) : Math.min(20.5 / ext[0], 9.0 / Math.max(ext[1], ext[2]));
 				StringBuilder icon = new StringBuilder();
 				for (String key : new String[] {"gui", "ground", "fixed"}) {
-					double f = fit * (key.equals("ground") ? 0.5 : key.equals("fixed") ? 0.9 : 1.0);
+					// (échelle plafonnée à 4 par le jeu : le centrage doit utiliser l'échelle réelle, sinon une petite garde
+					// comme la bague de la canne de Fujitora part hors de la case)
+					double f = Math.min(4, fit * (key.equals("ground") ? 0.5 : key.equals("fixed") ? 0.9 : 1.0));
 					double[] sc2 = {f, f, f};
 					// centre de la pièce au centre de la case : T = -R S (c - 8)
 					double[] v = new double[3];
@@ -242,7 +305,7 @@ public class MakeForgeParts {
 			Map<?, ?> g = (Map<?, ?>) go;
 			String gname = (String) g.get("name");
 			String part = switch (gname) {
-				case "Poignée" -> "manche";
+				case "Poignée", "Hampe", "Pommeau" -> "manche";
 				case "Lame", "Plaque de lame" -> "lame";   // Yoru : plaque décorée le long de la lame
 				default -> "garde";   // Garde, Habaki et tsuba
 			};
@@ -269,6 +332,22 @@ public class MakeForgeParts {
 			for (int i = 0; i < 3; i++) cw[i] += o[i];
 			cw = MakeAce.mulv(G, cw);
 			out.get(part).add(new Cube(cw, h, R, (Map<?, ?>) e.get("faces"), e.get("name") == null ? "" : e.get("name").toString(), uvW, uvH));
+		}
+		// sabres sans tsuba (canne de Fujitora, Kiribachi d'Arlong) : la bague / les colliers dorés au ras de la lame font la garde
+		if (nom.equals("yakuza_kasen") || nom.equals("kiribachi")) {
+			for (Iterator<Cube> it = out.get("manche").iterator(); it.hasNext(); ) {
+				Cube cb = it.next();
+				if (cb.name().startsWith("Bague dorée") || cb.name().startsWith("Collier doré")) {
+					out.get("garde").add(cb);
+					it.remove();
+				}
+			}
+		}
+		// Mogura : modélisé depuis le bout de la hampe ; ramené pour que les bagues (sa garde) soient en x = 0 comme les sabres
+		if (nom.equals("mogura")) {
+			for (List<Cube> l : out.values()) {
+				l.replaceAll(cb -> new Cube(new double[] {cb.c()[0] - 58.4, cb.c()[1], cb.c()[2]}, cb.h(), cb.R(), cb.faces(), cb.name(), cb.uvW(), cb.uvH()));
+			}
 		}
 		return out;
 	}

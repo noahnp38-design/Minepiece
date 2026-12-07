@@ -1,0 +1,25 @@
+{
+  "_doc": "Ittoryu : 36 Pound Ho décuplé. Charge (air comprimé, petite tornade), tour complet sur soi qui coupe autour (tick 16) puis grand tunnel d'air en spirale (tick 18).",
+  "name": "360 Pound Ho", "style": "ittoryu", "swords": 1, "level": 60,
+  "damage": 2.2, "cooldown": 300, "stamina": 30, "range": 30, "duration": 30,
+  "hits": [{"tick": 16, "shape": "ring", "range": 3, "height": 2.5, "coef": 0.5, "knock": 0.7, "up": 0.2}],
+  "shots": [{"tick": 18, "kind": "spiral", "speed": 1.2, "range": 30, "size": 2.6, "coef": 1.0, "pierce": 8, "knock": 1.4, "up": 0.4}],
+  "sounds": [
+    {"tick": 6, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.85},
+    {"tick": 14, "id": "minepiece:sword_tech.tornado", "volume": 0.9, "pitch": 1.2},
+    {"tick": 18, "id": "minepiece:sword_tech.air_spiral", "volume": 1.5, "pitch": 0.7}
+  ],
+  "impacts": [16, 18],
+  "fx": [
+    {"type": "compress", "tick": 6, "at": "chest", "radius": 2.4, "life": 10},
+    {"type": "tornado", "tick": 14, "r0": 0.8, "r1": 2.6, "height": 3, "spin": 0.6, "life": 8},
+    {"type": "trail", "from": 14, "to": 20, "length": 4, "width": 1.2},
+    {"type": "slash", "tick": 15, "at": "chest", "height": 0.0, "roll": 0, "radius": 2.8, "from_deg": 180, "to_deg": -180, "width": 0.7, "sweep": 3, "hold": 2, "life": 10},
+    {"type": "ring", "tick": 18, "radius": 3.5, "wall": 0.7, "life": 12, "style": "wind"},
+    {"type": "dust", "tick": 18, "radius": 2.0, "count": 16},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "shake", "tick": 18, "strength": 1.5, "ticks": 6},
+    {"type": "impact_frame", "tick": 18, "strength": 0.45, "lines": true},
+    {"type": "bolts", "tick": 18, "haki": "king", "at": "chest", "forward": 1.5, "count": 5, "length": 3}
+  ]
+}

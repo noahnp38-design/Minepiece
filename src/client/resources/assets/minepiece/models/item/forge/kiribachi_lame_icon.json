@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/kiribachi_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-1.8705, -4.4217, 0], "scale": [0.6208, 0.6208, 0.6208]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-0.9352, -2.2108, 0], "scale": [0.3104, 0.3104, 0.3104]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-1.6834, -3.9795, 0], "scale": [0.5587, 0.5587, 0.5587]}
+  }
+}

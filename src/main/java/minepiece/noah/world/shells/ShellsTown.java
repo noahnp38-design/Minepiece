@@ -25,7 +25,9 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 
 /**
- * Shells Town : île complète (port, village, fort de la Marine, phare...) qui apparaît en pleine mer.
+ * Shells Town : île complète (port, ville en terrasses, base de la Marine de Morgan et ses deux tours, phare...) qui
+ * apparaît en pleine mer. Les blocs viennent de minepiece/structures/shells_town.bin, construit par
+ * tools/MakeShellsTown.java d'après les images officielles (tools/shells_town/reference).
  *
  * Fonctionnement :
  * - la structure "minepiece:shells_town" (data/minepiece/worldgen/structure + structure_set) décide OÙ sont les îles :
@@ -38,11 +40,13 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 public final class ShellsTown {
 	public static final ResourceKey<StructureSet> SET = ResourceKey.create(Registries.STRUCTURE_SET, MinePiece.id("shells_town"));
 	public static final ResourceKey<PlacedFeature> FEATURE = ResourceKey.create(Registries.PLACED_FEATURE, MinePiece.id("shells_town"));
-	/** Dimensions de l'île en chunks (fichier de 265 x 302 blocs complété à 272 x 304). */
+	/** Dimensions de l'île en chunks (272 x 304 blocs, construite par tools/MakeShellsTown.java). */
 	public static final int CHUNKS_X = 17;
 	public static final int CHUNKS_Z = 19;
 	/** Niveau de l'eau dans le fichier (dernière couche d'eau). */
 	public static final int FILE_WATER_TOP = 5;
+	/** Haut de l'île au-dessus du niveau de la mer (drapeau de la grande tour de la Marine). */
+	public static final int TOP_ABOVE_SEA = 106;
 
 	public static StructureType<ShellsTownStructure> TYPE;
 	public static StructurePieceType PIECE;

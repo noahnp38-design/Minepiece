@@ -1,8 +1,8 @@
 {
   "parent": "minepiece:item/forge/forge_soleil_garde",
   "display": {
-    "gui": {"rotation": [-20, 90, 0], "translation": [-0.0001, -11.8356, -37.8648], "scale": [4, 4, 4]},
+    "gui": {"rotation": [-20, 90, 0], "translation": [-0.0001, -10.3556, -33.1298], "scale": [4, 4, 4]},
     "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.9178, -18.9324], "scale": [2.2859, 2.2859, 2.2859]},
-    "fixed": {"rotation": [-20, 90, 0], "translation": [-0.0001, -10.6521, -34.0784], "scale": [4, 4, 4]}
+    "fixed": {"rotation": [-20, 90, 0], "translation": [-0.0001, -10.3556, -33.1298], "scale": [4, 4, 4]}
   }
 }

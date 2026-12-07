@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/kikoku_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-3.1609, -3.2785, 0], "scale": [0.622, 0.622, 0.622]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.5804, -1.6393, 0], "scale": [0.311, 0.311, 0.311]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.8448, -2.9507, 0], "scale": [0.5598, 0.5598, 0.5598]}
+  }
+}

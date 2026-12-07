@@ -15,10 +15,10 @@ public final class PhoenixClient {
 
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	public static void init() {
-		PhoenixFlightClient.init();
 		ClientPlayNetworking.registerGlobalReceiver(PhoenixFxPayload.TYPE, (payload, context) -> PhoenixFx.receive(payload));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			if (!mc.isPaused()) {
+				PhoenixUltClient.tick(mc);
 				PhoenixFlightClient.tick(mc);
 				PhoenixFx.tick(mc);
 			}
@@ -30,6 +30,7 @@ public final class PhoenixClient {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			PhoenixFx.clear();
+			PhoenixUltClient.clear();
 			PhoenixView.forget();
 			PhoenixFlightClient.reset();
 		});

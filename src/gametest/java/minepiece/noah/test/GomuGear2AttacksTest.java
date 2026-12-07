@@ -110,6 +110,9 @@ public class GomuGear2AttacksTest implements FabricClientGameTest {
 			ctx.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
 			ctx.waitTicks(10);
 			server.runCommand("effect give @a saturation 1000 20 true");
+			// prises longues et passages répétés : pas de limite de durée ni de recharge du Gear Second pendant ce test
+			minepiece.noah.ability.gomu.GomuConfig.get().gear2DurationSeconds = 3600;
+			minepiece.noah.ability.gomu.GomuConfig.get().gear2CooldownSeconds = 0;
 			server.runCommand("effect give @a resistance infinite 4 true");
 			ctx.getInput().pressKey(InputConstants.KEY_B);
 			ctx.waitTicks(60);

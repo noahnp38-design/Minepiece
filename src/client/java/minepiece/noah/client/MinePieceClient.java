@@ -26,6 +26,7 @@ public class MinePieceClient implements ClientModInitializer {
 				minepiece.noah.client.render.MarineRenderer::new);
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE_GUNNER,
 				minepiece.noah.client.render.MarineGunnerRenderer::new);
+		minepiece.noah.client.annexe.AnnexMobRenderer.register();   // gardiens des structures secondaires
 		minepiece.noah.client.render.MorganModels.register();
 		minepiece.noah.client.render.KuroModels.register();
 		minepiece.noah.client.render.RogerModels.register();
@@ -52,6 +53,12 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.bara.BaraClientFx.init();
 		minepiece.noah.client.gura.GuraClient.init();
 		minepiece.noah.client.mera.MeraClient.init();
+		minepiece.noah.client.magu.MaguClient.init();
+		minepiece.noah.client.ComfortConfig.init();   // options de confort (/confort) : cinématiques, flashs, secousses
+		minepiece.noah.client.cinematic.CinematicCamera.init();   // caméra cinématique des attaques ultimes
+		minepiece.noah.client.haki.lightning.HakiLightningRenderer.init();   // éclairs du Haki des Rois en 3D
+		minepiece.noah.client.galaxy.GalaxyClient.init();   // Galaxy Style : page R, barre, Galaxy Impact
+		minepiece.noah.client.blackleg.BlackLegClient.init();   // Jambe Noire : page R, corps animé, Diable Jambe, effets
 		minepiece.noah.client.mochi.MochiClient.init();
 		minepiece.noah.client.soru.SoruClient.init();
 		minepiece.noah.client.doku.DokuClient.init();
@@ -62,6 +69,7 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.bomu.BomuClient.init();
 		minepiece.noah.client.supa.SupaClient.init();
 		minepiece.noah.client.phoenix.PhoenixClient.init();
+		minepiece.noah.client.neko.NekoClient.init();   // Neko Neko no Mi, modèle Léopard : forme hybride (modèle Blockbench animé)
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MORGAN,
 				minepiece.noah.client.render.MorganRenderer::new);
 		// Particules du Hie Hie no Mi : textures du mod, comportements vanilla (flocon, étincelle, nuage).
@@ -125,7 +133,8 @@ public class MinePieceClient implements ClientModInitializer {
 		TitleBackground.init();
 		AbilityKeys.init();
 		ProfileKey.init();
-		RaceMovement.init();
+		minepiece.noah.client.quest.QuestClient.init();   // quêtes : journal (N), dialogues, suivi à l'écran, Rika
+		RaceKeys.init();   // H : flamme du Lunarien (plus de vol, de planeur ni de nage rapide de race)
 		WadoShake.init();
 		FruitHud.init();
 		minepiece.noah.client.haki.HakiKeys.init();

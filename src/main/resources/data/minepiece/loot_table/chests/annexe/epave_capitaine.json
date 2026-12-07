@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "minepiece:bourse_berries", "weight": 1, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 6, "max": 12 } } ] }
+      ]
+    },
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 2, "max": 4 },
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:map", "weight": 6 },
+        { "type": "minecraft:item", "name": "minecraft:compass", "weight": 5 },
+        { "type": "minecraft:item", "name": "minecraft:spyglass", "weight": 4 },
+        { "type": "minecraft:item", "name": "minecraft:clock", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:gold_block", "weight": 2 },
+        { "type": "minecraft:item", "name": "minecraft:emerald", "weight": 8, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:diamond", "weight": 3, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 2 } } ] },
+        { "type": "minecraft:item", "name": "minepiece:pistolet_silex_pirate", "weight": 3 },
+        { "type": "minecraft:item", "name": "minepiece:marine_saber", "weight": 2 }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.25 } ],
+      "entries": [
+        { "type": "minecraft:tag", "items": "#minepiece:annexe/pieces_forge", "expand": true, "weight": 1 }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.05 } ],
+      "entries": [
+        { "type": "minecraft:group", "children": [ { "type": "minecraft:item", "name": "minepiece:fruit_chest" }, { "type": "minecraft:item", "name": "minepiece:fruit_key" } ] }
+      ]
+    }
+  ]
+}

@@ -33,5 +33,6 @@ public final class ModWorldgen {
 		minepiece.noah.world.arlong.ArlongPark.init();
 		minepiece.noah.world.loguetown.Loguetown.init();
 		minepiece.noah.world.marine.MarineShip.init();
+		minepiece.noah.annexe.Annexes.init();
 	}
 }

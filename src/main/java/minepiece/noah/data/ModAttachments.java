@@ -84,12 +84,14 @@ public final class ModAttachments {
 	);
 
 	/**
-	 * Vrai pendant que le joueur vole (Skypiéen / Lunarien). Non sauvegardé, synchronisé à tous les clients :
-	 * c'est ce qui permet de voir les ailes des AUTRES joueurs battre.
+	 * Lunarien : vrai quand sa flamme dorsale est ÉTEINTE (+8 % de vitesse), absent ou faux quand elle est allumée
+	 * (-8 % de dégâts reçus). Basculée par la touche de la flamme (RacePowers.toggleFlame). Sauvegardée, gardée à la mort,
+	 * synchronisée à tous les clients (la flamme des autres Lunariens s'allume / s'éteint aussi à l'écran).
 	 */
-	public static final AttachmentType<Boolean> FLYING = AttachmentRegistry.<Boolean>create(
-			MinePiece.id("flying"),
-			builder -> builder.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all())
+	public static final AttachmentType<Boolean> LUNARIAN_FLAME_OUT = AttachmentRegistry.<Boolean>create(
+			MinePiece.id("lunarian_flame_out"),
+			builder -> builder.persistent(Codec.BOOL).copyOnDeath()
+					.syncWith(ByteBufCodecs.BOOL, AttachmentSyncPredicate.all())
 	);
 
 	/**

@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "minepiece:bourse_berries", "weight": 1, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } ] }
+      ]
+    },
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 3, "max": 5 },
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:gold_ingot", "weight": 10, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 4 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:iron_ingot", "weight": 8, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:gunpowder", "weight": 8, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:emerald", "weight": 6, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 3 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:spyglass", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:compass", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:map", "weight": 3 },
+        { "type": "minecraft:item", "name": "minepiece:pistolet_silex_pirate", "weight": 4 },
+        { "type": "minecraft:item", "name": "minepiece:marine_saber", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:cooked_porkchop", "weight": 6, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 4 } } ] }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.10 } ],
+      "entries": [
+        { "type": "minecraft:tag", "items": "#minepiece:annexe/pieces_forge", "expand": true, "weight": 1 }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.02 } ],
+      "entries": [
+        { "type": "minecraft:group", "children": [ { "type": "minecraft:item", "name": "minepiece:fruit_chest" }, { "type": "minecraft:item", "name": "minepiece:fruit_key" } ] }
+      ]
+    }
+  ]
+}

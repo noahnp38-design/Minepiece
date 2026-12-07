@@ -70,15 +70,21 @@ public final class GiraffeAnim {
 	private static final double[] HENCHI_Z = {4.8, 5.3, 4.2, 5.9, 5.0};
 	public static final double HENCHI_THRUST_LEN = 7.0;
 
-	// ---- V Amane Dachi : bascule sur une main, rotation de plus en plus rapide, cercle de Rankyaku, retour
+	// ---- V Amane Dachi : bascule sur une main (l'hybride ; la girafe se dresse sur ses pattes avant), rotation de plus en
+	// plus rapide, les deux jambes frappent : cercle de Rankyaku tout autour et énorme lame envoyée droit devant, retour
 	public static final int AMANE_FLIP = 10;
-	public static final int AMANE_RELEASE = 34;
-	public static final int AMANE_RING = 12;
-	public static final int AMANE_TICKS = 58;
+	public static final int AMANE_SPIN = 8;
+	public static final int AMANE_RELEASE = 44;
+	public static final int AMANE_SPIN_END = 64;
+	public static final int AMANE_RING = 14;
+	public static final int AMANE_TICKS = 78;
 	public static final double AMANE_RADIUS = 22.0;
-	public static final double AMANE_RING_Y = 1.0;
-	/** Vitesse maximale de rotation (degrés par tick). */
-	private static final double AMANE_W = 60.0;
+	/** Nombre de tours complets de la rotation (le corps finit tourné vers la visée). */
+	private static final double AMANE_TURNS = 3.0;
+	/** Grande lame : vitesse (blocs par tick), portée (blocs), demi-largeur (blocs, hybride ; x1,25 en girafe). */
+	public static final double AMANE_BLADE_SPEED = 2.2;
+	public static final double AMANE_BLADE_RANGE = 52.0;
+	public static final double AMANE_BLADE_HALF = 6.0;
 
 	private GiraffeAnim() {}
 
@@ -197,14 +203,10 @@ public final class GiraffeAnim {
 		return (form == GIRAFFE ? GIRAFFE_NECK_W_PX : HYBRID_NECK_W_PX) * PX * scale;
 	}
 
-	// ================================================================== poses du corps (hybride)
+	// ================================================================== poses du corps (tables Blender)
 
-	/** Hybride à quatre pattes (Kirin Hōdai) : 0 debout, 1 torse à l'horizontale, les quatre membres au sol. */
+	/** Hybride à quatre pattes pendant les transformations hybride <-> girafe : 0 debout, 1 torse à l'horizontale. */
 	public static float allFours(GiraffeState s, float now) {
-		float t = animTime(s, now);
-		if (s.anim() == ANIM_BIGAN && t >= 0.0F && s.form() == HYBRID) {
-			return (float) (smooth(0, 6, t) * (1.0 - smooth(BIGAN_TICKS - 6, BIGAN_TICKS, t)));
-		}
 		// Hybride -> girafe : le corps se met à quatre pattes avant le « pouf » ; l'inverse au retour.
 		if (s.form() == GIRAFFE && s.prev() == HYBRID && transitioning(s, now)) {
 			return (float) smooth(0.0, 0.32, rawTransition(s, now));
@@ -215,32 +217,88 @@ public final class GiraffeAnim {
 		return 0.0F;
 	}
 
-	/** Amane Dachi : 0 debout, 1 en équilibre sur la main droite, tête en bas. */
-	public static float handstand(float t) {
-		if (t < 0.0F) {
-			return 0.0F;
-		}
-		return (float) (smooth(0, AMANE_FLIP, t) * (1.0 - smooth(AMANE_TICKS - 10, AMANE_TICKS, t)));
+	/** Table de poses (GiraffeMoves) d'une technique pour une forme, ou null. Humain et hybride partagent le squelette du joueur. */
+	public static float[][] moves(int form, int anim) {
+		return form == GIRAFFE ? GiraffeMoves.giraffe(anim) : GiraffeMoves.hybrid(anim);
 	}
 
-	/** Amane Dachi : angle de rotation du corps (degrés), de plus en plus vite jusqu'au lâcher, puis ralentit (4 tours en tout). */
-	public static float amaneSpin(float t) {
-		double w = AMANE_W;
-		if (t <= 6.0F) {
+	/** Ligne de la table au temps t (ticks fractionnaires) : interpolée entre deux ticks, dans out (réutilisable). */
+	public static float[] sample(float[][] table, float t, float[] out) {
+		int n = table.length;
+		float f = Math.max(0.0F, Math.min(n - 1.0F, t));
+		int i = Math.min(n - 1, (int) f);
+		int j = Math.min(n - 1, i + 1);
+		float k = f - i;
+		float[] a = table[i], b = table[j];
+		if (out == null || out.length != a.length) {
+			out = new float[a.length];
+		}
+		for (int c = 0; c < a.length; c++) {
+			out[c] = a[c] + (b[c] - a[c]) * k;
+		}
+		return out;
+	}
+
+	/**
+	 * Poids des poses de la table : monte en 3 ticks au début, redescend sur les 3 derniers (les tables commencent et
+	 * finissent sur la pose de repos ; le poids raccorde la marche et les gestes du jeu).
+	 */
+	public static float movesWeight(int anim, float t) {
+		int len = animTicks(anim);
+		if (t < 0.0F || len <= 0) {
 			return 0.0F;
 		}
-		if (t <= 30.0F) {
-			double u = (t - 6.0) / 24.0;
-			return (float) (w * 24.0 * (u * u * u - u * u * u * u / 2.0));
+		return (float) (smooth(0.0, 3.0, t) * (1.0 - smooth(len - 3.0, len, t)));
+	}
+
+	/** Base du cou pendant une technique (repère local, taille comprise) : [0] position, [1] direction ; null sans table. */
+	public static Vec3[] socket(int form, int anim, float t, float scale) {
+		float[][] table = moves(form, anim);
+		if (table == null || t < 0.0F) {
+			return null;
 		}
-		if (t <= 34.0F) {
-			return (float) (w * 12.0 + w * (t - 30.0));
+		float[] r = sample(table, t, null);
+		int o = form == GIRAFFE ? GiraffeMoves.G_SOCKET : GiraffeMoves.H_SOCKET;
+		Vec3 p = new Vec3(r[o], r[o + 1], r[o + 2]).scale(scale);
+		Vec3 d = norm(new Vec3(r[o + 3], r[o + 4], r[o + 5]), new Vec3(0, 1, 0));
+		return new Vec3[] {p, d};
+	}
+
+	/** Amane Dachi : angle de rotation du corps (degrés) : accélère jusqu'au lâcher, ralentit ensuite ; 3 tours exacts. */
+	public static float amaneSpin(float t) {
+		double s0 = AMANE_SPIN, r = AMANE_RELEASE, e = AMANE_SPIN_END;
+		double w = AMANE_TURNS * 360.0 * 3.0 / (e - s0);   // vitesse au lâcher (degrés par tick)
+		if (t <= s0) {
+			return 0.0F;
 		}
-		if (t <= 50.0F) {
-			double v = (t - 34.0) / 16.0;
-			return (float) (w * 16.0 + w * 16.0 * (v - v * v * v + v * v * v * v / 2.0));
+		if (t <= r) {
+			double u = (t - s0) / (r - s0);
+			return (float) (w * (r - s0) * u * u * u / 3.0);
 		}
-		return (float) (w * 24.0);
+		if (t <= e) {
+			double v = (t - r) / (e - r);
+			return (float) (w * (r - s0) / 3.0 + w * (e - r) * (1.0 - (1.0 - v) * (1.0 - v) * (1.0 - v)) / 3.0);
+		}
+		return (float) (AMANE_TURNS * 360.0);
+	}
+
+	/** Amane Dachi : hauteur du tranchant (au-dessus des pieds) : hanches de l'hybride en équilibre, de la girafe dressée. */
+	public static double amaneRingY(int form, float scale) {
+		return (form == GIRAFFE ? 1.85 : 1.2) * scale;
+	}
+
+	/**
+	 * Amane Dachi : hauteur de la grande lame (au-dessus des pieds). Celle du tranchant pour l'hybride ; la girafe (x1,85)
+	 * tourne bien plus haut, sa lame part à hauteur d'homme pour faucher ce qui est au sol (bande tranchée au même niveau).
+	 */
+	public static double amaneBladeY(int form, float scale) {
+		double ring = amaneRingY(form, scale);
+		return form == GIRAFFE ? Math.min(ring, 1.05 * scale) : ring;
+	}
+
+	/** Amane Dachi : demi-largeur de la grande lame envoyée devant (blocs). */
+	public static double amaneBladeHalf(int form) {
+		return form == GIRAFFE ? AMANE_BLADE_HALF * 1.25 : AMANE_BLADE_HALF;
 	}
 
 	/** Amane Dachi : rayon du cercle de Rankyaku (blocs), ou -1 avant le lâcher / après sa fin. */
@@ -253,26 +311,14 @@ public final class GiraffeAnim {
 		return 1.0 + (max - 1.0) * (1.0 - (1.0 - tau) * (1.0 - tau));
 	}
 
-	/**
-	 * Base du cou de l'hybride (repère local) : debout en haut du torse ; à quatre pattes (k4) le torse pivote vers l'avant
-	 * autour des hanches ; en équilibre sur la main (kh) le corps bascule sur le côté droit autour du milieu du corps.
-	 * Mêmes nombres que AvatarRendererMixin (poses du corps entier).
-	 */
-	public static Vec3 hybridBase(float scale, double k4, double kh) {
-		if (kh > 0.0) {
-			double a = Math.PI * kh;
-			return new Vec3((0.406 * Math.sin(a) + 0.293 * kh) * scale, (1.0 + 0.406 * Math.cos(a) - 0.008 * kh) * scale, 0.0);
-		}
+	/** Base du cou de l'hybride hors techniques (repère local) : haut du torse ; à quatre pattes (k4) le torse pivote vers l'avant. */
+	public static Vec3 hybridBase(float scale, double k4) {
 		double a = Math.PI / 2.0 * k4;
 		return new Vec3(0.0, (LIMB + (TORSO_TOP - LIMB) * Math.cos(a)) * scale, (TORSO_TOP - LIMB) * Math.sin(a) * scale);
 	}
 
-	/** Direction du torse (base du cou) de l'hybride. */
-	public static Vec3 hybridBaseDir(double k4, double kh) {
-		if (kh > 0.0) {
-			Vec3 torso = new Vec3(Math.sin(Math.PI * kh), Math.cos(Math.PI * kh), 0.0);
-			return norm(lerp(torso, new Vec3(1.0, 0.0, 0.0), smooth(0.3, 0.9, kh)), new Vec3(1, 0, 0));
-		}
+	/** Direction du torse (base du cou) de l'hybride hors techniques. */
+	public static Vec3 hybridBaseDir(double k4) {
 		double a = Math.PI / 2.0 * k4;
 		return new Vec3(0.0, Math.cos(a), Math.sin(a));
 	}
@@ -305,11 +351,12 @@ public final class GiraffeAnim {
 	}
 
 	/** Base et direction de départ du cou en forme hybride / girafe pendant une attaque. */
-	private static Vec3[] baseOf(int form, float scale, double k4, double kh) {
-		if (form == GIRAFFE) {
-			return new Vec3[] {giraffeBase(scale), GIRAFFE_DIR};
+	private static Vec3[] baseOf(int form, int anim, float t, float scale) {
+		Vec3[] s = socket(form, anim, t, scale);
+		if (s != null) {
+			return s;
 		}
-		return new Vec3[] {hybridBase(scale, k4, kh), hybridBaseDir(k4, kh)};
+		return form == GIRAFFE ? new Vec3[] {giraffeBase(scale), GIRAFFE_DIR} : new Vec3[] {hybridBase(scale, 0.0), hybridBaseDir(0.0)};
 	}
 
 	/** Cou pendant une attaque (repère local), null si l'attaque ne touche pas au cou (Rankyaku « Sen »). */
@@ -321,8 +368,7 @@ public final class GiraffeAnim {
 		double w = neckWidth(form, scale);
 		switch (anim) {
 			case ANIM_BIGAN -> {
-				double k4 = form == HYBRID ? smooth(0, 6, t) * (1.0 - smooth(BIGAN_TICKS - 6, BIGAN_TICKS, t)) : 0.0;
-				Vec3[] b = baseOf(form, scale, k4, 0.0);
+				Vec3[] b = baseOf(form, ANIM_BIGAN, t, scale);
 				Vec3 aim = aimLocal(pitch);
 				double range = biganRange(form);
 				double max = limit > 0.0F ? Math.min(range, limit) : range;
@@ -342,7 +388,7 @@ public final class GiraffeAnim {
 				return new Neck(b[0], d, b[0].add(d.scale(l)), d, norm(lerp(aim, new Vec3(0, 0, 1), k), aim), 0.3 * k, w);
 			}
 			case ANIM_HENCHI -> {
-				Vec3[] b = baseOf(form, scale, 0.0, 0.0);
+				Vec3[] b = baseOf(form, ANIM_HENCHI, t, scale);
 				Vec3 head = henchiHead(form, t, scale, limit);
 				Vec3 rel = head.subtract(b[0]);
 				double len = rel.length();
@@ -354,12 +400,14 @@ public final class GiraffeAnim {
 				return new Neck(b[0], b[1], head, thrust ? norm(rel, hd) : hd, face, thrust ? 0.18 : 0.42, w);
 			}
 			case ANIM_AMANE -> {
-				double kh = form == HYBRID ? handstand(t) : 0.0;
-				Vec3[] b = baseOf(form, scale, 0.0, kh);
-				// le cou s'allonge à l'horizontale (contrepoids qui donne de l'élan à la rotation)
-				double ext = smooth(6, 22, t) * (1.0 - smooth(AMANE_RELEASE + 4, AMANE_TICKS - 6, t));
-				Vec3 dir = form == GIRAFFE ? norm(lerp(GIRAFFE_DIR, new Vec3(0.0, 0.08, 1.0), ext), GIRAFFE_DIR) : b[1];
-				double l = idle + (3.2 * (form == GIRAFFE ? 1.3 : 1.0) - idle) * ext;
+				Vec3[] b = baseOf(form, ANIM_AMANE, t, scale);
+				// le cou s'allonge à l'horizontale (contrepoids qui donne de l'élan à la rotation) : vers la droite pour
+				// l'hybride en équilibre sur la main droite, droit devant pour la girafe dressée ; à la fin de la roue, il
+				// repasse PAR-DESSUS le corps (bosse vers le haut) plutôt que de traverser le sol.
+				double ext = smooth(2, 10, t) * (1.0 - smooth(AMANE_SPIN_END, AMANE_TICKS - 4, t));
+				Vec3 target = form == GIRAFFE ? new Vec3(0.0, 0.08, 1.0) : new Vec3(1.0, 0.05, 0.0);
+				Vec3 dir = norm(lerp(b[1], target, ext).add(0.0, 2.0 * ext * (1.0 - ext), 0.0), target);
+				double l = idle + (3.2 * (form == GIRAFFE ? 1.3 : 1.0) * scale - idle) * ext;
 				return new Neck(b[0], dir, b[0].add(dir.scale(l)), dir, form == GIRAFFE && ext < 0.2 ? null : dir, 0.2, w);
 			}
 			default -> {
@@ -380,7 +428,7 @@ public final class GiraffeAnim {
 
 	/** Henchikirin : point d'impact de Mōchikirin (bout du cou à l'horizontale). */
 	public static Vec3 henchiThrust(int form, float scale) {
-		Vec3 base = form == GIRAFFE ? giraffeBase(scale) : hybridBase(scale, 0, 0);
+		Vec3 base = form == GIRAFFE ? giraffeBase(scale) : hybridBase(scale, 0.0);
 		double k = form == GIRAFFE ? 1.2 : 1.0;
 		return new Vec3(0.0, Math.min(base.y, 1.15 * k), HENCHI_THRUST_LEN * k);
 	}
@@ -394,7 +442,9 @@ public final class GiraffeAnim {
 
 	/** Henchikirin : position de la tête (repère local). */
 	public static Vec3 henchiHead(int form, float t, float scale, float dist) {
-		Vec3 base = form == GIRAFFE ? giraffeBase(scale) : hybridBase(scale, 0, 0);
+		// base du cou au même instant (le torse plonge et se tourne vers chaque coup : tables Blender)
+		Vec3[] sb = baseOf(form, ANIM_HENCHI, t, scale);
+		Vec3 base = sb[0];
 		Vec3 dir = form == GIRAFFE ? GIRAFFE_DIR : new Vec3(0, 1, 0);
 		double idle = idleNeck(form, scale);
 		Vec3 rest = base.add(dir.scale(idle)).add(0.0, 0.0, 0.15 * scale);

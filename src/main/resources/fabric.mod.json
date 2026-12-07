@@ -16,16 +16,23 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"minepiece.noah.MinePiece"
+			"minepiece.noah.MinePiece",
+			"minepiece.noah.sword.SwordMod"
 		],
 		"client": [
-			"minepiece.noah.client.MinePieceClient"
+			"minepiece.noah.client.MinePieceClient",
+			"minepiece.noah.client.sword.SwordClient"
 		]
 	},
 	"mixins": [
 		"minepiece.mixins.json",
+		"minepiece.sword.mixins.json",
 		{
 			"config": "minepiece.client.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "minepiece.sword.client.mixins.json",
 			"environment": "client"
 		}
 	],

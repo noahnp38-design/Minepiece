@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/gryphon_garde",
+ "textures": {
+  "0": "minepiece:item/haki/gryphon_koka_9",
+  "particle": "minepiece:item/haki/gryphon_koka_9"
+ }
+}

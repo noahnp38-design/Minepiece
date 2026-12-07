@@ -28,7 +28,8 @@ import net.minecraft.world.phys.AABB;
  * Île d'Arlong Park, générée naturellement dans un vrai monde (graine fixée, AP_SEED) : trouvée comme avec /locate, ses
  * chunks générés (à défaut : posée sur un océan profond par ArlongPark.placeNow), puis filmée
  * vue d'avion, depuis la mer face à Arlong Park, dans la cour (vers la tour), le village de Cocoyashi, la mandarineraie
- * et le ponton. Vérifie qu'Arlong est bien dans sa tour.
+ * et le ponton, puis les raccords du terrain autour des murs (portail, canaux, porte est, murs ouest et nord). Vérifie
+ * qu'Arlong est bien dans sa tour. AP_ONLY=ap_canal,ap_mur_ouest : ne refaire que ces vues.
  *   captures : build/run/clientGameTest/screenshots, préfixe ap_ ; vérifications : lignes "[ARLONG-PARK] ...".
  */
 public class ArlongParkVisualTest implements FabricClientGameTest {
@@ -36,6 +37,8 @@ public class ArlongParkVisualTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
+		// distance de rendu réglée AVANT la création du monde : le serveur intégré la reprend (vues d'avion complètes)
+		ctx.runOnClient(mc -> mc.options.renderDistance().set(16));
 		try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(st -> {
 			var presets = st.getSettings().worldgenLoadContext().lookupOrThrow(Registries.WORLD_PRESET);
 			st.setWorldType(new WorldCreationUiState.WorldTypeEntry(presets.getOrThrow(WorldPresets.NORMAL)));
@@ -106,6 +109,14 @@ public class ArlongParkVisualTest implements FabricClientGameTest {
 			shot(ctx, server, "ap_mandarines", 236, 30, 108, 212, 22, 80);
 			shot(ctx, server, "ap_ponton", 232, 18, 252, 203, 12, 222);
 			shot(ctx, server, "ap_dessus", 128, 175, 129, 128, 0, 128);
+			// raccords du terrain autour des murs (sol extérieur au niveau de la cour, pas d'herbe au-dessus des murs)
+			shot(ctx, server, "ap_portail_dehors", 88, 15.6, 232, 88, 15, 205);
+			shot(ctx, server, "ap_portail_dedans", 88, 16.6, 200, 88, 14, 240);
+			shot(ctx, server, "ap_canal", 74, 17, 236, 65, 11, 213);
+			shot(ctx, server, "ap_porte_est_dedans", 121, 16.6, 168, 145, 15, 168);
+			shot(ctx, server, "ap_porte_est_dehors", 144, 17.6, 174, 128, 15, 166);
+			shot(ctx, server, "ap_mur_ouest", 58, 18, 172, 44, 15, 140);
+			shot(ctx, server, "ap_mur_nord", 112, 17.5, 128, 118, 15, 104);
 			TestCamera.active = false;
 			TestCamera.hideHud = false;
 		}
@@ -113,10 +124,15 @@ public class ArlongParkVisualTest implements FabricClientGameTest {
 
 	/** Caméra en (ex, ey, ez) vers (tx, ty, tz), en coordonnées du fichier de l'île ; le joueur (spectateur) suit. */
 	private static void shot(ClientGameTestContext ctx, TestServerContext server, String name, double ex, double ey, double ez, double tx, double ty, double tz) {
+		// AP_ONLY=ap_cour,ap_canal : ne refaire que ces vues
+		String only = System.getenv().getOrDefault("AP_ONLY", "");
+		if (!only.isEmpty() && !java.util.Arrays.asList(only.split(",")).contains(name)) {
+			return;
+		}
 		double wx = ox + ex, wy = ey + dy, wz = oz + ez;
 		server.runOnServer(s -> player(s).teleportTo(s.overworld(), wx, wy, wz, java.util.Set.of(), 0.0F, 0.0F, true));
 		TestCamera.lookAt(wx, wy, wz, ox + tx, ty + dy, oz + tz);
-		ctx.waitTicks(100);
+		ctx.waitTicks(name.startsWith("ap_avion") || name.equals("ap_dessus") ? 400 : 100);   // vues lointaines : tous les chunks affichés
 		ctx.takeScreenshot(name);
 	}
 

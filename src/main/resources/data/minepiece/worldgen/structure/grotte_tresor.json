@@ -1,0 +1,8 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "grotte_tresor",
+  "biomes": "#minepiece:has_structure/grotte_tresor",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

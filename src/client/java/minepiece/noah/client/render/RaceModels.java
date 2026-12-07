@@ -166,40 +166,22 @@ public final class RaceModels {
 		return p.build();
 	}
 
-	// ------------------------------------------------------------------ queue + flamme
+	// ------------------------------------------------------------------ flamme dorsale du Lunarien
 
-	/** Nombre de vertebres de la queue (RaceExtrasModel retrouve la flamme au bout de la chaine). */
-	public static final int TAIL_SEGMENTS = 9;
-	/** Courbure (radians) de chaque articulation : la queue part vers l'arriere puis remonte en S. */
-	private static final float[] TAIL_BEND = {-0.10F, 0.00F, 0.05F, 0.10F, 0.15F, 0.20F, 0.25F, 0.30F, 0.35F};
+	/** Position de la flamme dans le dos (repère du corps : y vers le bas depuis le cou, z vers l'arrière). */
+	private static final float FLAME_Y = 4.0F;
+	private static final float FLAME_Z = 3.5F;
+	/** Inclinaison vers l'arrière (radians) : la flamme monte derrière la tête au lieu de la traverser. */
+	private static final float FLAME_TILT = -0.2F;
 
-	/** Queue segmentee (vertebres violet sombre + crete dorsale) terminee par une flamme couleur feu. */
-	private static void tail(PartDefinition body, boolean withTail, boolean withFlame) {
-		PartDefinition parent = body;
-		float total = 0.0F;
-		for (int i = 0; i < TAIL_SEGMENTS; i++) {
-			boolean thick = i < 4;
-			float size = thick ? 3.0F : 2.0F;
-			CubeListBuilder cubes = none();
-			if (withTail) {
-				cubes = thick
-						? CubeListBuilder.create().texOffs(64, 0).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 3.0F)
-						: CubeListBuilder.create().texOffs(64, 8).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 3.0F);
-				if (i % 2 == 0) {
-					cubes = cubes.texOffs(80, 0).addBox(-0.5F, -size / 2.0F - 1.0F, 0.5F, 1.0F, 1.0F, 2.0F);
-				}
-			}
-			PartPose pose = i == 0
-					? PartPose.offsetAndRotation(0.0F, 10.5F, 2.0F, TAIL_BEND[0], 0.0F, 0.0F)
-					: PartPose.offsetAndRotation(0.0F, 0.0F, 3.0F, TAIL_BEND[i], 0.0F, 0.0F);
-			parent = parent.addOrReplaceChild("tail" + (i + 1), cubes, pose);
-			total += TAIL_BEND[i];
-		}
-		// La flamme compense la courbure cumulee pour pointer vers le haut (legerement penchee vers l'arriere).
-		// Elle est faite de plans SANS epaisseur (aucun bord visible) : 3 couches croisees (rouge, orange, coeur clair)
-		// + 4 braises. Toutes les parties existent aussi sans flamme (vides) pour garder la meme structure.
-		PartDefinition flame = parent.addOrReplaceChild("flame", none(),
-				PartPose.offsetAndRotation(0.0F, 0.0F, 3.0F, -total + 0.2F, 0.0F, 0.0F));
+	/**
+	 * Flamme dorsale, entre les ailes. Elle est faite de plans SANS épaisseur (aucun bord visible) : 3 couches croisées
+	 * (rouge, orange, cœur clair) + 4 braises (animées par RaceExtrasModel). Toutes les parties existent aussi sans flamme
+	 * (vides) pour garder la même structure dans les deux modèles du Lunarien.
+	 */
+	private static void backFlame(PartDefinition body, boolean withFlame) {
+		PartDefinition flame = body.addOrReplaceChild("flame", none(),
+				PartPose.offsetAndRotation(0.0F, FLAME_Y, FLAME_Z, FLAME_TILT, 0.0F, 0.0F));
 		String[] layers = {"outer", "mid", "core"};
 		for (int l = 0; l < layers.length; l++) {
 			PartDefinition layer = flame.addOrReplaceChild(layers[l], none(), PartPose.ZERO);
@@ -227,21 +209,20 @@ public final class RaceModels {
 		};
 	}
 
-	/** Ailes noires + queue (sans flamme). */
+	/** Ailes noires (la flamme est un modèle à part, rendu à pleine luminosité). */
 	private static LayerDefinition lunarian() {
 		Parts p = new Parts(none(), none(), none(), none(), none(), none());
 		arc = 1.45F;   // mêmes ailes arquées que les Skypiéens, plumes noires (texture y 64..143)
 		bigWing(p.body, "wing_l", 1.0F, 1.5F, -WING_SWEEP, WING_TILT_LEFT, 0);
 		bigWing(p.body, "wing_r", -1.0F, -1.5F, WING_SWEEP, WING_TILT_RIGHT, 0);
 		arc = 1.0F;
-		tail(p.body, true, false);
 		return p.build();
 	}
 
-	/** Uniquement la flamme (rendue a pleine luminosite). */
+	/** Uniquement la flamme dorsale (rendue a pleine luminosite, seulement quand elle est allumee). */
 	private static LayerDefinition lunarianFlame() {
 		Parts p = new Parts(none(), none(), none(), none(), none(), none());
-		tail(p.body, false, true);
+		backFlame(p.body, true);
 		return p.build();
 	}
 

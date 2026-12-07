@@ -14,10 +14,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /**
- * Données de Shells Town (île complète, 288 x 304 blocs, 112 de haut), converties depuis le .schem WorldEdit fourni.
- * Format compact proche de celui de l'île Skypiea (minepiece/structures/shells_town.bin) : palette + une colonne de
- * chunk compressée par tuile 16 x 16, indices sur 16 bits ; chaque chunk ne décompresse que sa propre colonne pendant la génération.
- * Dans le fichier : y = 0..3 fond marin, eau jusqu'à y = 19 (niveau de la mer), l'île au-dessus.
+ * Données de Shells Town (île complète, 272 x 304 blocs, 112 de haut), construites par tools/MakeShellsTown.java.
+ * Format compact (minepiece/structures/shells_town.bin) : palette + une colonne de chunk compressée par tuile 16 x 16,
+ * indices sur 16 bits ; chaque chunk ne décompresse que sa propre colonne pendant la génération.
+ * Dans le fichier : eau jusqu'à y = 5 (ShellsTown.FILE_WATER_TOP, niveau de la mer - 1), l'île au-dessus.
  */
 public final class ShellsTownData {
 	private static final String RESOURCE = "/minepiece/structures/shells_town.bin";

@@ -1,0 +1,25 @@
+{
+  "values": [
+    { "id": "minepiece:manche_jade", "required": false },
+    { "id": "minepiece:garde_jade", "required": false },
+    { "id": "minepiece:lame_jade", "required": false },
+    { "id": "minepiece:manche_obsidienne", "required": false },
+    { "id": "minepiece:garde_obsidienne", "required": false },
+    { "id": "minepiece:lame_obsidienne", "required": false },
+    { "id": "minepiece:manche_dragon", "required": false },
+    { "id": "minepiece:garde_dragon", "required": false },
+    { "id": "minepiece:lame_dragon", "required": false },
+    { "id": "minepiece:manche_soleil", "required": false },
+    { "id": "minepiece:garde_soleil", "required": false },
+    { "id": "minepiece:lame_soleil", "required": false },
+    { "id": "minepiece:manche_enma", "required": false },
+    { "id": "minepiece:garde_enma", "required": false },
+    { "id": "minepiece:lame_enma", "required": false },
+    { "id": "minepiece:manche_ame_no_habakiri", "required": false },
+    { "id": "minepiece:garde_ame_no_habakiri", "required": false },
+    { "id": "minepiece:lame_ame_no_habakiri", "required": false },
+    { "id": "minepiece:manche_yakuza_kasen", "required": false },
+    { "id": "minepiece:garde_yakuza_kasen", "required": false },
+    { "id": "minepiece:lame_yakuza_kasen", "required": false }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 3, "max": 5 },
+      "entries": [
+        { "type": "minecraft:item", "name": "minepiece:marine_saber", "weight": 10 },
+        { "type": "minecraft:item", "name": "minepiece:pistolet_silex_marine", "weight": 9 },
+        { "type": "minecraft:item", "name": "minecraft:gunpowder", "weight": 8, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 3, "max": 8 } } },
+        { "type": "minecraft:item", "name": "minecraft:iron_ingot", "weight": 8, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } },
+        { "type": "minecraft:item", "name": "minecraft:shield", "weight": 5 },
+        { "type": "minecraft:item", "name": "minecraft:iron_helmet", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:iron_chestplate", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:iron_leggings", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:iron_boots", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:arrow", "weight": 5, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 6, "max": 14 } } }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": { "type": "minecraft:random_chance", "chance": 0.35 },
+      "entries": [
+        { "type": "minecraft:tag", "items": "#minepiece:annexe/pieces_forge_marine", "expand": true, "weight": 1 }
+      ]
+    }
+  ]
+}

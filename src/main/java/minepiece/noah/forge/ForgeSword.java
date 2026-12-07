@@ -39,7 +39,19 @@ public enum ForgeSword {
 	TONNERRE("tonnerre", "Tonnerre", 9.0, 1.5, 1300, -1.9, 900),
 	ROSE_DES_VENTS("rose_des_vents", "Rose des vents", 6.5, 1.0, 1200, -1.5, 900),
 	BAMBOU("bambou", "Bambou", 7.5, 1.0, 1100, -1.8, 1000),
-	CREPUSCULE("crepuscule", "Crépuscule", 6.0, 1.0, 1000, -1.4, 700);
+	CREPUSCULE("crepuscule", "Crépuscule", 6.0, 1.0, 1000, -1.4, 700),
+	// sabres ajoutés au mod depuis (pièces : tools/MakeForgeParts.java, ADDED) : leurs trois pièces redonnent leurs stats
+	ENMA("enma", "Enma", 9.0, 2.0, 1700, -2.4, 1100),
+	AME_NO_HABAKIRI("ame_no_habakiri", "Ame no Habakiri", 9.5, 1.5, 1600, -2.3, 1200),
+	YAKUZA_KASEN("yakuza_kasen", "Yakuza Kasen", 9.5, 0.5, 1000, -2.2, 1500),
+	SHIGURE("shigure", "Shigure", 7.5, 1.5, 1400, -2.2, 1100),
+	KIRIBACHI("kiribachi", "Kiribachi", 10.5, 1.5, 1300, -2.8, 1200),
+	KIKOKU("kikoku", "Kikoku", 9.5, 1.5, 1600, -2.6, 1200),
+	FUNKFREED("funkfreed", "Funkfreed", 7.5, 1.5, 1200, -2.4, 1000),
+	GRYPHON("gryphon", "Gryphon", 10.0, 2.0, 1800, -2.3, 1200),
+	MOGURA("mogura", "Mogura", 11.0, 2.0, 1700, -2.9, 1300),
+	CLOUD_SWORD("cloud_sword", "Cloud Sword", 8.5, 1.5, 1400, -2.2, 1000),
+	SABRE_MARINE("sabre_marine", "Sabre de la Marine", 4.0, 1.0, 150, -2.4, 100);
 
 	/** Valeur des composants minepiece:forge_manche / _garde / _lame (et suffixe des objets : lame_yoru...). */
 	public final String key;
@@ -58,9 +70,12 @@ public enum ForgeSword {
 		this.handleDurability = handleDurability;
 	}
 
-	/** « de Corail », « d'Obsidienne »... */
+	/** « de Corail », « d'Obsidienne », « du sabre de la Marine »... */
 	public String ofName() {
-		return ("AEIOUYÉ".indexOf(Character.toUpperCase(displayName.charAt(0))) >= 0 ? "d'" : "de ") + displayName;
+		if (displayName.startsWith("Sabre ")) {
+			return "du s" + displayName.substring(1);
+		}
+		return ("AEIOUÉ".indexOf(Character.toUpperCase(displayName.charAt(0))) >= 0 ? "d'" : "de ") + displayName;
 	}
 
 	public static @Nullable ForgeSword byKey(@Nullable String key) {

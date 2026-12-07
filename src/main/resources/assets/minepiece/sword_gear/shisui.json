@@ -1,0 +1,87 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:shisui",
+  "mount": "hip",
+  "belt": {
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch": 0.0,
+    "yaw": 0.0,
+    "roll": 0.0
+  },
+  "styles": [
+    "ittoryu",
+    "nitoryu",
+    "santoryu"
+  ],
+  "single_sword_only": false,
+  "draw_animation": "katana",
+  "generated": {
+    "koiguchi": [
+      -2.7822,
+      7.5766,
+      8.0
+    ],
+    "axis": [
+      0.9999,
+      0.0149,
+      0.0
+    ],
+    "edge": [
+      0.0149,
+      -0.9999,
+      0.0
+    ],
+    "scale": 0.55,
+    "blade_length": 32.082,
+    "scabbard_length": 32.582,
+    "hand_grip": [
+      -4.8665,
+      6.472,
+      8.0
+    ],
+    "mouth_grip": [
+      -9.3911,
+      7.6,
+      8.0
+    ],
+    "attach": [
+      1.0148,
+      7.2588,
+      6.9558
+    ],
+    "scabbard_model": "minepiece:models/sword/shisui_scabbard.quads",
+    "scabbard_texture": "minepiece:textures/entity/sword/shisui_scabbard.png",
+    "item_model": "minepiece:item/shisui",
+    "kind": "katana",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        7.115,
+        -0.4012
+      ],
+      "scale": 0.55
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        7.115,
+        -0.4012
+      ],
+      "scale": 0.55
+    }
+  }
+}

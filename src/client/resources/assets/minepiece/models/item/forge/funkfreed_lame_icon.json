@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/funkfreed_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-3.3847, -2.5137, 0], "scale": [0.6625, 0.6625, 0.6625]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.6923, -1.2568, 0], "scale": [0.3313, 0.3313, 0.3313]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-3.0462, -2.2623, 0], "scale": [0.5963, 0.5963, 0.5963]}
+  }
+}

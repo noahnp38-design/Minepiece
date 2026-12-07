@@ -3,6 +3,7 @@ package minepiece.noah.client.phoenix;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import minepiece.noah.ability.phoenix.PhoenixAnim;
 import minepiece.noah.ability.phoenix.PhoenixState;
+import minepiece.noah.ability.phoenix.PhoenixUlt;
 import minepiece.noah.data.ModAttachments;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.util.Mth;
@@ -17,6 +18,11 @@ import net.minecraft.world.entity.LivingEntity;
  */
 public final class PhoenixView {
 	public static final RenderStateDataKey<PhoenixView> KEY = RenderStateDataKey.create(() -> "minepiece phoenix");
+	/** Maillons des chaînes d'anneaux dorés (os chain_k_j des _v2.bbmodel, cf. make_phoenix_models.py) : queue du phénix, bas du dos de l'hybride. */
+	public static final int FULL_CHAIN = 20;
+	public static final int HYBRID_CHAIN = 9;
+	/** Posé : courbure de chaque maillon de la queue (degrés) : elle descend en arc jusqu'au sol puis traîne à plat derrière l'oiseau. */
+	private static final float[] CHAIN_PERCH = {11, 8, 7, 3, -3, -9, -12, -10, -4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 	public boolean realInvisible;
 	public BbModel.Pose hybrid;       // null = forme hybride invisible
@@ -197,6 +203,15 @@ public final class PhoenixView {
 		boolean flying = s.flying();
 		float animSec = v.animTime / 20.0F;
 		String attack = attackAnim(v.anim);
+		// ultime : la pose suit les temps forts du combo (PhoenixUlt.anim), le vol continue dessous
+		boolean ult = PhoenixUlt.isUlt(v.anim);
+		boolean ultFull = v.anim == PhoenixAnim.ANIM_ULT_FULL;
+		float ultSec = 0.0F;
+		if (ult) {
+			PhoenixUlt.Anim ua = PhoenixUlt.anim(ultFull, v.animTime);
+			attack = ua == null ? null : ua.name();
+			ultSec = ua == null ? 0.0F : ua.sec();
+		}
 		// régénération
 		if (regenOn && now >= s.regenStart()) {
 			float in = sm((now - s.regenStart()) / 6.0F);
@@ -214,15 +229,15 @@ public final class PhoenixView {
 				p.add(hybridTrans, tHybrid, 1.0F - locoW * 0.999F);
 			}
 			locomotion(p, s, m, age, now, walkPos, walkSpeed, sprinting, modeBlend, locoW);
-			if (attack != null) p.add(attack, attackSec(v, 0.24F), locoW);
+			if (attack != null) p.add(attack, ult ? ultSec : attackSec(v, 0.24F), locoW);
 			if (v.regen > 0.01F) regenAnim(p, s, now, v.regen * (flying ? 0.35F : 1.0F) * locoW);
 			secondary(p, m, dt, age, true);
 			// chaînes d'anneaux dorés du bas du dos : elles se balancent, filent vers l'arrière quand on court
 			float mv = Mth.clamp((float) Math.sqrt(dx * dx + dz * dz) / 0.3F, 0.0F, 1.0F);
 			m.chainDrag += (mv - m.chainDrag) * Math.min(1.0F, 0.1F * Math.max(dt, 0.05F));
 			for (int k = 0; k < 3; k++) {
-				for (int j = 0; j < 6; j++) {
-					float a = 2.0F + 0.45F * j;
+				for (int j = 0; j < HYBRID_CHAIN; j++) {
+					float a = 2.0F + 0.4F * j;
 					float cx = -(1.2F + 5.5F * m.chainDrag) + Mth.sin(age * 0.2F + k * 1.9F - j * 0.8F) * a * (0.6F + 0.4F * m.chainDrag);
 					float cz = Mth.sin(age * 0.15F + k * 2.7F - j * 0.7F) * a * 0.8F;
 					p.rot("chain_" + k + "_" + j, cx, 0.0F, cz);
@@ -244,7 +259,7 @@ public final class PhoenixView {
 				p.add(fullTrans, tFull, 1.0F);
 			}
 			locomotion(p, s, m, age, now, walkPos, walkSpeed, sprinting, modeBlend, locoW);
-			if (attack != null) p.add(attack, attackSec(v, 0.27F), 1.0F);
+			if (attack != null) p.add(attack, ult ? ultSec : attackSec(v, 0.27F), 1.0F);
 			if (v.regen > 0.01F) regenAnim(p, s, now, v.regen * (flying ? 0.35F : 1.0F));
 			secondary(p, m, dt, age, false);
 			// queue et plumes de traîne : balancement et gouvernail dans les virages
@@ -259,13 +274,13 @@ public final class PhoenixView {
 				float pitch = Mth.sin(age * 0.1F + i * 0.9F) * 5.0F * amp - 3.0F * m.tailStretch;
 				p.rot("trail_" + i + "_0", pitch, tyaw, 0.0F);
 			}
-			// chaînes d'anneaux dorés : elles pendent en courbe derrière l'oiseau posé (retombée à chaque maillon), une
+			// chaînes d'anneaux dorés (longue queue) : posé, elles descendent en arc jusqu'au sol puis traînent à plat ; une
 			// onde court de la racine à la pointe ; en vol rapide elles filent droit derrière en ondulant
-			float droop = (flying ? 1.2F : 4.6F) * (1.0F - m.tailStretch);
+			float droopK = 1.0F - m.tailStretch;
 			for (int k = 0; k < 3; k++) {
-				for (int j = 0; j < 9; j++) {
-					float a = 1.4F + 0.28F * j;
-					float cp = droop + Mth.sin(age * 0.12F + k * 1.3F - j * 0.6F) * a * (0.55F + 0.45F * amp);
+				for (int j = 0; j < FULL_CHAIN; j++) {
+					float a = 1.4F + 0.2F * j;
+					float cp = (flying ? 1.2F : CHAIN_PERCH[j]) * droopK + Mth.sin(age * 0.12F + k * 1.3F - j * 0.6F) * a * (0.55F + 0.45F * amp);
 					float cy = Mth.sin(age * 0.15F + k * 2.1F - j * 0.7F) * a * 1.15F * (0.5F + 0.5F * amp) + m.tailSway * 0.05F * j;
 					p.rot("chain_" + k + "_" + j, cp, cy, 0.0F);
 				}
@@ -278,12 +293,12 @@ public final class PhoenixView {
 		// ---------------------------------------------------------------- orientation du corps en vol
 		float targetPitch = 0.0F;
 		boolean fullForm = showFull && v.hidePlayer;
-		boolean meteor = v.anim == PhoenixAnim.ANIM_HOOIN_AIR;     // Hoo-in : chute en météore, même lancé du sol
+		boolean meteor = v.anim == PhoenixAnim.ANIM_HOOIN_AIR || ult && PhoenixUlt.meteor(ultFull, v.animTime);     // Hoo-in : chute en météore, même lancé du sol
 		if (flying || meteor) {
 			if (fullForm) {
 				targetPitch = Mth.clamp(velPitch, -70.0F, 50.0F);
 				if (s.flight() == PhoenixAnim.FLY_HOVER) targetPitch = 0.0F;
-				if (v.anim == PhoenixAnim.ANIM_HOOIN_AIR) targetPitch = Mth.clamp(velPitch, -80.0F, 10.0F) + 30.0F;
+				if (meteor) targetPitch = Mth.clamp(velPitch, -80.0F, 10.0F) + 30.0F;
 			} else {
 				float base = switch (s.flight()) {
 					case PhoenixAnim.FLY_HOVER -> -20.0F;
@@ -296,7 +311,7 @@ public final class PhoenixView {
 				targetPitch = s.flight() == PhoenixAnim.FLY_HOVER || s.flight() == PhoenixAnim.FLY_BRAKE ? base
 						: base + Mth.clamp(velPitch * 0.7F, -40.0F, 30.0F);
 				if (s.flight() == PhoenixAnim.FLY_DIVE) targetPitch = Mth.clamp(-90.0F + velPitch * 0.6F, -150.0F, -60.0F);
-				if (v.anim == PhoenixAnim.ANIM_HOOIN_AIR) targetPitch = 15.0F;
+				if (meteor) targetPitch = 15.0F;
 			}
 			float takeoff = sm((now - s.flightStart()) / 10.0F);
 			targetPitch *= takeoff;

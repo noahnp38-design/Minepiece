@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/marine_saber_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [16.2773, 17.7051, 0], "scale": [1.8615, 1.8615, 1.8615]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.1387, 8.8525, 0], "scale": [0.9307, 0.9307, 0.9307]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [14.6496, 15.9346, 0], "scale": [1.6753, 1.6753, 1.6753]}
+  }
+}

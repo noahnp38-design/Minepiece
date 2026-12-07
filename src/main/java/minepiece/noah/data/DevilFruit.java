@@ -88,7 +88,7 @@ public enum DevilFruit {
 			"Tori Tori no Mi, modèle Phénix",
 			"Fruit Zoan mythique (Marco) : forme hybride puis phénix complet aux flammes bleues (B : forme suivante, humain -> hybride -> phénix -> humain). Vol, régénération par les flammes bleues. Quatre techniques : W Blue Bird, X Hoo-in, C Tempête du Phénix, V Ongle (griffe de grue).",
 			new String[] {"Blue Bird", "Hoo-in", "Tempête du Phénix", "Ongle"},
-			new int[] {50, 240, 400, 160}, // affichage ; valeurs réelles (selon la maîtrise) : config/minepiece-phoenix.json
+			new int[] {50, 240, 400, 900}, // affichage (= défauts de config/minepiece-phoenix.json) ; source réelle : PhoenixAbilities.cooldownTicks (maîtrise, forme)
 			false
 	),
 	MOKU_MOKU_NO_MI(
@@ -138,7 +138,21 @@ public enum DevilFruit {
 			"Gomu Gomu no Mi",
 			"Fruit du Caoutchouc (Paramécia, Monkey D. Luffy) : ton corps est en caoutchouc, tes bras s'étirent sur des dizaines de blocs et reviennent comme un élastique. Passif : insensible aux chutes et à la foudre. Quatre techniques : W Pistol (ton bras s'étire jusqu'à la cible et la frappe), X Gatling (maintenir : une pluie de poings étirés), C Bazooka (tes bras s'étirent en arrière puis tes deux paumes jaillissent et projettent tout), V Rocket (tes mains s'accrochent loin devant et tu es catapulté dessus). Avec le Haki de l'Armement, tes bras deviennent noirs et frappent plus fort.",
 			new String[] {"Gomu Gomu no Pistol", "Gomu Gomu no Gatling", "Gomu Gomu no Bazooka", "Gomu Gomu no Rocket"},
-			new int[] {100, 240, 240, 300}, // forme de base : W 5 s, X 12 s (au relâchement), C 12 s, V 15 s ; selon le Gear : GomuAbilities.COOLDOWN
+			new int[] {60, 160, 120, 100}, // affichage (= défauts de config/minepiece-gomu.json, forme de base : W 3 s, X 8 s, C 6 s, V 5 s) ; source réelle : GomuAbilities.cooldownTicks (selon le Gear)
+			false
+	),
+	MAGU_MAGU_NO_MI(
+			"Magu Magu no Mi",
+			"Fruit du Magma (Logia, Akainu) : ton corps est du magma, plus brûlant que le feu ; les coups physiques le traversent (la partie touchée fond puis se reforme), le feu et la lave ne te font rien, mais l'eau fige ton magma et le granit marin te touche. Quatre techniques : W Dai Funka (ton bras devient un poing de magma géant projeté comme une éruption), X Inugami Guren (une tête de chien volcanique jaillit de ton bras et mord sa cible), C Meigo (frappe de magma foudroyante à bout portant), V Ryusei Kazan (tu frappes le ciel : une pluie de poings de magma retombe en météores).",
+			new String[] {"Dai Funka", "Inugami Guren", "Meigo", "Ryusei Kazan"},
+			new int[] {120, 200, 240, 800}, // W 6 s, X 10 s, C 12 s, V 40 s (affichage) ; valeurs réelles : config/minepiece-magu.json
+			true // Logia : invulnérable aux attaques physiques (corps de magma : MaguLogia)
+	),
+	NEKO_NEKO_NO_MI(
+			"Neko Neko no Mi, modèle Léopard",
+			"Fruit Zoan (Rob Lucci) : B change de forme (humain -> hybride -> léopard -> humain). Hybride : homme-léopard massif de 3 blocs, griffes, crocs et queue, plus fort et plus rapide ; léopard : grand félin à quatre pattes, le plus rapide, bonds puissants. Le Rokushiki décuplé par le fruit : W Tobu Shigan « Bachi » (pichenette du doigt : une balle d'air perce jusqu'à 3 ennemis ; toutes les formes), X Rankyaku « Gaichō » (une grande lame d'air en forme d'oiseau tranche tout sur sa route ; hybride et léopard), C Shigan « Madara » (hybride : rafale de coups de doigt ; léopard : bond sur la proie, griffes et crocs), V Sai Dai Rin : Rokuōgan (hybride : la queue saisit l'ennemi, les deux poings libèrent une onde de choc qui le traverse et frappe aussi ceux qui sont derrière).",
+			new String[] {"Tobu Shigan « Bachi »", "Rankyaku « Gaichō »", "Shigan « Madara »", "Sai Dai Rin : Rokuōgan"},
+			new int[] {60, 200, 280, 600}, // W 3 s, X 10 s, C 14 s, V 30 s (NekoAbilities.cast, NekoAttacks)
 			false
 	);
 

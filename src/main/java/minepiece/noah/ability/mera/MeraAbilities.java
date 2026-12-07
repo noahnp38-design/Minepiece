@@ -75,6 +75,12 @@ public final class MeraAbilities {
 				// rien à nettoyer
 			}
 		});
+		// corps de flammes : le feu, la lave et le sol brûlant ne lui font rien (sans l'effet Résistance au feu de Minecraft)
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+				!(entity instanceof ServerPlayer p && p.getAttached(ModAttachments.FRUIT) == DevilFruit.MERA_MERA_NO_MI
+						&& !minepiece.noah.ability.DemonCurse.isSuppressed(p)
+						&& source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)
+						&& !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)));
 	}
 
 	public static void cleanupAll() {
@@ -96,13 +102,10 @@ public final class MeraAbilities {
 
 	// ------------------------------------------------------------------ passif
 
-	/** Corps de flammes : immunisé au feu et à la lave. */
+	/** Corps de flammes : ne reste jamais en feu (l'immunité au feu et à la lave est dans init, sans effet de potion). */
 	public static void tickPassive(ServerPlayer player) {
 		if (player.isOnFire()) {
 			player.clearFire();
-		}
-		if (player.tickCount % 20 == 0) {
-			player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 60, 0, false, false));
 		}
 	}
 

@@ -5,231 +5,205 @@ import java.util.Map;
 import java.util.UUID;
 
 import minepiece.noah.data.ModAttachments;
-import minepiece.noah.data.PlayerProfile;
 import minepiece.noah.data.Race;
 import minepiece.noah.data.RaceEffects;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.core.particles.ParticleOptions;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import minepiece.noah.network.RacePowerPayload;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Pouvoirs ACTIFS des races, exécutés par le serveur (donc valables en multijoueur) :
- *  - Skypiéen et Lunarien : vol libre à endurance limitée, puis planeur ;
- *  - Mink : bonus de vitesse seulement hors de l'eau ;
- *  - Homme-Poisson : respiration infinie sous l'eau, bulles quand il nage vite.
- *
- * Le côté client du vol, du planeur et de la nage rapide est dans RaceMovement (client).
- * Le serveur supprime les dégâts de chute pendant le plané, fait les particules et les sons,
- * et publie "ce joueur vole" (ModAttachments.FLYING) pour que tout le monde voie les ailes battre.
+ * Pouvoirs des races exécutés par le serveur (donc valables en multijoueur) :
+ *  - bonus d'attributs qui dépendent de l'état (sur terre / dans l'eau, flamme du Lunarien) : RaceEffects ;
+ *  - Lunarien : touche de la flamme (allumée = dégâts -8 %, éteinte = vitesse +8 %) ;
+ *  - Mink : petites étincelles électriques pendant les combats (uniquement visuelles, aucun dégât) ;
+ *  - Homme-Poisson : respiration illimitée sous l'eau, bulles quand il nage.
+ * Plus aucune race ne vole : reset() retire le vol qu'avaient les anciens Skypiéens / Lunariens.
  */
 public final class RacePowers {
-	/** Vitesse de vol normale du jeu (0.05) et celle des races volantes (un peu plus rapide). */
+	/** Ancienne vitesse de vol des races ailées : sert à reconnaître (et retirer) l'ancien vol de race d'une sauvegarde. */
+	private static final float OLD_RACE_FLY_SPEED = 0.06F;
 	private static final float DEFAULT_FLY_SPEED = 0.05F;
-	private static final float RACE_FLY_SPEED = 0.06F;
 
-	/** Après épuisement, le vol revient quand l'endurance remonte à ce niveau (100 = 5 secondes). */
-	private static final int FLIGHT_RECOVER = 100;
-	/** Recharge par tick : au sol / en l'air sans voler. */
-	private static final int RECHARGE_GROUND = 4;
-	private static final int RECHARGE_AIR = 1;
+	/** Lunarien : délai minimal entre deux bascules de la flamme (anti-spam), en ticks. */
+	public static final int FLAME_TOGGLE_COOLDOWN = 20;
 
-	/** Pendant le plané, la distance de chute comptée est plafonnée : pas de dégâts à l'atterrissage. */
-	private static final double GLIDE_FALL_CAP = 2.0;
-	private static final double GLIDE_MIN_FALL = 0.5;
+	/** Mink : durée pendant laquelle il crépite après un coup donné ou reçu (ticks). */
+	private static final int MINK_COMBAT_TICKS = 100;
+	/** Mink : une petite étincelle tous les N ticks pendant le combat. */
+	private static final int MINK_SPARK_EVERY = 2;
 
-	/**
-	 * Endurance de vol d'une race, en ticks (20 ticks = 1 seconde). 0 = pas de vol.
-	 * Pour un vol illimité, mets une très grande valeur (par ex. 1_000_000).
-	 */
-	private static int maxEnergy(Race race) {
-		return switch (race) {
-			case SKYPIEAN -> 800;  // 40 secondes
-			case LUNARIAN -> 600;  // 30 secondes
-			default -> 0;
-		};
-	}
-
-	/** État temporaire d'un joueur (pas sauvegardé : il repart de zéro à chaque connexion). */
-	private static final class PowerState {
-		final int max;
-		int energy;
-		boolean exhausted;
-		boolean flightGranted;
-
-		PowerState(int max) {
-			this.max = max;
-			this.energy = max;
-		}
-	}
-
-	private static final Map<UUID, PowerState> STATES = new HashMap<>();
+	/** Dernier coup donné / reçu par chaque Mink (temps de jeu). */
+	private static final Map<UUID, Long> MINK_COMBAT = new HashMap<>();
+	/** Dernière bascule de flamme de chaque Lunarien (temps de jeu). */
+	private static final Map<UUID, Long> FLAME_TOGGLED = new HashMap<>();
 
 	private RacePowers() {}
 
 	public static void init() {
+		// Touche de pouvoir de race (H) : enregistrée ici, des deux côtés (cette classe est dans "main").
+		PayloadTypeRegistry.serverboundPlay().register(RacePowerPayload.TYPE, RacePowerPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(RacePowerPayload.TYPE, (payload, context) -> {
+			if (payload.action() == RacePowerPayload.FLAME) {
+				toggleFlame(context.player());
+			}
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 				tick(player);
 			}
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-				STATES.remove(handler.getPlayer().getUUID()));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register(RacePowers::afterDamage);
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			UUID id = handler.getPlayer().getUUID();
+			MINK_COMBAT.remove(id);
+			FLAME_TOGGLED.remove(id);
+			RaceEffects.forget(id);
+		});
 	}
 
 	/**
-	 * Supprime immédiatement tous les pouvoirs en cours (appelée quand la race change).
-	 * Les pouvoirs de la nouvelle race repartent au tick suivant.
+	 * Appelée quand la race change (RaceEffects.apply) : coupe ce qui était en cours.
+	 * Retire aussi le vol de race des anciennes versions (Skypiéen / Lunarien volaient), reconnu à sa vitesse de vol.
 	 */
 	public static void reset(ServerPlayer player) {
-		PowerState state = STATES.remove(player.getUUID());
-		if (state != null && state.flightGranted) {
-			revokeFlight(player);
+		MINK_COMBAT.remove(player.getUUID());
+		Abilities abilities = player.getAbilities();
+		if (abilities.getFlyingSpeed() == OLD_RACE_FLY_SPEED) {
+			abilities.setFlyingSpeed(DEFAULT_FLY_SPEED);
+			if (!player.isCreative() && !player.isSpectator()) {
+				abilities.mayfly = false;
+				abilities.flying = false;
+			}
+			player.onUpdateAbilities();
 		}
-		setFlyingFlag(player, false);
 	}
 
 	// ------------------------------------------------------------------ boucle principale
 
 	private static void tick(ServerPlayer player) {
-		PlayerProfile profile = player.getAttached(ModAttachments.PROFILE);
-		Race race = profile == null ? null : profile.race();
+		Race race = RaceEffects.race(player);
 		if (race == null) {
 			return;
 		}
-
-		if (race.canFly()) {
-			tickFlight(player, race);
-		}
-		if (race.canGlide()) {
-			tickGlide(player);
-		}
+		RaceEffects.updateConditionalBonuses(player, race);
 		switch (race) {
-			case MINK -> RaceEffects.updateLandBonuses(player, race);
+			case MINK -> tickMink(player);
 			case FISHMAN -> tickFishman(player);
 			default -> { }
 		}
 	}
 
-	// ------------------------------------------------------------------ Skypiéen et Lunarien : vol
+	// ------------------------------------------------------------------ Lunarien : flamme
 
-	private static void tickFlight(ServerPlayer player, Race race) {
-		Abilities abilities = player.getAbilities();
-
-		// Publie l'état de vol pour les animations d'ailes (seulement quand il change).
-		setFlyingFlag(player, abilities.flying && !player.isSpectator());
-
-		// En créatif / spectateur, c'est le jeu qui gère le vol.
-		if (player.isCreative() || player.isSpectator()) {
+	/**
+	 * Touche de la flamme (client -> serveur) : allume ou éteint la flamme dorsale d'un Lunarien.
+	 * Allumée : dégâts reçus -8 % (LivingEntityMixin). Éteinte : vitesse +8 % sur terre (RaceEffects). Jamais les deux.
+	 */
+	public static void toggleFlame(ServerPlayer player) {
+		if (RaceEffects.race(player) != Race.LUNARIAN || player.isSpectator()) {
 			return;
 		}
+		long now = player.level().getGameTime();
+		Long last = FLAME_TOGGLED.get(player.getUUID());
+		if (last != null && now - last < FLAME_TOGGLE_COOLDOWN) {
+			return;
+		}
+		FLAME_TOGGLED.put(player.getUUID(), now);
 
-		PowerState state = STATES.computeIfAbsent(player.getUUID(), id -> new PowerState(maxEnergy(race)));
-		boolean flying = abilities.flying;
+		boolean lit = !RaceEffects.lunarianFlameLit(player);   // nouvel état
+		if (lit) {
+			player.removeAttached(ModAttachments.LUNARIAN_FLAME_OUT);
+		} else {
+			player.setAttached(ModAttachments.LUNARIAN_FLAME_OUT, true);
+		}
+		RaceEffects.updateConditionalBonuses(player, Race.LUNARIAN);
 
-		if (flying) {
-			state.energy = Math.max(0, state.energy - 1);
-			if (player.tickCount % 8 == 0) {
-				flapEffects(player, race);
+		ServerLevel level = (ServerLevel) player.level();
+		Vec3 back = flameSpot(player);
+		if (lit) {
+			level.sendParticles(ParticleTypes.FLAME, back.x, back.y, back.z, 14, 0.15, 0.35, 0.15, 0.03);
+			level.sendParticles(ParticleTypes.LAVA, back.x, back.y, back.z, 2, 0.1, 0.1, 0.1, 0.0);
+			level.playSound(null, player.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.6F, 1.2F);
+			player.sendSystemMessage(Component.literal("§6Flamme allumée §7: dégâts reçus §f-8 %"), true);
+		} else {
+			level.sendParticles(ParticleTypes.LARGE_SMOKE, back.x, back.y, back.z, 8, 0.12, 0.3, 0.12, 0.02);
+			level.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.5F, 1.4F);
+			player.sendSystemMessage(Component.literal("§7Flamme éteinte : vitesse §f+8 %"), true);
+		}
+	}
+
+	/** Haut du dos du joueur, là où brûle la flamme du Lunarien. */
+	private static Vec3 flameSpot(ServerPlayer player) {
+		float yaw = player.yBodyRot * Mth.DEG_TO_RAD;
+		return new Vec3(player.getX() + Mth.sin(yaw) * 0.35, player.getY() + 1.55, player.getZ() - Mth.cos(yaw) * 0.35);
+	}
+
+	// ------------------------------------------------------------------ Mink : étincelles de combat
+
+	/** Après chaque coup : un Mink qui frappe ou qui est frappé entre « en combat » et crépite. */
+	private static void afterDamage(LivingEntity victim, DamageSource source, float baseDamage, float damageTaken, boolean blocked) {
+		if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == victim) {
+			return; // chute, feu, noyade... : ce n'est pas un combat
+		}
+		if (attacker instanceof ServerPlayer p && RaceEffects.race(p) == Race.MINK) {
+			MINK_COMBAT.put(p.getUUID(), p.level().getGameTime());
+			// petite gerbe d'étincelles là où le coup porte
+			if (p.level() instanceof ServerLevel level) {
+				Vec3 hit = victim.position().add(0, victim.getBbHeight() * 0.6, 0);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, hit.x, hit.y, hit.z, 6, 0.2, 0.25, 0.2, 0.12);
 			}
-		} else if (state.energy < state.max) {
-			state.energy = Math.min(state.max, state.energy + (player.onGround() ? RECHARGE_GROUND : RECHARGE_AIR));
 		}
-
-		if (state.energy <= 0) {
-			state.exhausted = true;
-		} else if (state.exhausted && state.energy >= Math.min(FLIGHT_RECOVER, state.max)) {
-			state.exhausted = false;
-		}
-
-		// Le jeu synchronise lui-même ces capacités avec le client (onUpdateAbilities).
-		boolean allowed = !state.exhausted;
-		boolean speedWrong = allowed && abilities.getFlyingSpeed() != RACE_FLY_SPEED;
-		if (abilities.mayfly != allowed || (!allowed && abilities.flying) || speedWrong) {
-			abilities.mayfly = allowed;
-			if (!allowed) {
-				abilities.flying = false;
-			} else {
-				abilities.setFlyingSpeed(RACE_FLY_SPEED);
-			}
-			player.onUpdateAbilities();
-		}
-		state.flightGranted = allowed;
-
-		// Jauge d'endurance dans la barre d'action
-		if (player.tickCount % 5 == 0 && (flying || state.exhausted)) {
-			player.sendSystemMessage(Component.literal(energyBar(state)), true);
+		if (victim instanceof ServerPlayer p && RaceEffects.race(p) == Race.MINK) {
+			MINK_COMBAT.put(p.getUUID(), p.level().getGameTime());
 		}
 	}
 
-	private static String energyBar(PowerState state) {
-		int filled = Math.round(10f * state.energy / state.max);
-		String color = state.exhausted ? "§c" : "§b";
-		return "§fAiles : " + color + "|".repeat(filled) + "§8" + "|".repeat(10 - filled);
-	}
-
-	private static void flapEffects(ServerPlayer player, Race race) {
-		if (player.level() instanceof ServerLevel level) {
-			ParticleOptions particle = race == Race.LUNARIAN ? ParticleTypes.SMALL_FLAME : ParticleTypes.CLOUD;
-			level.sendParticles(particle, player.getX(), player.getY() + 0.8, player.getZ(),
-					2, 0.3, 0.2, 0.3, 0.01);
-		}
-		player.playSound(SoundEvents.PHANTOM_FLAP, 0.3F, race == Race.LUNARIAN ? 1.1F : 1.5F);
-	}
-
-	/** Retire le vol donné par la race (sauf en créatif / spectateur, où ce n'est pas à nous de le faire). */
-	private static void revokeFlight(ServerPlayer player) {
-		if (player.isCreative() || player.isSpectator()) {
+	private static void tickMink(ServerPlayer player) {
+		Long last = MINK_COMBAT.get(player.getUUID());
+		if (last == null) {
 			return;
 		}
-		Abilities abilities = player.getAbilities();
-		if (abilities.mayfly || abilities.flying || abilities.getFlyingSpeed() != DEFAULT_FLY_SPEED) {
-			abilities.mayfly = false;
-			abilities.flying = false;
-			abilities.setFlyingSpeed(DEFAULT_FLY_SPEED);
-			player.onUpdateAbilities();
-		}
-	}
-
-	/** Met à jour le drapeau synchronisé "le joueur vole" uniquement s'il change (évite des paquets inutiles). */
-	private static void setFlyingFlag(ServerPlayer player, boolean flying) {
-		if (Boolean.TRUE.equals(player.getAttached(ModAttachments.FLYING)) != flying) {
-			player.setAttached(ModAttachments.FLYING, flying);
-		}
-	}
-
-	// ------------------------------------------------------------------ planeur
-
-	private static void tickGlide(ServerPlayer player) {
-		boolean airborne = !player.onGround() && !player.isInWater() && !player.isFallFlying()
-				&& !player.getAbilities().flying && !player.isPassenger();
-		if (!airborne || !player.getLastClientInput().jump() || player.fallDistance <= GLIDE_MIN_FALL) {
+		long since = player.level().getGameTime() - last;
+		if (since > MINK_COMBAT_TICKS || since < 0) {
+			MINK_COMBAT.remove(player.getUUID());
 			return;
 		}
-
-		// Le joueur plane : pas de dégâts de chute.
-		if (player.fallDistance > GLIDE_FALL_CAP) {
-			player.fallDistance = GLIDE_FALL_CAP;
+		if (player.tickCount % MINK_SPARK_EVERY != 0 || player.isInvisible() || !(player.level() instanceof ServerLevel level)) {
+			return;
 		}
-
-		if (player.tickCount % 5 == 0 && player.level() instanceof ServerLevel level) {
-			level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.2, player.getZ(),
-					1, 0.2, 0.1, 0.2, 0.0);
+		// 1 à 2 petites étincelles qui jaillissent autour du corps (plus rares en fin de combat)
+		int count = since < MINK_COMBAT_TICKS / 2 ? 2 : 1;
+		if (since >= MINK_COMBAT_TICKS / 2 && player.tickCount % (MINK_SPARK_EVERY * 2) != 0) {
+			return;
 		}
-		if (player.tickCount % 20 == 0) {
-			player.playSound(SoundEvents.ELYTRA_FLYING, 0.35F, 1.3F);
+		var random = player.getRandom();
+		for (int i = 0; i < count; i++) {
+			double angle = random.nextDouble() * Math.PI * 2.0;
+			double x = player.getX() + Math.cos(angle) * 0.38;
+			double z = player.getZ() + Math.sin(angle) * 0.38;
+			double y = player.getY() + 0.3 + random.nextDouble() * 1.4;
+			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, 1, 0.05, 0.05, 0.05, 0.08);
 		}
 	}
 
 	// ------------------------------------------------------------------ Homme-Poisson
 
 	private static void tickFishman(ServerPlayer player) {
-		// Respiration infinie : l'air est toujours au maximum, donc jamais de noyade.
+		// Respiration illimitée : l'air est toujours au maximum, donc jamais de noyade.
 		int maxAir = player.getMaxAirSupply();
 		if (player.getAirSupply() < maxAir) {
 			player.setAirSupply(maxAir);

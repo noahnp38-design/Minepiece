@@ -171,18 +171,21 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		// Hommes-Poissons : tête de l espèce à la place de celle du joueur, branchies (après les transformations des fruits)
 		minepiece.noah.client.fishman.FishmanRenderer.extract(entity, state, race, partialTicks);
 
-		// Races à ailes : on calcule le battement (le drapeau "vole" est synchronisé par le serveur,
-		// donc les ailes des autres joueurs battent aussi).
-		if (race.canFly()) {
-			boolean flying = Boolean.TRUE.equals(entity.getAttached(ModAttachments.FLYING));
-			boolean airborne = !entity.onGround() && !entity.isInWater();
+		// Races à ailes (Skypiéen, Lunarien) : battement calculé depuis le mouvement visible (en l'air, à la course, au repos),
+		// donc identique pour tous les joueurs. Les ailes ne permettent pas de voler.
+		if (race.hasWings()) {
+			boolean airborne = !entity.onGround() && !entity.isInWater() && !entity.isPassenger();
 			double dx = entity.getX() - entity.xo;
 			double dy = entity.getY() - entity.yo;
 			double dz = entity.getZ() - entity.zo;
 			float speed = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 			state.setData(RaceRenderData.WING,
-					WingAnimator.update(entity, race, state.ageInTicks, flying, airborne, speed));
+					WingAnimator.update(entity, race, state.ageInTicks, airborne, speed));
 		}
+		// Lunarien : flamme dorsale allumée ou éteinte (état synchronisé par le serveur ; allumée dans l'aperçu du menu)
+		boolean previewing = minepiece.noah.client.RacePreview.raceFor(entity, null) != null;
+		boolean flameOut = !previewing && Boolean.TRUE.equals(entity.getAttached(ModAttachments.LUNARIAN_FLAME_OUT));
+		state.setData(RaceRenderData.FLAME_LIT, race == Race.LUNARIAN && !flameOut);
 	}
 
 	/**
@@ -475,25 +478,33 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 	}
 
 	/**
-	 * Ushi Ushi no Mi : poses du corps entier de l'hybride (mêmes nombres que GiraffeAnim.hybridBase, pour que le cou reste
-	 * attaché au torse) : à quatre pattes (Kirin Hōdai, début de la transformation en girafe) en pivotant vers l'avant autour
-	 * des hanches ; en équilibre sur la main droite (Amane Dachi) en basculant sur le côté droit autour du milieu du corps.
+	 * Ushi Ushi no Mi : poses du corps entier. Pendant une technique, la transformation vient des tables posées dans Blender
+	 * (GiraffeMoves : le joueur, humain ou hybride, et la girafe complète) : roue sur la main droite d'Amane Dachi, Kirin
+	 * Hōdai à quatre pattes, élan et frappe du Rankyaku « Sen »... Le cou (GiraffeFx) part du torse ainsi posé. Hors
+	 * techniques : à quatre pattes au début de la transformation en girafe (pivot autour des hanches).
 	 */
 	@Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V",
 			at = @At("TAIL"))
 	private void minepiece$giraffeBody(AvatarRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack, float bodyRot, float scale,
 			CallbackInfo ci) {
 		GiraffeRenderData.View v = state.getData(GiraffeRenderData.VIEW);
-		if (v == null || !v.vis().showPlayer()) {
+		if (v == null || v.realInvisible()) {
+			return;
+		}
+		float t = v.vis().animTime();
+		float[][] table = t >= 0.0F ? GiraffeAnim.moves(v.vis().showPlayer() ? GiraffeAnim.HYBRID : GiraffeAnim.GIRAFFE, v.vis().anim()) : null;
+		if (table != null) {
+			// repère : x à droite, y en haut, z vers l'arrière, déjà à la taille du joueur (comme les tables)
+			float[] r = GiraffeAnim.sample(table, t, null);
+			poseStack.translate(r[0], r[1], r[2]);
+			poseStack.rotate(new org.joml.Quaternionf(r[3], r[4], r[5], r[6]).normalize());
+			return;
+		}
+		if (!v.vis().showPlayer()) {
 			return;
 		}
 		float k4 = v.vis().k4();
-		float kh = v.vis().kh();
-		if (kh > 0.0F) {
-			poseStack.translate(0.293F * kh, 1.0F - 0.008F * kh, 0.0F);
-			poseStack.rotateDegrees(com.mojang.math.Axis.ZP, -180.0F * kh);
-			poseStack.translate(0.0F, -1.0F, 0.0F);
-		} else if (k4 > 0.0F) {
+		if (k4 > 0.0F) {
 			float hip = (float) (12.0 * GiraffeAnim.PX);
 			poseStack.translate(0.0F, hip, 0.0F);
 			poseStack.rotateDegrees(com.mojang.math.Axis.XP, -90.0F * k4);

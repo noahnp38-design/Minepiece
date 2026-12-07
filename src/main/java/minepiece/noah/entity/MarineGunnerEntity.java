@@ -164,6 +164,12 @@ public class MarineGunnerEntity extends MarineEntity {
 				minepiece.noah.ability.LogiaProtection.passThrough(sp, at, dir);
 				continue;
 			}
+			// Gomu Gomu no Mi : la balle s'enfonce dans le corps en caoutchouc et repart vers le tireur
+			if (e instanceof net.minecraft.server.level.ServerPlayer sp && minepiece.noah.ability.gomu.GomuRubber.bullet(level, sp, at, dir, this,
+					(float) this.getAttributeValue(Attributes.ATTACK_DAMAGE), RANGE)) {
+				to = at;
+				break;
+			}
 			victim = e;
 			to = at;
 			break;

@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/funkfreed_garde",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [10.537, 10.7769, 0], "scale": [1.2853, 1.2853, 1.2853]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [5.2685, 5.3884, 0], "scale": [0.6427, 0.6427, 0.6427]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [9.4833, 9.6992, 0], "scale": [1.1568, 1.1568, 1.1568]}
+  }
+}

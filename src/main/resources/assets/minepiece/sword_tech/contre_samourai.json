@@ -1,0 +1,25 @@
+{
+  "_doc": "Ittoryu (création) : garde Iai les yeux baissés pendant 1 s ; le premier coup reçu est annulé, le lanceur glisse derrière l'agresseur et la riposte part (saut au tick 28 de l'animation), coupe montante, rengaine au tick 44. Sans coup reçu, la garde retombe.",
+  "name": "Contre du samouraï", "style": "ittoryu", "swords": 1, "level": 28,
+  "damage": 2.4, "cooldown": 240, "stamina": 18, "range": 4, "duration": 46,
+  "iai": true, "ends_sheathed": true, "iai_from": 6, "behavior": "counter",
+  "extra": {"window": 26, "riposte": 28},
+  "hits": [{"tick": 31, "shape": "cone", "range": 4.5, "angle": 70, "height": 3, "coef": 1.0, "knock": 0.8, "up": 0.3}],
+  "sounds": [
+    {"tick": 29, "id": "minepiece:sword_tech.draw", "volume": 1.0, "pitch": 1.2},
+    {"tick": 30, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.1},
+    {"tick": 44, "id": "minepiece:sword_tech.sheathe", "volume": 1.0, "pitch": 1.05}
+  ],
+  "impacts": [31],
+  "fx": [
+    {"type": "ring", "tick": 6, "radius": 1.6, "wall": 0.25, "life": 20, "style": "wind"},
+    {"type": "ring", "tick": 18, "radius": 1.6, "wall": 0.25, "life": 12, "style": "wind"},
+    {"type": "flash", "tick": 28, "at": "chest", "size": 1.1, "life": 4},
+    {"type": "afterimage", "from": 28, "to": 30, "every": 1, "life": 8},
+    {"type": "trail", "from": 29, "to": 33, "length": 4, "width": 1.1},
+    {"type": "slash", "tick": 30, "at": "chest", "forward": 0.5, "height": 0.0, "roll": 50, "radius": 2.4, "from_deg": -85, "to_deg": 80, "width": 0.6, "sweep": 1, "hold": 2, "life": 9},
+    {"type": "sparks", "tick": 31, "at": "chest", "forward": 1.5, "count": 10, "speed": 0.4},
+    {"type": "impact_frame", "tick": 31, "strength": 0.45, "lines": true},
+    {"type": "bolts", "tick": 31, "haki": "king", "at": "chest", "forward": 1.5, "count": 3}
+  ]
+}

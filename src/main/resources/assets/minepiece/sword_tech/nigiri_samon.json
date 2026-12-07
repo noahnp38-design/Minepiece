@@ -1,0 +1,21 @@
+{
+  "_doc": "Nitoryu : garde haute à droite (5-9), swing en diagonale vers le sol (10-13) : deux lames d'air qui filent au ras du sol (tick 11) en traçant des sillons ondulés, et projettent ce qu'elles touchent.",
+  "name": "Nigiri Samon", "style": "nitoryu", "swords": 2, "level": 38,
+  "damage": 1.2, "cooldown": 180, "stamina": 17, "range": 14, "duration": 24,
+  "shots": [{"tick": 11, "kind": "ground", "ground": true, "speed": 1.6, "range": 14, "size": 1.0, "coef": 1.0, "pierce": 4,
+             "count": 2, "spacing": 1.1, "knock": 0.5, "up": 0.45}],
+  "sounds": [
+    {"tick": 10, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.0, "pitch": 1.1},
+    {"tick": 11, "id": "minepiece:sword_tech.ground_split", "volume": 1.0, "pitch": 1.2}
+  ],
+  "impacts": [11],
+  "fx": [
+    {"type": "trail", "from": 9, "to": 13, "length": 3.5, "width": 1.1},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.6, "height": 0.1, "roll": -35, "radius": 2.4, "from_deg": 90, "to_deg": -80, "width": 0.55, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.6, "height": -0.4, "roll": -35, "radius": 2.4, "from_deg": 90, "to_deg": -80, "width": 0.55, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "dust", "tick": 11, "forward": 1.5, "radius": 1.4, "count": 14, "speed": 0.2},
+    {"type": "debris", "tick": 11, "forward": 1.5, "radius": 1.0, "count": 8, "speed": 0.15},
+    {"type": "blade", "shot": 0, "style": "dust"},
+    {"type": "bolts", "tick": 11, "haki": "king", "forward": 1.5, "height": 0.3, "count": 2}
+  ]
+}

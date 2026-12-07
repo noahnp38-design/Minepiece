@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/ame_no_habakiri_lame",
+ "textures": {
+  "0": "minepiece:item/haki/ame_no_habakiri_koka_7",
+  "particle": "minepiece:item/haki/ame_no_habakiri_koka_7"
+ }
+}

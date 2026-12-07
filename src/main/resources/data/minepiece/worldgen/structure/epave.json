@@ -1,0 +1,8 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "epave",
+  "biomes": "#minepiece:has_structure/epave",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "none"
+}

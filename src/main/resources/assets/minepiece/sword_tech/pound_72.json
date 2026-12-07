@@ -1,0 +1,23 @@
+{
+  "_doc": "Nitoryu : deux sabres à l'horizontale au-dessus de l'épaule droite (6-10), swing circulaire qui lance deux spirales d'air comprimé côte à côte (tick 12).",
+  "name": "72 Pound Ho", "style": "nitoryu", "swords": 2, "level": 12,
+  "damage": 1.1, "cooldown": 180, "stamina": 18, "range": 22, "duration": 24,
+  "shots": [{"tick": 12, "kind": "spiral", "speed": 1.5, "range": 22, "size": 1.0, "coef": 1.0, "pierce": 2, "count": 2, "spacing": 1.4, "knock": 0.8, "up": 0.15}],
+  "sounds": [
+    {"tick": 6, "id": "minepiece:sword_tech.charge", "volume": 0.8, "pitch": 1.1},
+    {"tick": 11, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 0.95},
+    {"tick": 12, "id": "minepiece:sword_tech.air_spiral", "volume": 1.1, "pitch": 0.95},
+    {"tick": 12, "id": "minepiece:sword_tech.air_spiral", "volume": 0.8, "pitch": 1.1}
+  ],
+  "impacts": [12],
+  "fx": [
+    {"type": "compress", "tick": 6, "at": "blade", "radius": 1.4, "life": 6},
+    {"type": "trail", "from": 10, "to": 14, "length": 4, "width": 1.0},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": 0.3, "height": 0.25, "roll": 0, "radius": 2.4, "from_deg": 110, "to_deg": -80, "width": 0.6, "sweep": 2, "hold": 2, "life": 9},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": 0.3, "height": -0.1, "roll": 4, "radius": 2.6, "from_deg": 110, "to_deg": -80, "width": 0.45, "sweep": 2, "hold": 2, "life": 9},
+    {"type": "ring", "tick": 12, "radius": 2.4, "wall": 0.5, "life": 10},
+    {"type": "dust", "tick": 12, "radius": 1.5, "count": 12},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 12, "haki": "king", "at": "chest", "forward": 1.2, "count": 3}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "minepiece:item/black_leg_style_scroll"
+	}
+}

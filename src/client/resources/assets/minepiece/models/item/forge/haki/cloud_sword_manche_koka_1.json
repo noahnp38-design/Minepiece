@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/cloud_sword_manche",
+ "textures": {
+  "0": "minepiece:item/haki/cloud_sword_koka_1",
+  "particle": "minepiece:item/haki/cloud_sword_koka_1"
+ }
+}

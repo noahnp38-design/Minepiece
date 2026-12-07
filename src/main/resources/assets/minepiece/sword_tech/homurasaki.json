@@ -1,0 +1,24 @@
+{
+  "_doc": "Ittoryu (Homura Saki, style Kitsunebi) : coupes qui tranchent les flammes : diagonale descendante (tick 8) puis retour horizontal (tick 12). Éteint le feu devant, dégâts ×1,5 contre les cibles en feu ou ignifugées (comportement foxfire).",
+  "name": "Homurasaki", "style": "ittoryu", "swords": 1, "level": 75,
+  "damage": 2.0, "cooldown": 180, "stamina": 18, "range": 4.5, "duration": 22, "behavior": "foxfire",
+  "moves": [{"tick": 6, "type": "dash", "distance": 1.5, "ticks": 2}],
+  "hits": [{"tick": 8, "shape": "cone", "range": 4.5, "angle": 55, "height": 3, "coef": 0.6, "knock": 0.3, "up": 0.1},
+           {"tick": 12, "shape": "cone", "range": 4.5, "angle": 70, "height": 3, "coef": 0.6, "knock": 0.6, "up": 0.2}],
+  "sounds": [
+    {"tick": 7, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.05},
+    {"tick": 8, "id": "minepiece:sword_tech.flame", "volume": 0.9, "pitch": 1.35},
+    {"tick": 11, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.2}
+  ],
+  "impacts": [8, 12],
+  "fx": [
+    {"type": "spirit", "tick": 5, "animal": "fox", "size": 2.8, "life": 14, "forward": 1.5, "height": 0.4, "style": "fire"},
+    {"type": "trail", "from": 5, "to": 13, "length": 3, "width": 1.0, "style": "fire"},
+    {"type": "slash", "tick": 7, "at": "chest", "forward": 0.6, "height": 0.2, "roll": -50, "radius": 2.3, "from_deg": -85, "to_deg": 80, "width": 0.55, "sweep": 1, "hold": 2, "life": 8, "style": "fire"},
+    {"type": "embers", "tick": 8, "at": "chest", "forward": 1.8, "radius": 1.0, "count": 16},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": 0.6, "height": 0.1, "roll": 0, "radius": 2.4, "from_deg": 85, "to_deg": -85, "width": 0.55, "sweep": 1, "hold": 2, "life": 8, "style": "fire"},
+    {"type": "embers", "tick": 12, "at": "chest", "forward": 1.8, "radius": 1.2, "count": 16},
+    {"type": "flash", "tick": 12, "at": "chest", "forward": 1.5, "size": 0.9, "life": 3, "style": "fire"},
+    {"type": "bolts", "tick": 12, "haki": "king", "at": "chest", "forward": 1.5, "count": 3}
+  ]
+}

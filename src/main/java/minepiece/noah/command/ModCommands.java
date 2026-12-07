@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerPlayer;
  *  /prime                -> affiche ta prime
  *  /prime set <joueur> <montant>   (opérateurs)
  *  /prime add <joueur> <montant>   (opérateurs)
+ *  /faction [faction] [joueur]     (créatif ou opérateurs, voir FactionCommands)
  */
 public final class ModCommands {
 	/** Prime maximale (évite les débordements). */
@@ -33,6 +34,7 @@ public final class ModCommands {
 	private ModCommands() {}
 
 	public static void init() {
+		FactionCommands.init();
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			// ---- /race
 			LiteralArgumentBuilder<CommandSourceStack> race = Commands.literal("race")

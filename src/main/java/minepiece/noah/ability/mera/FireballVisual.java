@@ -43,6 +43,8 @@ final class FireballVisual implements ActiveEffect {
 	private final Entity owner;
 	private Vec3 center;
 	private Vec3 sentPos;
+	/** Âge au dernier envoi : la vitesse envoyée est le déplacement depuis cet envoi divisé par le temps écoulé. */
+	private int sentAge;
 	private double radius;
 	private double intensity;
 	private int age;
@@ -174,9 +176,10 @@ final class FireballVisual implements ActiveEffect {
 		if (!flying && owner != null) {
 			v = center.subtract(owner.position());
 		} else {
-			v = center.subtract(sentPos).scale(1.0 / SEND_EVERY);
+			v = center.subtract(sentPos).scale(1.0 / Math.max(1, age - sentAge));   // l'envoi du lancement n'est pas sur le rythme de 2 ticks
 		}
 		sentPos = center;
+		sentAge = age;
 		MeraNet.send(level, RANGE, MeraFxPayload.ENTEI_SUN, id, center, v, radius * VISUAL, intensity, ownerId(), age * 2 + (flying ? 1 : 0));
 	}
 

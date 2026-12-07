@@ -33,11 +33,15 @@ public class GomuHudTest implements FabricClientGameTest {
 			ctx.waitTicks(75);
 			ctx.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
 			server.runCommand("effect give @a saturation 100 20 true");
-			ctx.waitTicks(20);
+			ctx.waitTicks(220); // le message « Tu as mangé... » du chat s'efface (sinon il cache le bandeau de forme)
 			ctx.takeScreenshot(TestScreenshotOptions.of("gomu_hud_base"));
 			ctx.getInput().pressKey(InputConstants.KEY_B);
 			ctx.waitTicks(60);
 			ctx.takeScreenshot(TestScreenshotOptions.of("gomu_hud_gear2"));
+			// B une 2e fois : retour à la forme de base (comme la touche de forme des Zoan)
+			ctx.getInput().pressKey(InputConstants.KEY_B);
+			ctx.waitTicks(30);
+			ctx.takeScreenshot(TestScreenshotOptions.of("gomu_hud_retour_base"));
 		}
 	}
 }

@@ -861,5 +861,6 @@ public class MakeMenuDecor {
 			put(atlas, cw * 3, i, cw, ch, img, r[2] - r[0], r[3] - r[1]);
 		}
 		write("ref_emblems", atlas, cw * 3, ch, true);
+		// puis lancer tools/CleanPirateEmblem.java sur ref_emblems.png : la découpe garde des traînées rouges autour de l'emblème Pirate
 	}
 }

@@ -43,8 +43,51 @@ public final class AbilityKeys {
 			}
 			minepiece.noah.data.DevilFruit fruit = client.player.getAttached(minepiece.noah.data.ModAttachments.FRUIT);
 			int pages = fruit == null ? 1 : fruit.pages();
+			// Styles de combat appris (Galaxy Style, Jambe Noire) : R passe aussi par leurs pages, dans cet ordre, après la
+			// dernière page du fruit (ou après Zeus pour le Soru), puis revient au fruit
+			boolean style = minepiece.noah.client.galaxy.GalaxyClient.learned(client.player);
+			// (Jambe Noire : aussi pendant l'épreuve de Zeff, pour les coups de pied simples)
+			boolean jambe = minepiece.noah.client.blackleg.BlackLegClient.unlocked(client.player);
+			boolean soru = fruit == minepiece.noah.data.DevilFruit.SORU_SORU_NO_MI;
 			while (pageKey.consumeClick()) {
-				if (pages > 1) {
+				if (jambe && minepiece.noah.client.blackleg.BlackLegClient.stylePage()) {
+					minepiece.noah.client.blackleg.BlackLegClient.setStylePage(false);
+					page = 0;
+					if (fruit != null) {
+						if (soru) {
+							// Zeus -> Prometheus
+							ClientPlayNetworking.send(new UseAbilityPayload(minepiece.noah.network.ModNetworking.SLOT_PAGE, true));
+						}
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§6Techniques du fruit"));
+					} else if (style) {
+						minepiece.noah.client.galaxy.GalaxyClient.setStylePage(true);
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§cGalaxy Style"));
+					}
+				} else if (style && minepiece.noah.client.galaxy.GalaxyClient.stylePage()) {
+					minepiece.noah.client.galaxy.GalaxyClient.setStylePage(false);
+					page = 0;
+					if (jambe) {
+						minepiece.noah.client.blackleg.BlackLegClient.setStylePage(true);
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("style.minepiece.blackleg")
+								.withStyle(net.minecraft.ChatFormatting.GOLD));
+					} else if (fruit != null) {
+						if (soru) {
+							// Zeus -> Prometheus
+							ClientPlayNetworking.send(new UseAbilityPayload(minepiece.noah.network.ModNetworking.SLOT_PAGE, true));
+						}
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§6Techniques du fruit"));
+					}
+				} else if ((style || jambe) && (pages > 1 ? page == pages - 1
+						: !soru || minepiece.noah.ability.soru.SoruAbilities.kit(client.player) == 1)) {
+					if (style) {
+						minepiece.noah.client.galaxy.GalaxyClient.setStylePage(true);
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§cGalaxy Style"));
+					} else {
+						minepiece.noah.client.blackleg.BlackLegClient.setStylePage(true);
+						client.player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("style.minepiece.blackleg")
+								.withStyle(net.minecraft.ChatFormatting.GOLD));
+					}
+				} else if (pages > 1) {
 					page = (page + 1) % pages;
 					client.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("§6Techniques : page " + (page + 1) + " / " + pages));
 				} else {
@@ -57,7 +100,9 @@ public final class AbilityKeys {
 			}
 			// V = 4e technique de la page (page 2 : slot 23). Le relâchement sert aux techniques maintenues (Entei, Raigo).
 			while (formNext.consumeClick()) {
-				formWire = page == 0 ? GiraffeAbilities.SLOT_CYCLE : minepiece.noah.network.ModNetworking.PAGE2_BASE + 3;
+				formWire = minepiece.noah.client.galaxy.GalaxyClient.stylePage() ? minepiece.noah.ability.galaxy.GalaxyStyle.SLOT_BASE + 3
+						: minepiece.noah.client.blackleg.BlackLegClient.stylePage() ? minepiece.noah.ability.blackleg.BlackLegStyle.SLOT_BASE + 3
+						: page == 0 ? GiraffeAbilities.SLOT_CYCLE : minepiece.noah.network.ModNetworking.PAGE2_BASE + 3;
 				ClientPlayNetworking.send(new UseAbilityPayload(formWire, true));
 				formDown = true;
 			}
@@ -89,6 +134,12 @@ public final class AbilityKeys {
 
 	/** Numéro envoyé au serveur : page 2 -> slots 20, 21, 22 (voir ModNetworking.PAGE2_BASE). */
 	private static int wire(int slot) {
+		if (minepiece.noah.client.galaxy.GalaxyClient.stylePage()) {
+			return minepiece.noah.ability.galaxy.GalaxyStyle.SLOT_BASE + slot;   // Galaxy Style : 50, 51, 52
+		}
+		if (minepiece.noah.client.blackleg.BlackLegClient.stylePage()) {
+			return minepiece.noah.ability.blackleg.BlackLegStyle.SLOT_BASE + slot;   // Jambe Noire : 60, 61, 62
+		}
 		return page == 0 ? slot : minepiece.noah.network.ModNetworking.PAGE2_BASE + slot;
 	}
 

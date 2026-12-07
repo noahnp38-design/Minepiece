@@ -1,0 +1,8 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "repaire_chasseurs",
+  "biomes": "#minepiece:has_structure/repaire_chasseurs",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

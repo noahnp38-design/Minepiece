@@ -99,6 +99,11 @@ public final class MeraAnim {
 		float out = len > 0 ? 1.0F - sm((t - (len - 7)) / 7.0F) : 1.0F;
 		float w = sm(t / 3.0F) * out;
 		float tremble = Mth.sin(t * 2.7F) * 0.04F;
+		if (MeraBlenderAnim.has(v.action())) {
+			// animation posée dans Blender sur le squelette du joueur (tools/blender/make_mera_models.py, MeraBlenderAnim généré)
+			MeraBlenderAnim.apply(m, v.action(), t, w, m.head.xRot);
+			return;
+		}
 		switch (v.action()) {
 			case MeraPose.HIGAN -> {
 				// les deux index pointés comme des pistolets, dans l axe du regard ; recul de la main qui tire

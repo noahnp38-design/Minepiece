@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/gryphon_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -12.1247, -42.8883], "scale": [3.3754, 3.3754, 3.3754]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -6.0624, -21.4442], "scale": [1.6877, 1.6877, 1.6877]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.9123, -38.5995], "scale": [3.0378, 3.0378, 3.0378]}
+  }
+}

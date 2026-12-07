@@ -7,7 +7,7 @@ import minepiece.noah.ability.gomu.GomuAbilities;
 import minepiece.noah.ability.gomu.GomuConfig;
 import minepiece.noah.ability.gomu.GomuFxPayload;
 import minepiece.noah.client.gomu.arm.ElasticArm;
-import minepiece.noah.client.gomu.arm.ElasticArmAnimation;
+import minepiece.noah.client.gomu.arm.ElasticArmMesh;
 import minepiece.noah.client.gomu.arm.ElasticArmRenderer;
 import minepiece.noah.client.gomu.arm.ElasticArmState;
 import minepiece.noah.particle.ModParticles;
@@ -59,14 +59,16 @@ final class JetFx {
 		look = p.getViewVector(1.0F);
 		double steam = GomuConfig.get().gear2Steam * (fp ? GomuConfig.get().gear2SteamFirstPerson : 1.0);
 		int it = Math.round(t);
-		int prep = s.phase(0);
-		float hit = ElasticArmAnimation.hitTime(s);
+		boolean strike = GomuAbilities.strikeAction(s.action);
+		int prep = strike ? s.tm().launch() : s.phase(0);
+		float hit = strike ? s.hitTime() : 0;
+		int hold = strike ? s.tm().impact() : 0;
 		ElasticArm main = arms.get(0);
 		switch (s.action) {
 			case GomuAbilities.ACT_PISTOL -> {
 				if (t < prep) {
 					steamAlong(level, main, 2.5 * steam, fp, eye, 0.3);   // la vapeur s'épaissit autour du bras armé
-				} else if (t < hit + GomuAbilities.PISTOL_HOLD) {
+				} else if (t < hit + hold) {
 					steamPath(level, prev == null ? null : prev[0], main, 3.0 * steam, fp, eye);
 				} else {
 					steamAlong(level, main, 0.8 * steam, fp, eye, 0.5);
@@ -84,7 +86,7 @@ final class JetFx {
 					// vapeur aux épaules (1re personne : petites volutes aux coins bas de l'écran)
 					for (ElasticArm a : arms) {
 						if (a.alpha >= 0.999F && RNG.nextFloat() < (fp ? 0.35F : 1.0F) * steam) {
-							Vec3 at = fp ? a.shoulder.add(ElasticArmRenderer.perpOf(a.fist.subtract(a.shoulder)).scale(0.05)) : a.shoulder;
+							Vec3 at = fp ? a.shoulder.add(ElasticArmRenderer.perpOf(a.hand.subtract(a.shoulder)).scale(0.05)) : a.shoulder;
 							particle(level, fp ? ModParticles.GEAR2_WISP : ModParticles.GEAR2_STEAM, at.add(rv(0.15)), rv(0.03).add(0, 0.04, 0), fp, eye);
 						}
 					}
@@ -97,7 +99,7 @@ final class JetFx {
 					}
 					if (t < prep) {
 						steamAlong(level, a, 2.0 * steam, fp, eye, 0.2);
-					} else if (t < hit + GomuAbilities.BAZOOKA_HOLD) {
+					} else if (t < hit + hold) {
 						steamAlong(level, a, 2.0 * steam, fp, eye, 0.0);
 					}
 					if (it == prep) {
@@ -112,19 +114,35 @@ final class JetFx {
 		}
 	}
 
-	/** Red Hawk : vapeur dense, poing qui chauffe puis s'enflamme, traînée de feu, poing qui refroidit au retour. */
+	/**
+	 * Red Hawk : vapeur dense, étincelles sur le bras (il crépite pendant qu'il s'étire en arrière, puis en projette des
+	 * gerbes en filant), poing qui chauffe puis s'enflamme, traînée de feu, poing qui refroidit au retour.
+	 */
 	private static void redHawk(ClientLevel level, ElasticArmState s, float t, int it, int prep, float hit, ElasticArm main, Vec3[] prev,
 			Vec3 eye, boolean fp, boolean self, double steam) {
-		float heat = ElasticArmAnimation.hawkHeat(s, t);
+		float heat = Math.max(main.fire, main.glow * 0.7F);
 		if (t < prep) {
 			steamAlong(level, main, 4.5 * steam, fp, eye, 0.2);
 		}
+		// étincelles : dès que le bras s'étire en arrière (Haki et caoutchouc tendu qui frotte), de plus en plus pendant la
+		// tension ; gerbes tout le long du bras pendant qu'il file vers la cible, rejetées vers l'arrière
+		float sparkFrom = s.tm().pose() + s.tm().cock() * 0.3F;
+		if (t >= sparkFrom && t < prep) {
+			float k = Mth.clamp((t - sparkFrom) / Math.max(1.0F, prep - sparkFrom), 0.0F, 1.0F);
+			armSparks(main, fp ? 0.8 + 1.2 * k : 2.0 + 4.0 * k, Vec3.ZERO, fp, eye);
+		} else if (t >= prep && t < hit + s.tm().impact()) {
+			Vec3 back = prev == null || prev[0] == null ? Vec3.ZERO : prev[0].subtract(main.hand).scale(0.06);
+			if (back.length() > 0.35) {
+				back = back.normalize().scale(0.35);
+			}
+			armSparks(main, fp ? 1.5 : 6.0, back, fp, eye);
+		}
 		// le poing s'enflamme (une fois, quand la chaleur passe la moitié)
-		float before = ElasticArmAnimation.hawkHeat(s, t - 1);
-		if (before < 0.5F && heat >= 0.5F && t < hit) {
-			GomuFx.spr(GomuFx.FLASH, true, main.fist, Vec3.ZERO, 0.15F, fp ? 0.5F : 0.9F, 0xFFFFFF, FIRE, 4, 0.9F, 0);
+		boolean ignite = it == prep + 1;
+		if (ignite && t < hit + 1) {
+			GomuFx.spr(GomuFx.FLASH, true, main.hand, Vec3.ZERO, 0.15F, fp ? 0.5F : 0.9F, 0xFFFFFF, FIRE, 4, 0.9F, 0);
 			for (int i = 0; i < 6; i++) {
-				flame(main.fist, rv(0.08).add(0, 0.04, 0), fp ? 0.1F : 0.18F, fp ? 0.22F : 0.4F, fp ? 4 : 6, fp, eye);
+				flame(main.hand, rv(0.08).add(0, 0.04, 0), fp ? 0.1F : 0.18F, fp ? 0.22F : 0.4F, fp ? 4 : 6, fp, eye);
 			}
 			if (self) {
 				GomuCamera.shake(0.5F, 4);
@@ -134,29 +152,29 @@ final class JetFx {
 			// flammes et lueur autour du poing
 			int n = (int) ((fp ? 2.0F : 4.0F) * heat + RNG.nextFloat());
 			for (int i = 0; i < n; i++) {
-				Vec3 at = main.fist.add(rv(fp ? 0.1 : 0.2));
+				Vec3 at = main.hand.add(rv(fp ? 0.1 : 0.2));
 				// vie courte : quand le poing part, ces flammes s'éteignent vite au lieu de rester sur place
 				flame(at, rv(0.02).add(0, 0.03 + RNG.nextDouble() * 0.03, 0), (fp ? 0.07F : 0.15F) * heat, (fp ? 0.17F : 0.42F) * heat,
 						fp ? 3 + RNG.nextInt(2) : 4 + RNG.nextInt(3), fp, eye);
 			}
-			if (!fp || main.fist.distanceTo(eye) > 0.45) {
-				GomuFx.spr(GomuFx.GLOW, true, main.fist, Vec3.ZERO, 0.3F * heat, (fp ? 0.34F : 0.8F) * heat, CORE, FIRE, 3, 0.6F * heat, 0);
+			if (!fp || main.hand.distanceTo(eye) > 0.45) {
+				GomuFx.spr(GomuFx.GLOW, true, main.hand, Vec3.ZERO, 0.3F * heat, (fp ? 0.34F : 0.8F) * heat, CORE, FIRE, 3, 0.6F * heat, 0);
 			}
 			if (!fp && RNG.nextFloat() < heat) {
-				level.addParticle(ParticleTypes.SMALL_FLAME, main.fist.x, main.fist.y, main.fist.z, rv(0.02).x, 0.02, rv(0.02).z);
+				level.addParticle(ParticleTypes.SMALL_FLAME, main.hand.x, main.hand.y, main.hand.z, rv(0.02).x, 0.02, rv(0.02).z);
 			}
 		}
 		if (it == prep) {
 			launchPuff(level, main, 6, fp, eye);
-			GomuFx.spr(GomuFx.GLOW, true, main.fist, Vec3.ZERO, 0.4F, fp ? 0.6F : 1.2F, CORE, FIRE, 5, 0.9F, 0);
+			GomuFx.spr(GomuFx.GLOW, true, main.hand, Vec3.ZERO, 0.4F, fp ? 0.6F : 1.2F, CORE, FIRE, 5, 0.9F, 0);
 			if (self) {
 				GomuCamera.shake(0.8F, 5);
 			}
 		}
 		// traînée de feu : le long du trajet du poing pendant qu'il file (et un peu de vapeur blanche autour : contraste)
 		Vec3 from = prev == null ? null : prev[0];
-		if (t >= prep && t < hit + GomuAbilities.RED_HAWK_HOLD + 1 && from != null) {
-			Vec3 d = main.fist.subtract(from);
+		if (t >= prep && t < hit + s.tm().impact() + 1 && from != null) {
+			Vec3 d = main.hand.subtract(from);
 			double len = d.length();
 			if (len > 0.3) {
 				Vec3 dn = d.scale(1.0 / len);
@@ -186,7 +204,7 @@ final class JetFx {
 				for (int i = 0; i < 3; i++) {
 					Vec3 off = ElasticArmRenderer.perpOf(dn).scale(0.08 + RNG.nextDouble() * 0.25);
 					off = GomuFx.rotateAround(off, dn, RNG.nextDouble() * Mth.TWO_PI);
-					Vec3 b = main.fist.subtract(dn.scale(0.2)).add(off);
+					Vec3 b = main.hand.subtract(dn.scale(0.2)).add(off);
 					Vec3 a = b.subtract(dn.scale(Math.min(len * 1.2, 1.2 + RNG.nextDouble() * 3.0)));
 					if (!fp || a.distanceTo(eye) > 1.4 && b.distanceTo(eye) > 1.4) {
 						GomuFx.streak(a, b, dn.scale(0.06), 0.09F, 5 + RNG.nextInt(2), 0.95F, i == 0 ? CORE : FIRE);
@@ -367,9 +385,65 @@ final class JetFx {
 	}
 
 	/** Vapeur le long d'un bras (de la fraction from du bras jusqu'au poing), rate particules par tick. */
+	/**
+	 * Gerbes d'étincelles qui jaillissent de la peau du bras (rate : nombre moyen de gerbes par tick), plus serrées vers l'avant-bras et le
+	 * poing (Haki, chaleur) : petits traits blancs, jaunes et orange qui filent hors du bras (plus drift), et quelques
+	 * braises qui retombent.
+	 */
+	private static void armSparks(ElasticArm a, double rate, Vec3 drift, boolean fp, Vec3 eye) {
+		int n = count(rate);
+		if (n <= 0 || a.alpha < 0.999F) {
+			return;
+		}
+		// ligne centrale du bras (épaule -> poignet, courbe comprise), puis le poing
+		Vec3[] c = ElasticArmMesh.centerline(a);
+		Vec3[] line = java.util.Arrays.copyOf(c, c.length + 1);
+		line[c.length] = a.hand;
+		double[] len = new double[line.length];
+		for (int i = 1; i < line.length; i++) {
+			len[i] = len[i - 1] + line[i].distanceTo(line[i - 1]);
+		}
+		double total = len[line.length - 1];
+		if (total < 1.0E-3) {
+			return;
+		}
+		for (int i = 0; i < n; i++) {
+			double at = (1.0 - 0.9 * RNG.nextDouble() * RNG.nextDouble()) * total;
+			int j = 1;
+			while (j < line.length - 1 && len[j] < at) {
+				j++;
+			}
+			double seg = len[j] - len[j - 1];
+			Vec3 axis = line[j].subtract(line[j - 1]);
+			Vec3 p = line[j - 1].add(axis.scale(seg < 1.0E-6 ? 0 : (at - len[j - 1]) / seg));
+			axis = axis.lengthSqr() < 1.0E-8 ? new Vec3(0, 1, 0) : axis.normalize();
+			Vec3 out = GomuFx.rotateAround(ElasticArmRenderer.perpOf(axis), axis, RNG.nextDouble() * Mth.TWO_PI);
+			Vec3 skin = p.add(out.scale(0.12 * a.width));
+			if (fp && eye != null && skin.distanceTo(eye) < 0.3) {
+				continue;
+			}
+			// une gerbe : petit éclair sur la peau, puis 3 à 6 étincelles qui en partent en éventail
+			GomuFx.spr(GomuFx.GLOW, true, skin, Vec3.ZERO, fp ? 0.08F : 0.24F, fp ? 0.02F : 0.05F, 0xFFF4C0, FIRE, 2 + RNG.nextInt(2), 1.0F, 0);
+			int m = 3 + RNG.nextInt(4);
+			for (int k = 0; k < m; k++) {
+				Vec3 dir = out.add(rv(1.2)).add(0, 0.3, 0).normalize();
+				Vec3 v = dir.scale(0.14 + RNG.nextDouble() * 0.22).add(drift);
+				double l = fp ? 0.05 + RNG.nextDouble() * 0.07 : 0.18 + RNG.nextDouble() * 0.3;
+				float pick = RNG.nextFloat();
+				int color = pick < 0.4F ? 0xFFF8D8 : pick < 0.75F ? 0xFFC040 : 0xFF7A1E;
+				GomuFx.spark(skin, skin.add(v.normalize().scale(l)), v, fp ? 0.012F : 0.042F, 3 + RNG.nextInt(3), 1.0F, color);
+				if (RNG.nextFloat() < 0.3F) {
+					// braise qui retombe
+					GomuFx.spr(GomuFx.GLOW, true, skin.add(v.normalize().scale(l)), v.scale(0.5), fp ? 0.035F : 0.1F, 0.02F, 0xFFE6A0, FIRE,
+							6 + RNG.nextInt(6), 1.0F, -0.02F);
+				}
+			}
+		}
+	}
+
 	private static void steamAlong(ClientLevel level, ElasticArm a, double rate, boolean fp, Vec3 eye, double from) {
 		int n = count(rate);
-		Vec3 d = a.fist.subtract(a.shoulder);
+		Vec3 d = a.hand.subtract(a.shoulder);
 		for (int i = 0; i < n; i++) {
 			double u = from + RNG.nextDouble() * (1.0 - from);
 			Vec3 at = a.shoulder.add(d.scale(u)).add(rv(fp ? 0.08 : 0.18));
@@ -384,7 +458,7 @@ final class JetFx {
 			return;
 		}
 		int n = count(rate);
-		Vec3 d = a.fist.subtract(prev);
+		Vec3 d = a.hand.subtract(prev);
 		for (int i = 0; i < n; i++) {
 			Vec3 at = prev.add(d.scale(RNG.nextDouble())).add(rv(0.25));
 			particle(level, fp ? ModParticles.GEAR2_WISP : ModParticles.GEAR2_STEAM, at, rv(0.02).add(0, 0.025, 0), fp, eye);
@@ -393,7 +467,7 @@ final class JetFx {
 
 	/** Bouffée de vapeur à l'épaule quand le bras part (1re personne : petites volutes au bord bas de l'écran). */
 	private static void launchPuff(ClientLevel level, ElasticArm a, int n, boolean fp, Vec3 eye) {
-		Vec3 back = ElasticArmRenderer.norm(a.shoulder.subtract(a.fist), new Vec3(0, 1, 0));
+		Vec3 back = ElasticArmRenderer.norm(a.shoulder.subtract(a.hand), new Vec3(0, 1, 0));
 		for (int i = 0; i < (fp ? Math.max(2, n / 2) : n); i++) {
 			Vec3 at = a.shoulder.add(rv(fp ? 0.12 : 0.3));
 			Vec3 v = back.scale(0.06 + RNG.nextDouble() * 0.06).add(rv(0.06)).add(0, 0.04, 0);

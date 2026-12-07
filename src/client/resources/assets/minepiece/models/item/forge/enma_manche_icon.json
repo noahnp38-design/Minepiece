@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/enma_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.5608, 18.2325, 0], "scale": [1.5737, 1.5737, 1.5737]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.7804, 9.1163, 0], "scale": [0.7869, 0.7869, 0.7869]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.8047, 16.4093, 0], "scale": [1.4164, 1.4164, 1.4164]}
+  }
+}

@@ -1,18 +1,18 @@
 package minepiece.noah.client.gomu;
 
 import minepiece.noah.ability.gomu.GomuAbilities;
-import minepiece.noah.client.gomu.arm.ElasticArmState;
+import minepiece.noah.client.gomu.anim.Skeleton;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 
 /**
  * Gomu Gomu no Mi : poses du joueur, appelées à la fin de PlayerModel.setupAnim (mixin/PlayerModelMixin).
- *  - pendant une technique, seuls les bras étirés sont cachés (dessinés dans le monde par arm/ElasticArmRenderer) ; tout
- *    le corps se penche (GomuFx.body), les jambes prennent appui, le torse tourne à chaque coup du Gatling ;
- *  - Gear Second : passage animé (Gear2Rig : jambes écartées, genoux pliés, torse penché, poing droit au sol, main gauche
- *    sur le genou, tête baissée ; pompage ; il relève la tête et se redresse), membres articulés (gear2/Gear2LimbsModel) ;
- *    ensuite debout, comme d'habitude ;
+ *  - pendant une technique et pendant le passage en Gear Second, tout le corps suit le squelette animé (anim/Skeleton) :
+ *    torse (penché, tourné, incliné) et tête placés au cou du squelette ; bras et jambes du modèle cachés, remplacés par
+ *    les membres ARTICULÉS (gear2/Gear2LimbsModel : coudes et genoux, dessinés par GomuLayer) ; les bras étirés sont
+ *    dessinés dans le monde (arm/ElasticArmRenderer) ; les parties cachées gardent la direction du haut du membre pour ce
+ *    qui s'y accroche ;
  *  - Gear Fourth (Boundman) : haut du corps gonflé (torse et bras énormes), jambes fléchies, le corps rebondit sans
  *    arrêt sur place.
  */
@@ -25,117 +25,77 @@ public final class GomuPose {
 		}
 		if (v.gear() == GomuAbilities.FOURTH) {
 			boundman(m, v);
-		} else if (v.gear() == GomuAbilities.SECOND && v.action() == GomuAbilities.ACT_NONE && v.gearT() < GomuAbilities.G2_TRANSFORM) {
-			secondTransform(m, v.gearT());
 		}
-		ElasticArmState s = v.state();
-		if (s == null) {
-			return;
+		if (v.skel() != null) {
+			skeleton(m, v.skel());
 		}
-		// fin annoncée : la pose se relâche en même temps que les bras reviennent
-		float relax = s.endAt >= 0 ? GomuFx.sm((float) (v.t() - (s.endAt - s.start)) / 5.0F) : 0.0F;
-		switch (v.action()) {
-			case GomuAbilities.ACT_PISTOL -> {
-				// seul le bras droit est étiré (dessiné dans le monde) ; le gauche reste en garde, jambes en appui
-				m.rightArm.visible = false;
-				if (s.gear == GomuAbilities.SECOND) {
-					// Jet Pistol : posture agressive et compacte (garde haute serrée, jambes bien écartées, genoux fléchis)
-					float k = GomuFx.sm(v.t() / 1.5F) * (1.0F - relax);
-					blend(m.leftArm, -1.2F, 0.5F, 0.0F, k);
-					blend(m.rightLeg, -0.42F, 0.0F, 0.2F, k);
-					blend(m.leftLeg, 0.45F, 0.0F, -0.2F, k);
-				} else {
-					float k = GomuFx.sm(v.t() / 2.0F) * (1.0F - relax);
-					blend(m.leftArm, -0.55F, 0.25F, 0.12F, k);
-					blend(m.rightLeg, -0.3F, 0.0F, 0.08F, k);
-					blend(m.leftLeg, 0.35F, 0.0F, -0.08F, k);
-				}
-			}
-			case GomuAbilities.ACT_RED_HAWK -> {
-				// Red Hawk : le bras gauche vise la cible pendant que le droit (étiré, en feu) est armé loin derrière ; grand
-				// écart des jambes ; au départ du coup, le bras gauche se replie contre le torse
-				m.rightArm.visible = false;
-				int prep = Math.max(1, s.phase(0));
-				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
-				float go = GomuFx.sm((v.t() - prep) / 2.0F);
-				blend(m.leftArm, Mth.lerp(go, -1.45F, -0.9F), Mth.lerp(go, 0.15F, 0.75F), -0.05F, k);
-				blend(m.rightLeg, -0.5F - 0.1F * go, 0.0F, 0.24F, k);
-				blend(m.leftLeg, 0.5F + 0.1F * go, 0.0F, -0.24F, k);
-			}
-			case GomuAbilities.ACT_GATLING -> {
-				m.rightArm.visible = false;
-				m.leftArm.visible = false;
-				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
-				// le torse tourne d'un côté à l'autre à chaque coup (bras alterné)
-				int every = Math.max(1, s.phase(1));
-				int speed = Math.max(1, s.phase(3));
-				boolean jet = s.gear == GomuAbilities.SECOND;
-				float twist = Mth.sin((v.t() - 2.0F) / (2.0F * every / speed) * Mth.TWO_PI) * (jet ? 0.14F : 0.22F);
-				blend(m.body, 0.08F, twist, 0.0F, k);
-				blend(m.head, m.head.xRot, -twist * 0.5F + m.head.yRot, 0.0F, k);
-				blend(m.rightLeg, jet ? -0.5F : -0.45F, 0.0F, jet ? 0.2F : 0.1F, k);
-				blend(m.leftLeg, jet ? 0.45F : 0.4F, 0.0F, jet ? -0.2F : -0.1F, k);
-				if (jet) {
-					// Jet Rafale : tout le corps vibre (petites secousses rapides)
-					float vib = k * (1.0F - relax);
-					shift(m, Mth.sin(v.t() * 7.1F) * 0.35F * vib, Mth.sin(v.t() * 11.3F) * 0.25F * vib, 0.0F);
-				}
-			}
-			case GomuAbilities.ACT_BAZOOKA -> {
-				m.rightArm.visible = false;
-				m.leftArm.visible = false;
-				int prep = Math.max(1, s.phase(0));
-				float k = GomuFx.sm(v.t() / 3.0F) * (1.0F - relax);
-				float thrust = GomuFx.sm((v.t() - prep) / (s.gear == GomuAbilities.SECOND ? 1.0F : 2.0F));
-				// appui : jambe arrière tendue, jambe avant fléchie ; elles s'inversent un peu à la projection
-				blend(m.rightLeg, -0.35F - 0.2F * thrust, 0.0F, 0.1F, k);
-				blend(m.leftLeg, 0.45F + 0.1F * thrust, 0.0F, -0.1F, k);
-			}
-			case GomuAbilities.ACT_ROCKET -> {
-				m.rightArm.visible = false;
-				m.leftArm.visible = false;
-				int grab = s.phase(0), tension = s.phase(1);
-				float fly = GomuFx.sm((v.t() - grab - tension) / 2.0F) * (1.0F - relax);
-				float crouch = GomuFx.sm(v.t() / 2.0F) * (1.0F - GomuFx.sm((v.t() - grab - tension) / 2.0F)) * (1.0F - relax);
-				// accroupi sous tension, puis le corps (déjà couché par l'inclinaison) laisse traîner les jambes
-				blend(m.rightLeg, 0.15F * fly - 0.45F * crouch, 0.0F, 0.1F, Math.max(crouch, fly));
-				blend(m.leftLeg, 0.45F * fly + 0.3F * crouch, 0.0F, -0.1F, Math.max(crouch, fly));
-				blend(m.head, -0.9F * fly + m.head.xRot * (1 - fly), m.head.yRot, 0.0F, Math.max(crouch, fly));
-			}
-			default -> {}
+		if (v.dent() != 0 || v.puff() != 0) {
+			rubber(m, v);
 		}
 	}
 
 	/**
-	 * Passage en Gear Second (t = ticks depuis l'appui sur B) : torse et tête du modèle vanilla placés selon le squelette
-	 * (Gear2Rig : torse très penché, tête baissée puis relevée) ; les bras et les jambes vanilla sont cachés, remplacés par
-	 * les membres articulés (Gear2LimbsModel, dessinés par GomuLayer) ; ils gardent la direction du haut du membre pour ce
-	 * qui s'y accroche (objet tenu).
+	 * Corps en caoutchouc touché par une balle ou un boulet (GomuRubber), comme Luffy : le projectile emporte le ventre,
+	 * qui s'étire loin derrière lui (le torse s'allonge le long du coup et bombe dans le dos, l'avant se creuse), les bras
+	 * partent vers l'avant et la tête se penche ; puis tout ressort d'un coup (le ventre jaillit un peu en avant) et
+	 * ondule. Par le côté : le torse s'aplatit. Un boulet fait en plus gonfler le corps comme un ballon (épaules et bras
+	 * écartés et levés, tête soulevée). Mise à l'échelle autour du cou (pivot du torse ; boîte de -2 à 2 en profondeur).
 	 */
-	static void secondTransform(HumanoidModel<?> m, float t) {
-		boolean slim = m.rightArm.getInitialPose().y() > 2.25F;
-		minepiece.noah.client.gomu.gear2.Gear2Rig r = minepiece.noah.client.gomu.gear2.Gear2Rig.compute(t, slim);
-		m.body.x = 0.0F;
-		m.body.y = r.neck.y;
-		m.body.z = r.neck.z;
-		m.body.xRot = r.lean;
-		m.body.yRot = 0.0F;
-		m.body.zRot = 0.0F;
-		m.head.x = 0.0F;
-		m.head.y = r.neck.y;
-		m.head.z = r.neck.z;
-		m.head.xRot = Mth.lerp(r.k, m.head.xRot, r.headDown);
-		m.head.yRot = m.head.yRot * (1.0F - 0.7F * r.k);
+	static void rubber(HumanoidModel<?> m, GomuFx.View v) {
+		float d = v.dent(), f = v.dentFront(), front = f * f, side = 1.0F - front, p = v.puff();
+		// le long du coup : allongé quand il s'enfonce, un peu tassé quand il ressort
+		float stretch = 1.0F + (d > 0 ? 1.4F : 0.4F) * d * front;
+		// décalé vers l'arrière du coup : l'avant recule de 1,8 px, le reste bombe de l'autre côté
+		m.body.z -= f * (2.0F * (stretch - 1.0F) + 1.8F * d);
+		m.body.zScale *= stretch * (1.0F + 0.4F * d * side) * (1.0F + 0.9F * p);
+		m.body.xScale *= (1.0F - 0.15F * d * front) * (1.0F - 0.5F * d * side) * (1.0F + 0.6F * p);
+		m.body.yScale *= (1.0F + 0.06F * Math.abs(d)) * (1.0F + 0.12F * p);
+		// réaction : les bras partent vers l'avant (le corps est arraché vers l'arrière), la tête se penche vers le coup
+		float jerk = d * front;
+		m.rightArm.z -= f * 1.4F * d;
+		m.leftArm.z -= f * 1.4F * d;
+		m.rightArm.xRot -= 0.55F * jerk;
+		m.leftArm.xRot -= 0.55F * jerk;
+		m.head.z -= f * 0.9F * d;
+		m.head.xRot += 0.35F * jerk;
+		// gonflé : les bras s'écartent et se lèvent, la tête est poussée vers le haut
+		float out = 2.4F * p;
+		m.rightArm.x -= out;
+		m.leftArm.x += out;
+		m.rightArm.zRot += 0.45F * p;
+		m.leftArm.zRot -= 0.45F * p;
+		m.head.y -= 1.2F * p;
+	}
+
+	/** Torse et tête du modèle placés selon le squelette ; membres cachés (dessinés articulés par GomuLayer). */
+	static void skeleton(HumanoidModel<?> m, Skeleton s) {
+		m.body.x = s.neck.x;
+		m.body.y = s.neck.y;
+		m.body.z = s.neck.z;
+		m.body.xRot = s.torsoRot.x;
+		m.body.yRot = s.torsoRot.y;
+		m.body.zRot = s.torsoRot.z;
+		m.head.x = s.neck.x;
+		m.head.y = s.neck.y;
+		m.head.z = s.neck.z;
+		if (s.headAbsolute > 0) {
+			m.head.xRot = Mth.lerp(s.headAbsolute, m.head.xRot + s.headPitch, s.headAbsPitch);
+			m.head.yRot = m.head.yRot * (1.0F - 0.7F * s.headAbsolute);
+		} else {
+			m.head.xRot += s.headPitch;
+			m.head.yRot += s.headYaw;
+		}
+		m.head.zRot = s.headRoll;
 		ModelPart[] parts = {m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
-		minepiece.noah.client.gomu.gear2.Gear2Rig.Limb[] limbs = {r.rightArm, r.leftArm, r.rightLeg, r.leftLeg};
+		Skeleton.Limb[] limbs = {s.rightArm, s.leftArm, s.rightLeg, s.leftLeg};
 		for (int i = 0; i < 4; i++) {
 			ModelPart part = parts[i];
 			part.x = limbs[i].pivot.x;
 			part.y = limbs[i].pivot.y;
 			part.z = limbs[i].pivot.z;
-			part.xRot = limbs[i].upperX;
-			part.yRot = 0.0F;
-			part.zRot = limbs[i].upperZ;
+			part.xRot = limbs[i].upperRot.x;
+			part.yRot = limbs[i].upperRot.y;
+			part.zRot = limbs[i].upperRot.z;
 			part.visible = false;
 		}
 	}

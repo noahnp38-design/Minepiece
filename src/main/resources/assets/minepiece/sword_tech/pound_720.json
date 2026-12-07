@@ -1,0 +1,28 @@
+{
+  "_doc": "Nitoryu : 72 Pound Ho décuplé. Longue charge deux sabres au-dessus de l'épaule (6-16, air comprimé), tour complet (16-20) puis deux grandes spirales qui fusionnent en une seule (tick 20, fusion 6 ticks plus tard).",
+  "name": "720 Pound Ho", "style": "nitoryu", "swords": 2, "level": 65,
+  "damage": 1.4, "cooldown": 300, "stamina": 32, "range": 30, "duration": 34,
+  "hits": [{"tick": 18, "shape": "ring", "range": 3, "height": 2.5, "coef": 0.4, "knock": 0.7, "up": 0.2}],
+  "shots": [{"tick": 20, "kind": "spiral", "speed": 1.4, "range": 30, "size": 1.6, "coef": 1.0, "pierce": 6, "count": 2, "spacing": 1.8, "merge": 6,
+             "knock": 1.4, "up": 0.4}],
+  "sounds": [
+    {"tick": 6, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.8},
+    {"tick": 12, "id": "minepiece:sword_tech.tornado", "volume": 0.7, "pitch": 1.2},
+    {"tick": 18, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.1, "pitch": 0.9},
+    {"tick": 20, "id": "minepiece:sword_tech.air_spiral", "volume": 1.3, "pitch": 0.75},
+    {"tick": 26, "id": "minepiece:sword_tech.air_spiral", "volume": 1.0, "pitch": 0.6}
+  ],
+  "impacts": [18, 20],
+  "fx": [
+    {"type": "compress", "tick": 6, "repeat": 3, "every": 4, "at": "blade", "radius": 1.6, "life": 6},
+    {"type": "tornado", "tick": 8, "r0": 0.4, "r1": 1.6, "height": 2.6, "spin": 0.5, "life": 12, "follow": true},
+    {"type": "trail", "from": 15, "to": 22, "length": 4.5, "width": 1.3},
+    {"type": "slash", "tick": 17, "at": "chest", "forward": 0, "height": 0.2, "roll": 0, "radius": 3.2, "from_deg": 180, "to_deg": -180, "width": 0.7, "sweep": 3, "hold": 2, "life": 10},
+    {"type": "ring", "tick": 18, "radius": 3.5, "wall": 0.6, "life": 12},
+    {"type": "ring", "tick": 20, "forward": 1.5, "radius": 3.0, "wall": 0.5, "life": 10, "style": "wind"},
+    {"type": "dust", "tick": 20, "radius": 2.2, "count": 20, "speed": 0.25},
+    {"type": "shake", "tick": 20, "strength": 1.4, "ticks": 6},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 20, "haki": "king", "at": "chest", "forward": 1.5, "count": 5, "length": 3}
+  ]
+}

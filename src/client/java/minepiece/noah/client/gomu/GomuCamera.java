@@ -21,6 +21,10 @@ public final class GomuCamera {
 	private static boolean fovWanted;
 	/** Gear Second : la vue descend (blocs) et s'incline vers le sol (degrés) pendant le passage ; valeurs au tick précédent. */
 	private static float dip, dipO, dipTarget, tilt, tiltO, tiltTarget;
+	/** Bazooka à la 1re personne : tension des bras reculés (0..1), champ de vision un peu resserré ; valeur au tick précédent. */
+	private static float pull, pullO, pullTarget;
+	/** Balancement de la vue (1re personne) avec le corps animé : lacet, roulis, tangage (degrés), cibles et tick précédent. */
+	private static float swayYaw, swayYawO, swayRoll, swayRollO, swayPitch, swayPitchO, swayYawT, swayRollT, swayPitchT;
 	private static long tick;
 
 	private GomuCamera() {}
@@ -57,6 +61,20 @@ public final class GomuCamera {
 		tiltTarget = tiltDegrees;
 	}
 
+	/** Bazooka (1re personne) : tension voulue ce tick (0..1) ; la vue se resserre, puis se relâche d'un coup au départ des paumes. */
+	public static void pull(float amount) {
+		if (GomuConfig.get().impactRecoil) {
+			pullTarget = Math.max(pullTarget, Mth.clamp(amount, 0, 1));
+		}
+	}
+
+	/** Corps animé du lanceur ce tick (radians) : rotation du torse, inclinaison latérale, buste penché. */
+	public static void sway(float twist, float roll, float lean) {
+		swayYawT = -twist * 5.0F;
+		swayRollT = -roll * 9.0F;
+		swayPitchT = -lean * 4.0F;
+	}
+
 	public static float dip(float partial, boolean firstPerson) {
 		return firstPerson ? Mth.lerp(partial, dipO, dip) : 0;
 	}
@@ -68,6 +86,8 @@ public final class GomuCamera {
 		kick = kickO = 0;
 		fov = fovO = 0;
 		fovWanted = false;
+		pull = pullO = pullTarget = 0;
+		swayYaw = swayYawO = swayRoll = swayRollO = swayPitch = swayPitchO = 0;
 	}
 
 	public static void tick(Minecraft mc) {
@@ -96,6 +116,19 @@ public final class GomuCamera {
 		if (fov < 0.002F) {
 			fov = 0;
 		}
+		pullO = pull;
+		pull = Mth.lerp(pullTarget > pull ? 0.4F : 0.6F, pull, pullTarget);
+		if (pull < 0.002F) {
+			pull = 0;
+		}
+		pullTarget = 0;
+		swayYawO = swayYaw;
+		swayRollO = swayRoll;
+		swayPitchO = swayPitch;
+		swayYaw = Mth.lerp(0.45F, swayYaw, swayYawT);
+		swayRoll = Mth.lerp(0.45F, swayRoll, swayRollT);
+		swayPitch = Mth.lerp(0.45F, swayPitch, swayPitchT);
+		swayYawT = swayRollT = swayPitchT = 0;
 	}
 
 	/** Tourne la caméra (image seulement) : tremblement et recul. */
@@ -110,13 +143,25 @@ public final class GomuCamera {
 			pitch += (Mth.sin(time * 2.9F) + 0.5F * Mth.sin(time * 7.3F)) * s * 0.6F;
 			yaw += (Mth.cos(time * 3.7F) + 0.5F * Mth.sin(time * 5.9F)) * s * 0.6F;
 		}
+		float roll = 0;
+		if (Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+			// 1re personne : la vue suit un peu le corps (torse qui tourne, buste penché)
+			yaw += Mth.lerp(partial, swayYawO, swayYaw);
+			pitch += Mth.lerp(partial, swayPitchO, swayPitch);
+			roll = Mth.lerp(partial, swayRollO, swayRoll);
+		}
 		if (pitch != 0 || yaw != 0) {
 			rotation.rotateY(yaw * Mth.DEG_TO_RAD).rotateX(pitch * Mth.DEG_TO_RAD);
+		}
+		if (roll != 0) {
+			rotation.rotateZ(roll * Mth.DEG_TO_RAD);
 		}
 	}
 
 	public static float fovFactor(float partial) {
 		float f = Mth.lerp(partial, fovO, fov);
-		return f <= 0 ? 1.0F : 1.0F + (float) GomuConfig.get().rocketFovAmount * f;
+		float out = f <= 0 ? 1.0F : 1.0F + (float) GomuConfig.get().rocketFovAmount * f;
+		float pl = Mth.lerp(partial, pullO, pull);
+		return pl > 0 ? out * (1.0F - 0.07F * pl) : out;
 	}
 }

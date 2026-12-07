@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import minepiece.noah.client.ProfileScreen;
 import minepiece.noah.client.UiUtil;
 import minepiece.noah.network.CrewActionPayload;
@@ -110,7 +111,8 @@ public class CrewInviteScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		// en 26.3 le bouton gauche vaut 1 (InputConstants.MOUSE_BUTTON_LEFT), plus 0 : avec « == 0 » aucun clic ne passait
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			int mx = (int) event.x();
 			int my = (int) event.y();
 			int px = (this.width - W) / 2;

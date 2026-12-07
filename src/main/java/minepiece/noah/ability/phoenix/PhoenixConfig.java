@@ -105,18 +105,23 @@ public final class PhoenixConfig {
 	public int stormFeathersFull = 64;
 	public int stormCooldown = 400;
 
-	// ---- Ongle (griffe de grue) : ruée en vol vers la cible, une serre tendue, puis lacération (3 griffures de feu)
-	public float ongleDamageHybrid = 9.0F;
-	public float ongleDamageFull = 13.0F;
-	public double ongleRangeHybrid = 12.0;
-	public double ongleRangeFull = 16.0;
-	/** Vitesse maximale de la ruée (blocs / tick). */
-	public double ongleSpeed = 2.1;
-	/** Portée de la lacération autour de la serre (blocs), plus large en phénix. */
-	public double ongleReachHybrid = 2.8;
-	public double ongleReachFull = 4.2;
-	public double ongleKnockback = 1.5;
-	public int ongleCooldown = 160;
+	// ---- Ultime (touche V) : combo en cinématique, différent en forme hybride et en phénix complet (PhoenixUlt)
+	/** Chaque coup du combo (griffures, coups de pied, vague de plumes ; la boule de feu du phénix vaut 1,6 coup). */
+	public float ultHitDamageHybrid = 4.5F;
+	public float ultHitDamageFull = 6.0F;
+	/** Impact final (piqué en météore). */
+	public float ultFinisherDamageHybrid = 18.0F;
+	public float ultFinisherDamageFull = 26.0F;
+	public double ultRangeHybrid = 20.0;
+	public double ultRangeFull = 26.0;
+	/** Rayon des coups autour de la cible, et de l'impact final. */
+	public double ultHitRadius = 2.2;
+	public double ultImpactRadiusHybrid = 4.5;
+	public double ultImpactRadiusFull = 6.5;
+	public double ultKnockback = 1.6;
+	/** La cible visée (créature, jamais un joueur) est tenue sur la trajectoire du combo jusqu'à l'impact. */
+	public boolean ultHoldTarget = true;
+	public int ultCooldown = 900;
 
 	// ---- bonus de maîtrise (à maîtrise maximale)
 	public double masteryDamageBonus = 0.35;
@@ -210,11 +215,11 @@ public final class PhoenixConfig {
 		blueBirdSpeedFull = clamp(blueBirdSpeedFull, 0.4, 3.0);
 		hooinCooldown = clamp(hooinCooldown, 0, 4000);
 		stormCooldown = clamp(stormCooldown, 0, 6000);
-		ongleCooldown = clamp(ongleCooldown, 0, 4000);
-		ongleSpeed = clamp(ongleSpeed, 0.8, 3.0);
-		ongleRangeHybrid = clamp(ongleRangeHybrid, 3.0, 40.0);
-		ongleRangeFull = clamp(ongleRangeFull, 3.0, 40.0);
-		ongleReachHybrid = clamp(ongleReachHybrid, 1.0, 8.0);
-		ongleReachFull = clamp(ongleReachFull, 1.0, 10.0);
+		ultCooldown = clamp(ultCooldown, 0, 12000);
+		ultRangeHybrid = clamp(ultRangeHybrid, 4.0, 40.0);
+		ultRangeFull = clamp(ultRangeFull, 4.0, 48.0);
+		ultHitRadius = clamp(ultHitRadius, 0.8, 6.0);
+		ultImpactRadiusHybrid = clamp(ultImpactRadiusHybrid, 1.0, 10.0);
+		ultImpactRadiusFull = clamp(ultImpactRadiusFull, 1.0, 14.0);
 	}
 }

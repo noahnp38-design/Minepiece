@@ -1,0 +1,30 @@
+{
+  "_doc": "Santoryu : bras levés et écartés (4-10), longs tours sur soi-même (10-26) : une immense tornade noire avec un dragon (tick 12) qui reste 4 secondes, avance lentement, aspire et projette en l'air tout ce qu'elle touche.",
+  "name": "Kokujo O Tatsu Maki", "style": "santoryu", "swords": 3, "level": 78,
+  "damage": 1.5, "cooldown": 400, "stamina": 38, "range": 12, "duration": 36,
+  "hits": [{"tick": 12, "shape": "ring", "range": 4, "height": 4, "coef": 0.4, "knock": 0.3, "up": 0.7, "pull": 0.3, "repeat": 5, "every": 3}],
+  "shots": [{"tick": 12, "kind": "tornado", "speed": 0.15, "range": 12, "size": 3.2, "coef": 0.3, "life": 80, "pull": 0.45, "up": 0.9, "knock": 0.1}],
+  "sounds": [
+    {"tick": 4, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.75},
+    {"tick": 10, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.0, "pitch": 0.9},
+    {"tick": 12, "id": "minepiece:sword_tech.tornado", "volume": 1.4, "pitch": 0.7},
+    {"tick": 14, "id": "minepiece:sword_tech.growl", "volume": 1.0, "pitch": 0.6},
+    {"tick": 30, "id": "minepiece:sword_tech.tornado", "volume": 1.0, "pitch": 0.6}
+  ],
+  "impacts": [12],
+  "fx": [
+    {"type": "compress", "tick": 5, "repeat": 2, "every": 4, "at": "chest", "radius": 2.2, "life": 8},
+    {"type": "trail", "from": 10, "to": 27, "length": 4, "width": 1.2, "style": "dark"},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": 0, "height": 0.2, "roll": 0, "radius": 3.4, "from_deg": 180, "to_deg": -180, "width": 0.7, "sweep": 3, "hold": 1, "life": 8, "style": "dark"},
+    {"type": "slash", "tick": 17, "at": "chest", "forward": 0, "height": 1.0, "roll": 0, "radius": 3.8, "from_deg": 180, "to_deg": -180, "width": 0.6, "sweep": 3, "hold": 1, "life": 8, "style": "dark"},
+    {"type": "tornado", "tick": 12, "r0": 0.8, "r1": 3.6, "height": 8, "spin": 0.55, "life": 28, "follow": true, "style": "dark"},
+    {"type": "dragon", "tick": 13, "path": "spiral", "radius": 3.4, "height": 8, "size": 1.8, "life": 26, "style": "dark"},
+    {"type": "ring", "tick": 12, "radius": 4.5, "wall": 0.9, "life": 16, "style": "wind"},
+    {"type": "dust", "tick": 12, "radius": 3.2, "count": 26, "speed": 0.28},
+    {"type": "debris", "tick": 14, "radius": 2.4, "count": 14, "speed": 0.3},
+    {"type": "blade", "shot": 0, "style": "dark", "spirit": "dragon"},
+    {"type": "impact_frame", "tick": 12, "strength": 0.5, "lines": true},
+    {"type": "shake", "tick": 12, "strength": 1.6, "ticks": 14},
+    {"type": "bolts", "tick": 14, "haki": "king", "at": "chest", "count": 5, "length": 4}
+  ]
+}

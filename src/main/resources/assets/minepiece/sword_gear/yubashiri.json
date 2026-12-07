@@ -1,0 +1,87 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:yubashiri",
+  "mount": "hip",
+  "belt": {
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch": 0.0,
+    "yaw": 0.0,
+    "roll": 0.0
+  },
+  "styles": [
+    "ittoryu",
+    "nitoryu",
+    "santoryu"
+  ],
+  "single_sword_only": false,
+  "draw_animation": "katana",
+  "generated": {
+    "koiguchi": [
+      -2.495,
+      7.577,
+      8.0
+    ],
+    "axis": [
+      0.9999,
+      0.0149,
+      0.0
+    ],
+    "edge": [
+      0.0149,
+      -0.9999,
+      0.0
+    ],
+    "scale": 0.55,
+    "blade_length": 31.795,
+    "scabbard_length": 32.295,
+    "hand_grip": [
+      -4.7171,
+      6.4719,
+      8.0
+    ],
+    "mouth_grip": [
+      -9.2475,
+      7.5999,
+      8.0
+    ],
+    "attach": [
+      1.2689,
+      7.2718,
+      6.8057
+    ],
+    "scabbard_model": "minepiece:models/sword/yubashiri_scabbard.quads",
+    "scabbard_texture": "minepiece:textures/entity/sword/yubashiri_scabbard.png",
+    "item_model": "minepiece:item/yubashiri",
+    "kind": "katana",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        7.0341,
+        -0.3869
+      ],
+      "scale": 0.55
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        7.0341,
+        -0.3869
+      ],
+      "scale": 0.55
+    }
+  }
+}

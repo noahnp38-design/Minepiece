@@ -28,6 +28,9 @@ public final class PhoenixAnim {
 	public static final int ANIM_HOOIN_LEAP = 5;
 	/** Ongle (griffe de grue) : ruée en vol, une serre tendue, puis lacération (animation ongle). */
 	public static final int ANIM_ONGLE = 6;
+	/** Ultime (touche V) : combo en cinématique (PhoenixUlt), en forme hybride ou en phénix complet. */
+	public static final int ANIM_ULT_HYBRID = 7;
+	public static final int ANIM_ULT_FULL = 8;
 
 	// ---- modes de vol (choisis par le contrôleur du client, validés par le serveur)
 	public static final int FLY_NONE = 0;
@@ -99,6 +102,8 @@ public final class PhoenixAnim {
 			case ANIM_HOOIN_LEAP -> HOOIN_LEAP_TICKS + 4;
 			case ANIM_STORM -> STORM_TICKS;
 			case ANIM_ONGLE -> ONGLE_TICKS;
+			case ANIM_ULT_HYBRID -> PhoenixUlt.HYBRID_TICKS;
+			case ANIM_ULT_FULL -> PhoenixUlt.FULL_TICKS;
 			default -> 0;
 		};
 	}

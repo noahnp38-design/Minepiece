@@ -1,0 +1,24 @@
+{
+  "_doc": "Ittoryu : sabre levé à deux mains, coupe en biais très lourde jusqu'au sol (tick 13) qui fend la pierre (sol fendu, débris).",
+  "name": "Baki", "style": "ittoryu", "swords": 1, "level": 20,
+  "damage": 2.6, "cooldown": 200, "stamina": 20, "range": 5, "duration": 22,
+  "moves": [{"tick": 11, "type": "dash", "distance": 1.5, "ticks": 2}],
+  "hits": [{"tick": 13, "shape": "cone", "range": 5, "angle": 35, "height": 3, "coef": 1.0, "knock": 0.9, "up": 0.35}],
+  "sounds": [
+    {"tick": 12, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.1, "pitch": 0.9},
+    {"tick": 13, "id": "minepiece:sword_tech.ground_split", "volume": 1.3, "pitch": 1.1}
+  ],
+  "impacts": [13],
+  "fx": [
+    {"type": "spirit", "tick": 11, "animal": "oni", "size": 3.4, "life": 12, "forward": 1.0, "height": 0.6, "drift": 0.05},
+    {"type": "trail", "from": 11, "to": 14, "length": 4, "width": 1.5},
+    {"type": "slash", "tick": 12, "at": "chest", "forward": 0.8, "height": 0.3, "roll": -130, "radius": 2.6, "from_deg": -80, "to_deg": 85, "width": 0.8, "sweep": 1, "hold": 3, "life": 10},
+    {"type": "fissure", "tick": 13, "forward": 1.2, "length": 7, "width": 0.8, "grow": 6, "life": 70},
+    {"type": "debris", "tick": 13, "forward": 2.5, "radius": 1.2, "count": 14, "speed": 0.2},
+    {"type": "dust", "tick": 13, "forward": 2.5, "radius": 1.8, "count": 16, "speed": 0.15},
+    {"type": "ring", "tick": 13, "forward": 2.5, "radius": 3, "wall": 0.8, "life": 14},
+    {"type": "shake", "tick": 13, "strength": 2.0, "ticks": 7},
+    {"type": "impact_frame", "tick": 13, "strength": 0.5, "lines": true},
+    {"type": "bolts", "tick": 13, "haki": "king", "forward": 2.5, "height": 0.5, "count": 4, "length": 3}
+  ]
+}

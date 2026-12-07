@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
-/** Couche de rendu ajoutee a tous les joueurs : teinte de peau + ailes / nageoires / queue. */
+/** Couche de rendu ajoutee a tous les joueurs : teinte de peau + ailes / nageoires / oreilles / flamme dorsale. */
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	private static final Identifier EXTRAS_TEXTURE = MinePiece.id("textures/entity/race_extras.png");
@@ -23,6 +23,9 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 
 	// Teintes (ARGB) multipliees avec la peau du joueur.
 	private static final int TINT_LUNARIAN = 0xFFD9B08A;  // peau mate / halee
+	/** Petites ailes blanches du Skypiéen, grandes ailes noires du Lunarien (taille par rapport au modèle de base). */
+	private static final float SKYPIEAN_WINGS = 0.5F;
+	private static final float LUNARIAN_WINGS = 0.75F;
 
 	private final AvatarRenderer renderer;
 	private final RaceExtrasModel skypian;
@@ -36,10 +39,10 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	public RaceLayer(AvatarRenderer renderer, EntityRendererProvider.Context context) {
 		super(renderer);
 		this.renderer = renderer;
-		this.skypian = new RaceExtrasModel(context.bakeLayer(RaceModels.SKYPIEAN), true);
+		this.skypian = new RaceExtrasModel(context.bakeLayer(RaceModels.SKYPIEAN), true, SKYPIEAN_WINGS);
 		this.fishman = new minepiece.noah.client.fishman.FishmanRenderer(context);
 		this.mink = new minepiece.noah.client.mink.MinkRenderer(context);
-		this.lunarian = new RaceExtrasModel(context.bakeLayer(RaceModels.LUNARIAN), true);
+		this.lunarian = new RaceExtrasModel(context.bakeLayer(RaceModels.LUNARIAN), true, LUNARIAN_WINGS);
 		this.lunarianFlame = new RaceExtrasModel(context.bakeLayer(RaceModels.LUNARIAN_FLAME));
 	}
 
@@ -58,7 +61,9 @@ public class RaceLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 			case LUNARIAN -> {
 				tint(poseStack, nodeCollector, light, state, TINT_LUNARIAN);
 				extras(poseStack, nodeCollector, light, state, lunarian, false);
-				extras(poseStack, nodeCollector, FULL_BRIGHT, state, lunarianFlame, true);
+				if (Boolean.TRUE.equals(state.getData(RaceRenderData.FLAME_LIT))) {   // éteinte (touche H) : pas de flamme
+					extras(poseStack, nodeCollector, FULL_BRIGHT, state, lunarianFlame, true);
+				}
 			}
 			default -> { }
 		}

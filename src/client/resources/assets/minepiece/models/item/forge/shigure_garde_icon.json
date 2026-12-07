@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/shigure_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.2882, -32.9446], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.6526, -18.1008], "scale": [2.1977, 2.1977, 2.1977]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.1747, -32.5814], "scale": [3.9559, 3.9559, 3.9559]}
+  }
+}

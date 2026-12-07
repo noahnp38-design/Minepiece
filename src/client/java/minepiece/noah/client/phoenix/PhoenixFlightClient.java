@@ -1,16 +1,12 @@
 package minepiece.noah.client.phoenix;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import minepiece.noah.MinePiece;
 import minepiece.noah.ability.phoenix.PhoenixAnim;
 import minepiece.noah.ability.phoenix.PhoenixState;
 import minepiece.noah.data.ModAttachments;
 import minepiece.noah.network.PhoenixFlightPayload;
 import minepiece.noah.network.PhoenixFxPayload;
 import minepiece.noah.particle.ModParticles;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,17 +18,19 @@ import net.minecraft.world.phys.Vec3;
  * Contrôleur de vol du phénix (joueur local) : c'est le client qui déplace son joueur (comme en vanilla), le serveur
  * valide le mode, l'endurance et la vitesse (PhoenixAbilities). Pas de vol créatif : physique propre avec inertie.
  *
- * Touches (toutes modifiables dans Options > Commandes) : double appui sur Saut ou « Phénix : décoller / se poser »
- * (G) pour décoller ; Saut = monter ; S'accroupir = descendre ; Avancer = vol ; Sprint = vol rapide ; « Phénix : planer »
- * (Alt gauche, maintenir) = plané ; regarder vers le bas en avançant = piqué ; Reculer en vitesse = freinage.
+ * Aucune touche à lui : tout passe par les touches normales du jeu. Double appui sur Saut = décoller, et en vol couper
+ * le vol (comme le vol créatif ; la chute qui suit est amortie jusqu'au sol) ; Saut = monter ; S'accroupir = descendre ;
+ * Avancer = vol ; Sprint = vol rapide ; lâcher Avancer en vitesse = plané (on glisse sur sa lancée) ; regarder vers le
+ * bas en avançant = piqué ; Reculer en vitesse = freinage, puis vol sur place ; toucher le sol = atterrissage.
  * États : au sol, décollage (accroupi puis deux battements), montée, vol normal, rapide, plané (perte d'altitude
  * progressive), virages avec roulis, piqué, freinage, atterrissage.
  */
 public final class PhoenixFlightClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(MinePiece.id("phoenix"));
-	private static KeyMapping takeoffKey, glideKey;
+	/** Plané automatique : vitesse horizontale (blocs par tick) pour s'y mettre en lâchant Avancer, et pour en sortir. */
+	private static final double GLIDE_ENTER = 0.3, GLIDE_EXIT = 0.2;
 
 	private static boolean flying;      // vol local (prédit, confirmé par le serveur)
+	private static boolean gliding;     // plané automatique en cours (hystérésis entre GLIDE_ENTER et GLIDE_EXIT)
 	private static int sentMode = -1;
 	private static int sendCooldown;
 	private static int jumpTapTimer;
@@ -40,6 +38,7 @@ public final class PhoenixFlightClient {
 	private static int takeoffTicks;
 	private static int pendingTicks;    // attente de la confirmation du serveur
 	private static int groundTicks;
+	private static int cutTicks;        // vol coupé par le joueur : délai avant de relire l'état du serveur
 	// Hoo-in : chute en météore (en vol, ou après le bond depuis le sol)
 	private static boolean diving;
 	private static Vec3 diveTarget;
@@ -55,20 +54,11 @@ public final class PhoenixFlightClient {
 
 	private PhoenixFlightClient() {}
 
-	public static void init() {
-		takeoffKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.minepiece.phoenix_takeoff", InputConstants.KEY_G, CATEGORY));
-		glideKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.minepiece.phoenix_glide", InputConstants.KEY_LALT, CATEGORY));
-	}
-
-	/** Tests visuels automatisés : décollage demandé par le test, plané forcé. */
+	/** Tests visuels automatisés : décoller / couper le vol (comme un double Saut), plané forcé. */
 	public static boolean testTakeoff, testGlide;
 
 	public static boolean flying() {
 		return flying;
-	}
-
-	public static String takeoffLabel() {
-		return takeoffKey == null ? "?" : takeoffKey.getTranslatedKeyMessage().getString();
 	}
 
 	/** Roulis de la caméra (degrés), léger : jamais plus de 6°. */
@@ -128,12 +118,23 @@ public final class PhoenixFlightClient {
 
 	public static void reset() {
 		flying = false;
+		gliding = false;
+		cutTicks = 0;
+		jumpTapTimer = 0;
 		sentMode = -1;
 		diving = false;
 		cmd = null;
 		takeoffTicks = 0;
 		pendingTicks = 0;
 		roll = rollO = 0;
+	}
+
+	/** Fin du vol voulue par le joueur (double Saut, ou sol touché) : le serveur n'a pas encore suivi, on ne le relit pas tout de suite. */
+	private static void land() {
+		flying = false;
+		gliding = false;
+		cutTicks = 10;
+		send(PhoenixAnim.FLY_NONE);
 	}
 
 	private static void send(int mode) {
@@ -158,17 +159,20 @@ public final class PhoenixFlightClient {
 		Options o = mc.options;
 		boolean noScreen = mc.gui.screen() == null;
 
-		// ---- décollage : double appui sur Saut, ou touche dédiée
+		// ---- double appui sur Saut : décoller, ou en vol couper le vol (comme le vol créatif)
 		boolean jump = o.keyJump.isDown() && noScreen;
 		boolean takeoffPressed = false;
-		while (takeoffKey.consumeClick()) takeoffPressed = true;
 		if (testTakeoff) {
 			testTakeoff = false;
 			takeoffPressed = true;
 		}
 		if (jump && !jumpWasDown) {
-			if (jumpTapTimer > 0 && !flying) takeoffPressed = true;
-			jumpTapTimer = 7;
+			if (jumpTapTimer > 0) {
+				takeoffPressed = true;
+				jumpTapTimer = 0;     // un 3e appui rapide ne recompte pas : il faut un nouveau double appui
+			} else {
+				jumpTapTimer = 7;
+			}
 		}
 		jumpWasDown = jump;
 		if (jumpTapTimer > 0) jumpTapTimer--;
@@ -183,6 +187,23 @@ public final class PhoenixFlightClient {
 			roll *= 0.8F;
 			return;
 		}
+		// ---- ultime : le scénario du combo pilote le joueur (PhoenixUlt) ; ensuite le vol reprend, sur place
+		Vec3 ult = PhoenixUltClient.drive(mc, player, s);
+		if (ult != null) {
+			flying = true;
+			pendingTicks = 12;
+			takeoffTicks = 0;
+			diving = false;
+			dashing = false;
+			if (player.getAbilities().flying && !player.isCreative()) player.getAbilities().flying = false;
+			player.setDeltaMovement(ult);
+			cmd = ult;
+			player.resetFallDistance();
+			double h = Math.sqrt(ult.x * ult.x + ult.z * ult.z);
+			send(ult.y < -0.6 && -ult.y > h ? PhoenixAnim.FLY_DIVE : ult.length() > 0.45 ? PhoenixAnim.FLY_FAST : PhoenixAnim.FLY_HOVER);
+			roll *= 0.8F;
+			return;
+		}
 		if (takeoffPressed && noScreen) {
 			if (!flying) {
 				flying = true;
@@ -193,11 +214,11 @@ public final class PhoenixFlightClient {
 				player.setDeltaMovement(v.x * 0.5, 0.62, v.z * 0.5);
 				cmd = player.getDeltaMovement();
 				send(PhoenixAnim.FLY_CLIMB);
-			} else {
-				flying = false;           // se poser : on se laisse descendre (le serveur amortit la chute)
-				send(PhoenixAnim.FLY_NONE);
+			} else if (!diving) {
+				land();                   // couper le vol : on se laisse descendre (le serveur amortit la chute jusqu'au sol)
 			}
 		}
+		if (cutTicks > 0) cutTicks--;
 		// le serveur a refusé / coupé le vol
 		if (flying && !s.flying()) {
 			if (pendingTicks > 0) {
@@ -207,7 +228,7 @@ public final class PhoenixFlightClient {
 				sentMode = -1;
 			}
 		}
-		if (!flying && s.flying()) {
+		if (!flying && s.flying() && cutTicks <= 0) {
 			flying = true;            // reconnexion, état imposé par le serveur
 		}
 		if (!flying) {
@@ -251,7 +272,11 @@ public final class PhoenixFlightClient {
 		double strafe = noScreen ? (o.keyRight.isDown() ? 1 : 0) - (o.keyLeft.isDown() ? 1 : 0) : 0;
 		boolean up = jump, down = noScreen && o.keyShift.isDown();
 		boolean sprint = noScreen && o.keySprint.isDown();
-		boolean glide = (noScreen && glideKey.isDown()) || testGlide;
+		// plané automatique : Avancer lâché en vitesse, sans monter ni descendre ; on glisse sur sa lancée jusqu'à ce que la
+		// vitesse retombe (Reculer freine), puis vol sur place
+		double hSpeed = Math.sqrt(v.x * v.x + v.z * v.z);
+		gliding = !diving && takeoffTicks <= 0 && fwd == 0 && !up && !down && hSpeed > (gliding ? GLIDE_EXIT : GLIDE_ENTER);
+		boolean glide = gliding || testGlide;
 		double cruise = full ? 0.72 : 0.55, fast = full ? 1.45 : 1.05;
 		double resp = (full ? 0.075 : 0.095) * (1.0 + 0.5 * mastery);      // maniabilité (inertie)
 		int mode;
@@ -270,7 +295,7 @@ public final class PhoenixFlightClient {
 		} else if (glide || exhausted) {
 			// ---- plané : pas de poussée, perte d'altitude progressive, le regard oriente la trajectoire
 			double h = Math.sqrt(v.x * v.x + v.z * v.z);
-			h = Math.max(0.28, h * 0.996);
+			h = Math.max(exhausted || testGlide ? 0.28 : 0.0, h * 0.996);     // épuisé : plané forcé, jamais à l'arrêt
 			Vec3 dir = new Vec3(v.x, 0, v.z).lengthSqr() > 1.0E-4 ? new Vec3(v.x, 0, v.z).normalize() : fwdH;
 			dir = dir.add(fwdH.subtract(dir).scale(0.06)).normalize();
 			double sink = look.y < -0.35 ? -0.35 + look.y * 0.3 : -0.085;
@@ -307,8 +332,7 @@ public final class PhoenixFlightClient {
 		// ---- atterrissage : au sol sans monter
 		if (player.onGround() && takeoffTicks <= 0 && !up && !diving) {
 			if (++groundTicks > 2) {
-				flying = false;
-				send(PhoenixAnim.FLY_NONE);
+				land();
 				return;
 			}
 		} else {

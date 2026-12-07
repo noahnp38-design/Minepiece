@@ -1,0 +1,26 @@
+{
+  "_doc": "Santoryu : bras croisés devant le torse, sabre de bouche à l'horizontale (3-9), traversée éclair (tick 9) et coupe en X qui s'ouvre bras écartés (tick 11) derrière soi, puis fente basse.",
+  "name": "Oni Giri", "style": "santoryu", "swords": 3, "level": 1,
+  "damage": 1.3, "cooldown": 160, "stamina": 18, "range": 6, "duration": 24,
+  "moves": [{"tick": 9, "type": "dash", "distance": 6, "ticks": 2}, {"tick": 11, "type": "stop"}],
+  "hits": [{"tick": 11, "shape": "path", "width": 1.8, "coef": 1.0, "knock": 0.9, "up": 0.3}],
+  "sounds": [
+    {"tick": 3, "id": "minepiece:sword_tech.charge", "volume": 0.7, "pitch": 1.2},
+    {"tick": 9, "id": "minepiece:sword_tech.dash", "volume": 0.9, "pitch": 1.1},
+    {"tick": 10, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.1, "pitch": 1.0},
+    {"tick": 11, "id": "minepiece:sword_tech.cut", "volume": 1.0, "pitch": 1.15}
+  ],
+  "impacts": [11],
+  "fx": [
+    {"type": "compress", "tick": 4, "at": "chest", "radius": 1.4, "life": 6},
+    {"type": "dash", "from": 9, "to": 11, "count": 6},
+    {"type": "afterimage", "from": 9, "to": 11, "every": 1, "life": 10},
+    {"type": "trail", "from": 9, "to": 13, "length": 4, "width": 1.4},
+    {"type": "spirit", "tick": 10, "animal": "oni", "size": 3.2, "life": 12, "forward": -3, "height": 0.8, "drift": 0.05},
+    {"type": "cross", "tick": 11, "at": "chest", "forward": -3, "height": 0.2, "roll": 0, "angle": 38, "stagger": 0, "radius": 2.6, "from_deg": -80, "to_deg": 80, "width": 0.7, "sweep": 1, "hold": 3, "life": 11},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": -3, "height": 0.5, "roll": 0, "radius": 2.8, "from_deg": -85, "to_deg": 85, "width": 0.5, "sweep": 1, "hold": 3, "life": 11},
+    {"type": "flash", "tick": 11, "at": "chest", "forward": -3, "size": 1.4, "life": 4},
+    {"type": "shake", "tick": 11, "strength": 1.2, "ticks": 5},
+    {"type": "bolts", "tick": 11, "haki": "king", "at": "chest", "forward": -3, "count": 3}
+  ]
+}

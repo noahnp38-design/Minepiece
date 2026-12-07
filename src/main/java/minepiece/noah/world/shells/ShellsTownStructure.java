@@ -29,7 +29,7 @@ public class ShellsTownStructure extends Structure {
 		int sea = ctx.chunkGenerator().getSeaLevel();
 		ChunkPos c = ShellsTown.corner(start);
 		BoundingBox box = new BoundingBox(c.getMinBlockX(), sea - 6, c.getMinBlockZ(),
-				c.getMinBlockX() + ShellsTown.CHUNKS_X * 16 - 1, sea + 78, c.getMinBlockZ() + ShellsTown.CHUNKS_Z * 16 - 1);
+				c.getMinBlockX() + ShellsTown.CHUNKS_X * 16 - 1, sea + ShellsTown.TOP_ABOVE_SEA, c.getMinBlockZ() + ShellsTown.CHUNKS_Z * 16 - 1);
 		return Optional.of(new GenerationStub(new BlockPos(start.getMiddleBlockX(), sea, start.getMiddleBlockZ()),
 				builder -> builder.addPiece(new ShellsTownPiece(box))));
 	}

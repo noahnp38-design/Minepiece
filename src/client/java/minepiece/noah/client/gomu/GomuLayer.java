@@ -44,7 +44,8 @@ public class GomuLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		}
 		Identifier skin = state.skin.body().texturePath();
 		boolean slim = state.skin.model() == PlayerModelType.SLIM;
-		boolean passing = v.gear() == GomuAbilities.SECOND && v.action() == GomuAbilities.ACT_NONE && v.gearT() < GomuAbilities.G2_TRANSFORM;
+		// corps animé (technique, passage en Gear Second) : membres articulés à la place des membres du modèle
+		boolean passing = v.skel() != null;
 		if (passing) {
 			collector.submitModel(Gear2LimbsModel.get(slim), state, poseStack, RenderTypes.entityTranslucent(skin), light, OverlayTexture.NO_OVERLAY, -1, null,
 					state.outlineColor);

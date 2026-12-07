@@ -1,0 +1,88 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:kiribachi",
+  "mount": "back",
+  "back": {
+    "anchor": [
+      -3.0,
+      0.2,
+      3.0
+    ],
+    "down": [
+      0.62,
+      1.0,
+      0.0
+    ],
+    "edge": [
+      1.0,
+      -0.62,
+      0.0
+    ],
+    "loops": [
+      0.28,
+      0.66
+    ]
+  },
+  "styles": [
+    "ittoryu"
+  ],
+  "single_sword_only": true,
+  "draw_animation": "back",
+  "generated": {
+    "koiguchi": [
+      -0.5842,
+      6.3104,
+      8.0
+    ],
+    "axis": [
+      0.9828,
+      -0.1847,
+      0.0
+    ],
+    "edge": [
+      -0.1847,
+      -0.9828,
+      0.0
+    ],
+    "scale": 0.7425,
+    "blade_length": 32.084,
+    "hand_grip": [
+      -0.1387,
+      6.8681,
+      8.0
+    ],
+    "mouth_grip": [
+      -8.2921,
+      7.6,
+      8.0
+    ],
+    "item_model": "minepiece:item/kiribachi",
+    "kind": "back",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        6.0971,
+        -0.2217
+      ],
+      "scale": 0.7425
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        6.0971,
+        -0.2217
+      ],
+      "scale": 0.7425
+    }
+  }
+}
