@@ -24,7 +24,8 @@ import net.minecraft.world.level.Level;
 /**
  * Les PNJ de l'histoire (donneurs de quêtes) : Makino (taverne du village de départ, construite par VillageBuilder) et
  * Rika (Shells Town, posée par StoryPlaces) ; Tetsu le forgeron (forge du village de départ, boutique : Shop) ; Zeff
- * (bar du Baratie, posé par BaratieZeff : épreuve de la Jambe Noire, ZeffTrial). Un clic droit sur eux ouvre un dialogue (QuestManager.talk).
+ * (bar du Baratie, posé par BaratieZeff : épreuve de la Jambe Noire, ZeffTrial) ; Pagaya, l'artisan de Dials
+ * (étal sur les îles célestes, boutique de Dials : Shop). Un clic droit sur eux ouvre un dialogue (QuestManager.talk).
  * Leur dernière position connue est retenue (attachement du monde) pour guider le joueur (flèche du HUD).
  */
 public final class StoryNpcs {
@@ -60,6 +61,16 @@ public final class StoryNpcs {
 					.clientTrackingRange(10)
 					.build(ZEFF_KEY));
 
+	public static final String PAGAYA = "pagaya";
+	public static final ResourceKey<EntityType<?>> PAGAYA_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MinePiece.id("pagaya"));
+	/** Pagaya, l'artisan de Dials de Skypiea (étal sur une plage de chaque île céleste : DialWorldgen ; boutique : Shop). */
+	public static final EntityType<PagayaEntity> PAGAYA_TYPE = Registry.register(BuiltInRegistries.ENTITY_TYPE, PAGAYA_KEY,
+			EntityType.Builder.of(PagayaEntity::new, MobCategory.CREATURE)
+					.sized(0.6F, 1.95F)
+					.eyeHeight(1.7F)
+					.clientTrackingRange(10)
+					.build(PAGAYA_KEY));
+
 	/** Monde : dernière position connue de chaque PNJ de l'histoire. Sauvegardé. */
 	public static final AttachmentType<Map<String, BlockPos>> POSITIONS = AttachmentRegistry.<Map<String, BlockPos>>create(
 			MinePiece.id("story_npc_positions"),
@@ -71,6 +82,7 @@ public final class StoryNpcs {
 		FabricDefaultAttributeRegistry.register(RIKA_TYPE, RikaEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(FORGERON_TYPE, ForgeronEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ZEFF_TYPE, ZeffEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(PAGAYA_TYPE, PagayaEntity.createAttributes());
 		ZeffTrial.init();
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> remember(entity, level));
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> remember(entity, level));
@@ -89,6 +101,9 @@ public final class StoryNpcs {
 		}
 		if (entity instanceof ZeffEntity) {
 			return ZEFF;
+		}
+		if (entity instanceof PagayaEntity) {
+			return PAGAYA;
 		}
 		return null;
 	}

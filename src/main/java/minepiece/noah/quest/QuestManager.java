@@ -389,8 +389,8 @@ public final class QuestManager {
 			TALKS.add(new Conversation(mob.getUUID(), p.getUUID(), p.level().getGameTime() + TALK_TICKS));
 			face(mob, p);
 		}
-		if (StoryNpcs.FORGERON.equals(id)) {
-			Shop.open(p, npc);   // le forgeron : sa boutique (pas de quête à lui)
+		if (StoryNpcs.FORGERON.equals(id) || StoryNpcs.PAGAYA.equals(id)) {
+			Shop.open(p, npc);   // le forgeron, l'artisan de Dials : leur boutique (pas de quête à eux)
 			return;
 		}
 		if (StoryNpcs.ZEFF.equals(id)) {

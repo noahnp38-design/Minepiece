@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:feather",
+  "minecraft:feather"
+ ],
+ "result": {
+  "id": "minepiece:breath_dial",
+  "count": 1
+ }
+}

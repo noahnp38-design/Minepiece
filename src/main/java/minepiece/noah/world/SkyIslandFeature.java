@@ -69,6 +69,8 @@ public record SkyIslandFeature() implements Feature {
 				}
 			}
 		}
+		// Dials : coquillages célestes sur les plages et les nuages, étal de Pagaya
+		minepiece.noah.dial.DialWorldgen.decorate(level, random, island, data, col, x0, z0, y0);
 		return true;
 	}
 }

@@ -1,0 +1,14 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:white_wool",
+  "minecraft:white_wool",
+  "minecraft:snowball"
+ ],
+ "result": {
+  "id": "minepiece:milky_dial",
+  "count": 1
+ }
+}

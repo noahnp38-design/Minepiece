@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:magma_cream",
+  "minecraft:coal"
+ ],
+ "result": {
+  "id": "minepiece:heat_dial",
+  "count": 1
+ }
+}

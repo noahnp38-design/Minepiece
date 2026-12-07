@@ -1,0 +1,14 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:wind_charge",
+  "minecraft:wind_charge",
+  "minecraft:firework_rocket"
+ ],
+ "result": {
+  "id": "minepiece:jet_dial",
+  "count": 1
+ }
+}

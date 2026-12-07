@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:impact_dial",
+  "minecraft:nether_star"
+ ],
+ "result": {
+  "id": "minepiece:reject_dial",
+  "count": 1
+ }
+}

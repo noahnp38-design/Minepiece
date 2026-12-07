@@ -33,6 +33,7 @@ public class MinePiece implements ModInitializer {
 		ModEntities.init();
 		ModItems.init();
 		ModCreativeTabs.init();
+		minepiece.noah.dial.Dials.init();   // Dials de Skypiea (objets, blocs, charge, effets, butin)
 		ModSounds.init();
 		ModNetworking.init();
 		minepiece.noah.stats.StatSystem.init();

@@ -20,7 +20,8 @@
 		"FruitSwimPlayerMixin",
 		"ProjectileLogiaMixin",
 		"GomuRubberMixin",
-		"DokuImmunityMixin"
+		"DokuImmunityMixin",
+		"DialToneMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -57,6 +57,10 @@
 	"story.minepiece.shop.leave": "Partir  [Échap]",
 	"story.minepiece.shop.item.sabre_abordage": "Sabre d'abordage",
 	"story.minepiece.shop.item.sabre_abordage.lore": "Forgé par Tetsu, au village de Fuchsia.",
+	"story.minepiece.npc.pagaya": "Pagaya, artisan de Dials",
+	"story.minepiece.shop.pagaya.greet": "Bienvenue sur les plages du ciel, %1$s ! Des Dials, des coquillages qui gardent le vent, le feu, la lumière… Choisis-en un, je te montre comment il marche.",
+	"story.minepiece.shop.pagaya.thanks": "Il est à toi ! Accroupis-toi et tiens-le vers son élément pour le charger, puis appuie sur sa pointe. Bon vent, %1$s !",
+	"story.minepiece.shop.pagaya.poor": "Ah… il te manque %1$s berries. Cherche les coquillages célestes sur la plage : parfois un Dial s'y cache !",
 
 	"story.minepiece.place.fuchsia": "Village de Fuchsia",
 	"story.minepiece.place.shells_town": "Shells Town",

@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "minepiece:block/coquillage_celeste"
+  },
+  "facing=east": {
+   "model": "minepiece:block/coquillage_celeste",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "minepiece:block/coquillage_celeste",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "minepiece:block/coquillage_celeste",
+   "y": 270
+  }
+ }
+}

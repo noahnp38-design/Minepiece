@@ -1,0 +1,77 @@
+{
+ "type": "minecraft:block",
+ "pools": [
+  {
+   "rolls": 1,
+   "bonus_rolls": 0,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:dial_vide",
+     "weight": 28
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:breath_dial",
+     "weight": 24
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:lamp_dial",
+     "weight": 24
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:heat_dial",
+     "weight": 20
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:milky_dial",
+     "weight": 18
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:tone_dial",
+     "weight": 16
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:flame_dial",
+     "weight": 14
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:jet_dial",
+     "weight": 10
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:axe_dial",
+     "weight": 8
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:impact_dial",
+     "weight": 8
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:eisen_dial",
+     "weight": 3
+    },
+    {
+     "type": "minecraft:item",
+     "name": "minepiece:reject_dial",
+     "weight": 2
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "minecraft:survives_explosion"
+    }
+   ]
+  }
+ ],
+ "random_sequence": "minepiece:blocks/coquillage_celeste"
+}

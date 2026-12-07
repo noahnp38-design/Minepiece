@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import minepiece.noah.client.UiUtil;
+import minepiece.noah.dial.DialItem;
 import minepiece.noah.quest.QuestNet;
 import minepiece.noah.quest.Shop;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -24,10 +25,12 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 
 /**
- * Boutique de Tetsu, le forgeron : même cadre que les dialogues (portrait 3D, nom, réplique qui s'écrit), et au-dessus
- * la fiche de l'article : icône, nom, dégâts / vitesse / solidité lus sur l'objet lui-même, prix et bourse du joueur.
+ * Boutique d'un PNJ marchand (Tetsu le forgeron, Pagaya l'artisan de Dials) : même cadre que les dialogues (portrait
+ * 3D, nom, réplique qui s'écrit), et au-dessus la fiche de l'article : icône, nom, dégâts / vitesse / solidité lus sur
+ * l'objet lui-même (pour un Dial : comment le charger et le déclencher), prix et bourse du joueur. Plusieurs articles :
+ * une rangée d'icônes au-dessus de la fiche (clic ou flèches gauche / droite pour choisir).
  * Entrée ou « Acheter » : achat (le serveur revérifie et débite, voir Shop) ; Échap ou « Partir » : ferme.
- * Bourse trop légère : Tetsu le dit tout de suite et rien n'est envoyé.
+ * Bourse trop légère : le marchand le dit tout de suite et rien n'est envoyé.
  */
 public class ShopScreen extends Screen {
 	private static final int BOX_H = 74;
@@ -38,8 +41,11 @@ public class ShopScreen extends Screen {
 
 	private final int entityId;
 	private final String npc;
-	private final Shop.Offer offer;
-	private final ItemStack stack;
+	private final List<Shop.Offer> offers;
+	private final List<ItemStack> stacks = new ArrayList<>();
+	private int selected;
+	private Shop.Offer offer;
+	private ItemStack stack;
 	private long balance;
 	private String line;
 	private long lineStart = System.currentTimeMillis();
@@ -54,10 +60,42 @@ public class ShopScreen extends Screen {
 		super(Component.literal("Shop"));
 		this.entityId = open.entityId();
 		this.npc = open.shop();
-		this.offer = Shop.FORGERON.getFirst();
-		this.stack = this.offer.stack().get();
+		List<Shop.Offer> list = Shop.offers(this.npc);
+		this.offers = list.isEmpty() ? Shop.FORGERON : list;
+		for (Shop.Offer o : this.offers) {
+			this.stacks.add(o.stack().get());
+		}
+		select(0);
 		this.balance = open.balance();
-		say(StoryText.tr("story.minepiece.shop.greet", StoryText.player() == null ? "" : StoryText.player().getName().getString()));
+		say(StoryText.tr(key("greet"), StoryText.player() == null ? "" : StoryText.player().getName().getString()));
+	}
+
+	/** Réplique propre au marchand (story.minepiece.shop.<pnj>.<clé>) ou celle de Tetsu par défaut. */
+	private String key(String k) {
+		String own = "story.minepiece.shop." + this.npc + "." + k;
+		return StoryText.has(own) ? own : "story.minepiece.shop." + k;
+	}
+
+	private void select(int i) {
+		int n = this.offers.size();
+		this.selected = ((i % n) + n) % n;
+		this.offer = this.offers.get(this.selected);
+		this.stack = this.stacks.get(this.selected);
+		this.bought = false;
+	}
+
+	/** Lecture seule (tests) : article sélectionné. */
+	public String selectedOffer() {
+		return this.offer.id();
+	}
+
+	/** Tests : choisit un article par son identifiant. */
+	public void selectOffer(String id) {
+		for (int i = 0; i < this.offers.size(); i++) {
+			if (this.offers.get(i).id().equals(id)) {
+				select(i);
+			}
+		}
 	}
 
 	@Override
@@ -80,9 +118,9 @@ public class ShopScreen extends Screen {
 		this.balance = r.balance();
 		if (r.ok()) {
 			this.bought = true;
-			say(StoryText.tr("story.minepiece.shop.thanks", StoryText.player() == null ? "" : StoryText.player().getName().getString()));
+			say(StoryText.tr(key("thanks"), StoryText.player() == null ? "" : StoryText.player().getName().getString()));
 		} else {
-			say(StoryText.tr("story.minepiece.shop.poor", UiUtil.formatBerries(Math.max(0, this.offer.price() - this.balance))));
+			say(StoryText.tr(key("poor"), UiUtil.formatBerries(Math.max(0, this.offer.price() - this.balance))));
 		}
 	}
 
@@ -109,7 +147,7 @@ public class ShopScreen extends Screen {
 			return;
 		}
 		if (!affordable()) {
-			say(StoryText.tr("story.minepiece.shop.poor", UiUtil.formatBerries(this.offer.price() - this.balance)));
+			say(StoryText.tr(key("poor"), UiUtil.formatBerries(this.offer.price() - this.balance)));
 			return;
 		}
 		this.pending = true;
@@ -127,6 +165,10 @@ public class ShopScreen extends Screen {
 			this.skipTyping = true;
 			return true;
 		}
+		if (this.offers.size() > 1 && (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT)) {
+			select(this.selected + (key == InputConstants.KEY_LEFT ? -1 : 1));
+			return true;
+		}
 		return super.keyPressed(event);
 	}
 
@@ -136,7 +178,9 @@ public class ShopScreen extends Screen {
 			int mx = (int) event.x(), my = (int) event.y();
 			for (int[] b : this.buttons) {
 				if (UiUtil.inside(mx, my, b[0], b[1], b[2], b[3])) {
-					if (b[4] == 1) {
+					if (b[4] >= 10) {
+						select(b[4] - 10);
+					} else if (b[4] == 1) {
 						buy();
 					} else {
 						this.onClose();
@@ -234,14 +278,38 @@ public class ShopScreen extends Screen {
 		if (lore != null && !lore.lines().isEmpty()) {
 			UiUtil.fit(g, this.font, lore.lines().getFirst().getString(), tx, sy + 13, tw, 0xFFAEB4C0, false);
 		}
-		// caractéristiques lues sur l'objet
+		// caractéristiques lues sur l'objet (un Dial : comment le charger, comment le déclencher)
 		int ry = sy + 26;
-		stat(g, tx, ry, "story.minepiece.shop.damage", number(attackDamage()));
-		stat(g, tx + tw / 2, ry, "story.minepiece.shop.speed", number(attackSpeed()));
-		stat(g, tx, ry + 11, "story.minepiece.shop.durability", Integer.toString(this.stack.getMaxDamage()));
+		if (this.stack.getItem() instanceof DialItem dial) {
+			UiUtil.fit(g, this.font, StoryText.tr("dial.minepiece.absorb." + dial.type.source.name().toLowerCase(java.util.Locale.ROOT)),
+					tx, ry, tw, UiUtil.TEXT_DIM, false);
+			UiUtil.fit(g, this.font, StoryText.tr("dial.minepiece.release." + dial.type.id), tx, ry + 11, tw, UiUtil.TEXT, false);
+		} else if (this.stack.getMaxDamage() > 0) {
+			stat(g, tx, ry, "story.minepiece.shop.damage", number(attackDamage()));
+			stat(g, tx + tw / 2, ry, "story.minepiece.shop.speed", number(attackSpeed()));
+			stat(g, tx, ry + 11, "story.minepiece.shop.durability", Integer.toString(this.stack.getMaxDamage()));
+		}
 		// prix
 		String price = StoryText.tr("story.minepiece.shop.price", UiUtil.formatBerries(this.offer.price()));
 		UiUtil.fit(g, this.font, price, cx + 8, cy + ch - 15, cw - 16, GOLD, true);
+		if (this.offers.size() > 1) {
+			drawSelector(g, cx, cw, cy);
+		}
+	}
+
+	/** Rangée d'icônes des articles, au-dessus de la fiche : l'article choisi est encadré d'or. */
+	private void drawSelector(GuiGraphicsExtractor g, int cx, int cw, int cy) {
+		int n = this.offers.size(), step = 19;
+		int total = n * step - 1;
+		int x0 = cx + cw - total, y0 = cy - 22;
+		for (int i = 0; i < n; i++) {
+			int x = x0 + i * step;
+			boolean sel = i == this.selected;
+			g.fill(x, y0, x + 18, y0 + 18, sel ? 0xFFC8962C : 0xFF000000);
+			g.fill(x + 1, y0 + 1, x + 17, y0 + 17, sel ? 0xFF3A3020 : 0xFF1A1F28);
+			g.item(this.stacks.get(i), x + 1, y0 + 1);
+			this.buttons.add(new int[] {x, y0, 18, 18, 10 + i});
+		}
 	}
 
 	private void stat(GuiGraphicsExtractor g, int x, int y, String key, String value) {

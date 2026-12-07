@@ -57,6 +57,10 @@
 	"story.minepiece.shop.leave": "Leave  [Esc]",
 	"story.minepiece.shop.item.sabre_abordage": "Boarding Sabre",
 	"story.minepiece.shop.item.sabre_abordage.lore": "Forged by Tetsu in Foosha Village.",
+	"story.minepiece.npc.pagaya": "Pagaya, Dial craftsman",
+	"story.minepiece.shop.pagaya.greet": "Welcome to the beaches of the sky, %1$s! Dials are shells that keep wind, fire, light… Pick one and I'll show you how it works.",
+	"story.minepiece.shop.pagaya.thanks": "It's yours! Sneak and hold it towards its element to charge it, then press its tip. Fair winds, %1$s!",
+	"story.minepiece.shop.pagaya.poor": "Ah… you're %1$s berries short. Look for sky shells on the beach: sometimes a Dial hides inside!",
 
 	"story.minepiece.place.fuchsia": "Foosha Village",
 	"story.minepiece.place.shells_town": "Shells Town",

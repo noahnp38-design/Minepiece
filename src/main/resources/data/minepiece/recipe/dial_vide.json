@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minecraft:nautilus_shell",
+  "minecraft:white_wool",
+  "minecraft:feather"
+ ],
+ "result": {
+  "id": "minepiece:dial_vide",
+  "count": 2
+ }
+}

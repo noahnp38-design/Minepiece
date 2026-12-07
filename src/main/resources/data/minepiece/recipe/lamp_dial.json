@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:glowstone_dust",
+  "minecraft:glowstone_dust"
+ ],
+ "result": {
+  "id": "minepiece:lamp_dial",
+  "count": 1
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:note_block"
+ ],
+ "result": {
+  "id": "minepiece:tone_dial",
+  "count": 1
+ }
+}

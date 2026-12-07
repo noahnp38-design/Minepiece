@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  "minepiece:dial_vide",
+  "minecraft:iron_axe",
+  "minecraft:feather"
+ ],
+ "result": {
+  "id": "minepiece:axe_dial",
+  "count": 1
+ }
+}
