@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/funkfreed_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [20.1187, 15.9374, 0], "scale": [1.639, 1.639, 1.639]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [10.0594, 7.9687, 0], "scale": [0.8195, 0.8195, 0.8195]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [18.1069, 14.3437, 0], "scale": [1.4751, 1.4751, 1.4751]}
+  }
+}

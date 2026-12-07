@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 3, "max": 6 },
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:gunpowder", "weight": 12, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 3, "max": 9 } } },
+        { "type": "minecraft:item", "name": "minecraft:iron_nugget", "weight": 8, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 6, "max": 16 } } },
+        { "type": "minecraft:item", "name": "minecraft:fire_charge", "weight": 6, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 4 } } },
+        { "type": "minecraft:item", "name": "minecraft:arrow", "weight": 6, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 6, "max": 16 } } },
+        { "type": "minecraft:item", "name": "minecraft:iron_ingot", "weight": 5, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 4 } } },
+        { "type": "minecraft:item", "name": "minecraft:flint", "weight": 5, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } },
+        { "type": "minecraft:item", "name": "minecraft:string", "weight": 4, "modifier": { "type": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } },
+        { "type": "minecraft:item", "name": "minecraft:tnt", "weight": 1 }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": { "type": "minecraft:random_chance", "chance": 0.10 },
+      "entries": [
+        { "type": "minecraft:tag", "items": "#minepiece:annexe/pieces_forge_marine", "expand": true, "weight": 1 }
+      ]
+    }
+  ]
+}

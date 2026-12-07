@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/gryphon_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [21.6207, 23.1245, 0], "scale": [2.226, 2.226, 2.226]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [10.8103, 11.5623, 0], "scale": [1.113, 1.113, 1.113]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [19.4586, 20.8121, 0], "scale": [2.0034, 2.0034, 2.0034]}
+  }
+}

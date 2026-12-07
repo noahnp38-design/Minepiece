@@ -1,0 +1,22 @@
+{
+  "_doc": "Nitoryu : garde armée à droite (5-9), petit pas en avant et swing horizontal (10-13) : deux lames d'air superposées droit devant, rapides et perçantes (tick 11).",
+  "name": "Nigiri Hirameki", "style": "nitoryu", "swords": 2, "level": 30,
+  "damage": 1.15, "cooldown": 150, "stamina": 15, "range": 20, "duration": 22,
+  "moves": [{"tick": 9, "type": "dash", "distance": 1.5, "ticks": 2}],
+  "shots": [{"tick": 11, "kind": "crescent", "speed": 2.4, "range": 20, "size": 1.1, "coef": 1.0, "pierce": 3, "roll": 0,
+             "count": 2, "spacing": 0, "rise": 0.55, "knock": 0.6, "up": 0.1}],
+  "sounds": [
+    {"tick": 9, "id": "minepiece:sword_tech.dash", "volume": 0.6, "pitch": 1.5},
+    {"tick": 10, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.0},
+    {"tick": 11, "id": "minepiece:sword_tech.air_blade", "volume": 1.1, "pitch": 1.05}
+  ],
+  "impacts": [11],
+  "fx": [
+    {"type": "trail", "from": 9, "to": 13, "length": 3.5, "width": 1.0},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.5, "height": 0.35, "roll": 0, "radius": 2.5, "from_deg": 100, "to_deg": -90, "width": 0.5, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.5, "height": -0.2, "roll": 0, "radius": 2.5, "from_deg": 100, "to_deg": -90, "width": 0.5, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "flash", "tick": 11, "at": "chest", "forward": 1.2, "size": 0.9, "life": 3},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 11, "haki": "king", "at": "chest", "forward": 1.5, "count": 2}
+  ]
+}

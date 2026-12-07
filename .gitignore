@@ -32,6 +32,11 @@ bin/
 
 run/
 
+# python (scripts Blender)
+
+__pycache__/
+*.pyc
+
 # java
 
 hs_err_*.log

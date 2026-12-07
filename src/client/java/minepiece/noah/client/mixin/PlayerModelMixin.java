@@ -353,8 +353,8 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 
 	/**
 	 * Ushi Ushi no Mi : la tête du joueur rapetisse puis disparaît, remplacée par la tête de girafe au bout du cou (dessinés
-	 * par GiraffeFx) ; à quatre pattes (Kirin Hōdai), bras et jambes pointent vers le sol ; poses des techniques : jambe levée
-	 * puis frappée du Rankyaku « Sen », bras écartés de l'Henchikirin, équilibre sur la main droite et grand écart d'Amane Dachi.
+	 * par GiraffeFx) ; à quatre pattes (transformation en girafe), bras et jambes pointent vers le sol ; poses des techniques : tables posées
+	 * dans Blender (tools/blender/make_giraffe_attacks.py).
 	 */
 	@Unique
 	private void minepiece$giraffePose(AvatarRenderState state) {
@@ -384,60 +384,25 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 			this.rightArm.zRot += 0.08F * k4;
 			this.leftArm.zRot -= 0.08F * k4;
 		}
+		// Techniques : pose de chaque partie (tête, torse, bras, jambes) tirée des tables posées dans Blender (GiraffeMoves),
+		// mêlée à la pose du jeu sur 3 ticks au début et à la fin. Le corps entier est placé par AvatarRendererMixin.
 		float t = v.animTime();
-		if (t < 0.0F) {
+		float[][] table = t >= 0.0F ? GiraffeAnim.moves(GiraffeAnim.HYBRID, v.anim()) : null;
+		float w = table != null ? GiraffeAnim.movesWeight(v.anim(), t) : 0.0F;
+		if (w <= 0.0F) {
 			return;
 		}
-		switch (v.anim()) {
-			case GiraffeAnim.ANIM_SEN -> {
-				// la jambe droite monte très haut (élan) puis frappe vers l'avant et le bas : la lame part
-				float up = sm(0, GiraffeAnim.SEN_FIRE - 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t));
-				float stomp = sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE + 3, GiraffeAnim.SEN_TICKS, t));
-				this.rightLeg.xRot = -2.3F * up - 1.0F * stomp;
-				this.leftLeg.xRot = 0.25F * stomp;
-				this.rightArm.xRot = -0.8F * up + 0.9F * stomp;
-				this.leftArm.xRot = 0.9F * up - 0.9F * stomp;
-				this.rightArm.zRot = 0.35F * up;
-				this.leftArm.zRot = -0.35F * up;
-			}
-			case GiraffeAnim.ANIM_BIGAN -> {
-				if (k4 > 0.0F && t < GiraffeAnim.BIGAN_HODAI) {
-					// ressort comprimé : les membres tremblent
-					float shake = (float) Math.sin(t * 2.9F) * 0.06F * sm(4, 10, t);
-					this.rightArm.xRot += shake;
-					this.leftArm.xRot -= shake;
-					this.rightLeg.xRot -= shake;
-					this.leftLeg.xRot += shake;
-				}
-			}
-			case GiraffeAnim.ANIM_HENCHI -> {
-				float brace = sm(0, 5, t) * (1.0F - sm(GiraffeAnim.HENCHI_TICKS - 6, GiraffeAnim.HENCHI_TICKS, t));
-				float sway = (float) Math.sin(t * 1.55F) * 0.25F * brace;
-				this.rightArm.zRot = 1.05F * brace + sway;
-				this.leftArm.zRot = -1.05F * brace + sway;
-				this.rightArm.xRot = -0.25F * brace;
-				this.leftArm.xRot = -0.25F * brace;
-				this.rightLeg.zRot = 0.2F * brace;
-				this.leftLeg.zRot = -0.2F * brace;
-			}
-			case GiraffeAnim.ANIM_AMANE -> {
-				float kh = v.kh();
-				// main droite au sol (bras tendu « vers le haut » avant la bascule), bras gauche écarté pour l'équilibre
-				this.rightArm.xRot = this.rightArm.xRot * (1.0F - kh) - 3.1416F * kh;
-				this.rightArm.yRot *= 1.0F - kh;
-				this.rightArm.zRot *= 1.0F - kh;
-				this.leftArm.xRot *= 1.0F - kh;
-				this.leftArm.zRot = -1.35F * kh;
-				// grand écart, les deux jambes frappent au lâcher du cercle de Rankyaku
-				float kick = sm(GiraffeAnim.AMANE_RELEASE - 3, GiraffeAnim.AMANE_RELEASE, t)
-						* (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 3, GiraffeAnim.AMANE_RELEASE + 10, t));
-				float split = (0.85F + 0.45F * kick) * kh;
-				this.rightLeg.xRot = this.rightLeg.xRot * (1.0F - kh) + 0.35F * kick;
-				this.leftLeg.xRot = this.leftLeg.xRot * (1.0F - kh) - 0.35F * kick;
-				this.rightLeg.zRot = split;
-				this.leftLeg.zRot = -split;
-			}
-			default -> {}
+		float[] r = GiraffeAnim.sample(table, t, null);
+		ModelPart[] parts = {this.head, this.body, this.rightArm, this.leftArm, this.rightLeg, this.leftLeg};
+		for (int i = 0; i < parts.length; i++) {
+			ModelPart p = parts[i];
+			int o = minepiece.noah.ability.giraffe.GiraffeMoves.H_PARTS + 6 * i;
+			p.x += (r[o] - p.x) * w;
+			p.y += (r[o + 1] - p.y) * w;
+			p.z += (r[o + 2] - p.z) * w;
+			p.xRot += (r[o + 3] - p.xRot) * w;
+			p.yRot += (r[o + 4] - p.yRot) * w;
+			p.zRot += (r[o + 5] - p.zRot) * w;
 		}
 	}
 

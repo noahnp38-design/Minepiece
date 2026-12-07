@@ -52,6 +52,11 @@ public record PhoenixFxPayload(int kind, int id, double x, double y, double z, f
 	public static final int ONGLE_TRAIL = 11;
 	/** Ongle : lacération en (x, y, z), (vx, vy, vz) = direction de la ruée, a = taille, b = 1 si une créature est touchée. */
 	public static final int ONGLE_SLASH = 12;
+	/**
+	 * Ultime : début du combo du lanceur (owner). (x, y, z) = ancre (pieds de la cible), (vx, vy, vz) = départ du lanceur,
+	 * b = 1 en phénix complet, ticks = entité visée (-1 = aucune), id = graine. Le temps vient de PhoenixState.animStart.
+	 */
+	public static final int ULT = 13;
 
 	public static final Type<PhoenixFxPayload> TYPE = new Type<>(MinePiece.id("phoenix_fx"));
 

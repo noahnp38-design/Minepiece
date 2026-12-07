@@ -33,6 +33,8 @@ public record GiraffeFxPayload(int kind, double x, double y, double z, float vx,
 	public static final int DUST = 6;
 	/** Nuage de transformation en pos (a = taille). */
 	public static final int POOF = 7;
+	/** Amane Dachi : la grande lame envoyée droit devant (pos = départ, v = direction, a = demi-largeur, b = portée). */
+	public static final int AMANE_BLADE = 8;
 
 	public static final Type<GiraffeFxPayload> TYPE = new Type<>(MinePiece.id("giraffe_fx"));
 

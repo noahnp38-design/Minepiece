@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/cloud_sword_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.9644, -3.4514, 0], "scale": [0.6217, 0.6217, 0.6217]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.4822, -1.7257, 0], "scale": [0.3109, 0.3109, 0.3109]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.668, -3.1063, 0], "scale": [0.5596, 0.5596, 0.5596]}
+  }
+}

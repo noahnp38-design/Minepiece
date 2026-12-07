@@ -1,0 +1,33 @@
+{
+  "_doc": "Ittoryu ULTIME (cinématique) : corps de profil très bas, concentration, dégainage éclair sur 12 blocs (tick 27), coupe géante, longue pause, rengainage lent ; la coupe apparaît au claquement (tick 58).",
+  "name": "Shi Shishi Sonson", "style": "ittoryu", "swords": 1, "level": 90,
+  "damage": 4.5, "cooldown": 600, "stamina": 45, "range": 12, "duration": 60,
+  "iai": true, "ends_sheathed": true, "iai_from": 6, "cutscene": "shi_shishi_sonson",
+  "moves": [{"tick": 27, "type": "dash", "distance": 12, "ticks": 3}, {"tick": 30, "type": "stop"}],
+  "hits": [{"tick": 29, "shape": "path", "width": 2.2, "coef": 1.0, "delay": 29, "knock": 1.4, "up": 0.5}],
+  "sounds": [
+    {"tick": 12, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.75},
+    {"tick": 27, "id": "minepiece:sword_tech.draw", "volume": 1.2, "pitch": 0.95},
+    {"tick": 28, "id": "minepiece:sword_tech.ultimate", "volume": 1.4, "pitch": 1.0},
+    {"tick": 58, "id": "minepiece:sword_tech.sheathe", "volume": 1.2, "pitch": 0.9},
+    {"tick": 58, "id": "minepiece:sword_tech.cut", "volume": 1.4, "pitch": 0.8}
+  ],
+  "impacts": [29, 58],
+  "fx": [
+    {"type": "ring", "tick": 10, "radius": 2.5, "wall": 0.4, "life": 18, "style": "wind"},
+    {"type": "compress", "tick": 12, "repeat": 2, "every": 7, "at": "chest", "radius": 2.2, "life": 12},
+    {"type": "dust", "tick": 26, "radius": 1.6, "count": 18, "speed": 0.25},
+    {"type": "dash", "from": 27, "to": 30, "count": 10},
+    {"type": "afterimage", "from": 27, "to": 30, "every": 1, "life": 14},
+    {"type": "trail", "from": 27, "to": 32, "length": 6, "width": 2.0},
+    {"type": "spirit", "tick": 28, "animal": "lion", "size": 5.5, "life": 22, "forward": -4, "height": 1.0, "drift": 0.1},
+    {"type": "slash", "tick": 29, "at": "chest", "forward": -4, "height": -0.1, "roll": 0, "radius": 7, "from_deg": -60, "to_deg": 70, "width": 1.6, "sweep": 1, "hold": 6, "life": 18},
+    {"type": "flash", "tick": 29, "at": "chest", "size": 3, "life": 5},
+    {"type": "impact_frame", "tick": 29, "strength": 0.9, "lines": true},
+    {"type": "shake", "tick": 29, "strength": 2.0, "ticks": 6},
+    {"type": "bolts", "tick": 29, "haki": "king", "at": "chest", "count": 6, "length": 3.5},
+    {"type": "flash", "tick": 58, "at": "chest", "size": 2.0, "life": 5},
+    {"type": "impact_frame", "tick": 58, "strength": 0.8, "lines": true},
+    {"type": "shake", "tick": 58, "strength": 2.5, "ticks": 8}
+  ]
+}

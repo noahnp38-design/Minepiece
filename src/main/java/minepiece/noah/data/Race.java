@@ -4,20 +4,21 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 
 /**
- * Les races jouables. Les textes bonus / malus ne servent qu'à l'affichage (écran de choix) :
- * les vraies valeurs sont dans RaceEffects (attributs) et RacePowers (vol, planeur, souffle...).
+ * Les races jouables. Les textes bonus / malus ne servent qu'à l'affichage :
+ * les vraies valeurs sont dans RaceEffects (attributs et multiplicateurs) et RacePowers (souffle, flamme, étincelles).
+ * Aucune race ne vole : les ailes des Skypiéens et des Lunariens sont animées mais ne portent pas.
  */
 public enum Race {
-	HUMAN("Humain", "Race équilibrée, sans bonus ni malus. La référence.",
-			"Aucun", "Aucun"),
-	SKYPIEAN("Skypiéen", "Peuple du ciel : ses ailes lui permettent de voler et de planer.",
-			"Vol libre (double saut) + planeur", "Vol à endurance limitée"),
-	FISHMAN("Homme-Poisson", "Maître des océans, chez lui sous l'eau.",
-			"Respire sous l'eau sans limite, nage très vite", "Aucun"),
-	MINK("Mink", "Agilité et réflexes hors du commun.",
-			"Vitesse +20 % sur terre", "Aucun"),
-	LUNARIAN("Lunarien", "Peau mate, ailes noires et queue enflammée. Résistant et capable de voler.",
-			"Vol libre (ailes), dégâts reçus -30 %", "Vol à endurance limitée");
+	HUMAN("Humain", "Race polyvalente, intéressante pour la progression.",
+			"Endurance +10 %, maîtrise +5 %", "Aucun"),
+	SKYPIEAN("Skypiéen", "Peuple du ciel aux petites ailes blanches, spécialiste des déplacements aériens et de l'exploration.",
+			"Dégâts de chute -50 %, contrôle en l'air +15 %", "Ne vole pas"),
+	FISHMAN("Homme-Poisson", "Venu des profondeurs, idéal pour l'exploration maritime.",
+			"Respire sous l'eau sans limite, nage +25 %", "Aucun"),
+	MINK("Mink", "Race spécialisée dans l'agilité.",
+			"Vitesse +8 % sur terre, saut +10 %", "Aucun"),
+	LUNARIAN("Lunarien", "Ailes noires et flamme dans le dos : alterne entre défense et mobilité.",
+			"Flamme allumée : dégâts -8 % ; éteinte : vitesse +8 %", "Un seul des deux bonus à la fois");
 
 	/**
 	 * Lecture / écriture de la race dans les données du joueur.
@@ -49,19 +50,14 @@ public enum Race {
 
 	public String displayName() { return displayName; }
 	public String description() { return description; }
-	/** Texte court des bonus (écran de choix). */
+	/** Texte court des bonus. */
 	public String bonus() { return bonus; }
-	/** Texte court des malus (écran de choix). */
+	/** Texte court des malus. */
 	public String malus() { return malus; }
 
-	/** Vrai si la race a des ailes et peut voler (Skypiéen, Lunarien). Utilisé par le serveur ET le client. */
-	public boolean canFly() {
+	/** Vrai si la race a des ailes (Skypiéen, Lunarien) : purement visuelles, elles ne permettent pas de voler. */
+	public boolean hasWings() {
 		return this == SKYPIEAN || this == LUNARIAN;
-	}
-
-	/** Vrai si la race peut planer (maintenir Espace en tombant) : les races qui volent, quand leur endurance est vide. */
-	public boolean canGlide() {
-		return canFly();
 	}
 
 	public static Race byId(int id) {

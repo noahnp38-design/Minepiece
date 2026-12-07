@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/cloud_sword_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.0081, 17.6777, 0], "scale": [1.492, 1.492, 1.492]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.504, 8.8388, 0], "scale": [0.746, 0.746, 0.746]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.3073, 15.9099, 0], "scale": [1.3428, 1.3428, 1.3428]}
+  }
+}

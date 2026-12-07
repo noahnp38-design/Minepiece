@@ -1,0 +1,13 @@
+{
+  "values": [
+    { "id": "minepiece:manche_marine", "required": false },
+    { "id": "minepiece:garde_marine", "required": false },
+    { "id": "minepiece:lame_marine", "required": false },
+    { "id": "minepiece:manche_sabre_marine", "required": false },
+    { "id": "minepiece:garde_sabre_marine", "required": false },
+    { "id": "minepiece:lame_sabre_marine", "required": false },
+    { "id": "minepiece:manche_shigure", "required": false },
+    { "id": "minepiece:garde_shigure", "required": false },
+    { "id": "minepiece:lame_shigure", "required": false }
+  ]
+}

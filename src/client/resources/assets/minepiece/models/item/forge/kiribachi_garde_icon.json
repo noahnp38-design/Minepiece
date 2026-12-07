@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/kiribachi_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -12.7631, -35.8278], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -12.7631, -35.8278], "scale": [4, 4, 4]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -12.7631, -35.8278], "scale": [4, 4, 4]}
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:gryphon",
+  "mount": "hip",
+  "belt": {
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch": 0.0,
+    "yaw": 0.0,
+    "roll": 0.0
+  },
+  "styles": [
+    "ittoryu",
+    "nitoryu",
+    "santoryu"
+  ],
+  "single_sword_only": false,
+  "draw_animation": "katana",
+  "generated": {
+    "koiguchi": [
+      -4.9007,
+      7.5795,
+      8.0
+    ],
+    "axis": [
+      0.9999,
+      0.0136,
+      0.0
+    ],
+    "edge": [
+      0.0136,
+      -0.9999,
+      0.0
+    ],
+    "scale": 0.55,
+    "blade_length": 35.163,
+    "scabbard_length": 35.463,
+    "hand_grip": [
+      -5.4407,
+      6.4719,
+      8.0
+    ],
+    "mouth_grip": [
+      -9.9694,
+      5.8101,
+      8.0
+    ],
+    "attach": [
+      -3.2549,
+      6.2379,
+      8.0
+    ],
+    "scabbard_model": "minepiece:models/sword/gryphon_scabbard.quads",
+    "scabbard_texture": "minepiece:textures/entity/sword/gryphon_scabbard.png",
+    "item_model": "minepiece:item/gryphon",
+    "kind": "saber",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        7.426,
+        -0.456
+      ],
+      "scale": 0.55
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        7.426,
+        -0.456
+      ],
+      "scale": 0.55
+    }
+  }
+}

@@ -58,6 +58,15 @@ public final class ModNetworking {
 		// Le serveur vérifie tout (objet en main, fruit, recharge...).
 		ServerPlayNetworking.registerGlobalReceiver(UseAbilityPayload.TYPE, (payload, context) -> {
 			int slot = payload.slot();
+			if (minepiece.noah.ability.galaxy.GalaxyStyle.key(context.player(), slot, payload.pressed())) {
+				return;   // Galaxy Style : page du style (touche R), W X C V = numéros 50..53
+			}
+			if (minepiece.noah.ability.blackleg.BlackLegStyle.key(context.player(), slot, payload.pressed())) {
+				return;   // Jambe Noire : page du style (touche R), W X C V = numéros 60..63, garde 64 / 65
+			}
+			if (minepiece.noah.sword.SwordTechniques.key(context.player(), slot == GiraffeAbilities.SLOT_CYCLE ? 3 : slot, payload.pressed())) {
+				return;   // épéiste : sabres équipés sortis (ou rangés sans fruit), W X C V = techniques de sabre
+			}
 			DevilFruit heldFruit = context.player().getAttached(ModAttachments.FRUIT);
 			// Même schéma pour TOUS les fruits : W / X / C / V = techniques 1 à 4, B = transformation des Zoan,
 			// R = page 2 (fruits à plus de 4 techniques, page gérée côté client) ou changement de kit (Soru).
@@ -90,6 +99,9 @@ public final class ModNetworking {
 					} else if (heldFruit == DevilFruit.GOMU_GOMU_NO_MI) {
 						// Gomu Gomu no Mi : B = Gear suivant (base -> Second -> Third -> Fourth -> base)
 						minepiece.noah.ability.gomu.GomuAbilities.cycleGear(context.player());
+					} else if (heldFruit == DevilFruit.NEKO_NEKO_NO_MI) {
+						// Neko Neko no Mi, modèle Léopard : humain -> hybride -> léopard -> humain
+						minepiece.noah.ability.neko.NekoAbilities.requestForm(context.player());
 					} else {
 						GiraffeAbilities.requestForm(context.player(), heldFruit != DevilFruit.USHI_USHI_NO_MI);
 					}

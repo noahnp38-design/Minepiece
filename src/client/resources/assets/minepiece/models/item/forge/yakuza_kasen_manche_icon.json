@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/yakuza_kasen_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.1419, 17.7754, 0], "scale": [1.5737, 1.5737, 1.5737]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.571, 8.8877, 0], "scale": [0.7869, 0.7869, 0.7869]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.4277, 15.9978, 0], "scale": [1.4164, 1.4164, 1.4164]}
+  }
+}

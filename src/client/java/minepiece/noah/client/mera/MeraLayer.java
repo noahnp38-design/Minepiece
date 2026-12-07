@@ -66,7 +66,7 @@ public class MeraLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 		int fr = 0;   // graine fixe : les mèches 3D s'animent avec time
 		int white = MeraToon.argb(1.0F, 0xFFFFFF);
 		// flammes toon (mêmes aplats que les attaques) : deux plans croisés le long de chaque axe
-		col.submitCustomGeometry(ps, MeraToon.solid(), (pose, vc) -> {
+		col.submitCustomGeometry(ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(MeraToon.FLAME_FLIP), (pose, vc) -> {
 			// le haut du monde dans le repère du bras : les mèches se courbent vers le ciel
 			Vector3f liftL = new org.joml.Matrix3f(pose.normal()).transpose().transform(new Vector3f(0, 1, 0)).normalize();
 			if (finger > 0.01F) {
@@ -115,14 +115,18 @@ public class MeraLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 			}
 		});
 		if (fist > 0.25F) {
-			// le bras DEVIENT feu : manchon cel opaque cerné qui recouvre tout le bras (épaule -> poing), plus une boule au poing
+			// le bras DEVIENT feu : manchon de feu (maillage de Blender + texture de feu qui défile vers l'épaule) qui
+			// recouvre tout le bras, plus une boule de feu au poing
 			float k = Math.min(1.0F, fist);
 			float sx = 0.158F * (0.85F + 0.15F * k), sy = 0.43F * (0.9F + 0.1F * k);
 			float r = 0.15F * fist * Math.max(scale, 0.8F);
 			Vector3f sleeve = new Vector3f(x, 0.27F, 0.0F);
-			col.submitCustomGeometry(ps, MeraToon.solid(), (pose, vc) -> {
-				MeraToon.blob(vc, pose, sleeve, sx, sy, sx, null, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, 0.008F, time * 2.0F, 0.14F, 12, 10);
-				MeraToon.blob(vc, pose, hand, r, r, r, null, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, r * 0.05F, time * 2.0F, 0.12F, 10, 7);
+			MeraMesh ball = MeraMesh.get("sun");
+			col.submitCustomGeometry(ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(MeraMesh.FIRE_SCROLL), (pose, vc) -> {
+				ball.drawFire(vc, pose, sleeve, null, sx * 1.05F, sy * 1.02F, sx * 1.05F, time * 0.01F, time * 0.06F, 1.0F, 1.0F,
+						MeraToon.argb(0.95F, 0xFFFFFF), MeraToon.argb(0.25F, 0xFFC080));
+				ball.drawFire(vc, pose, hand, null, r, r, r, time * 0.02F, time * 0.08F, 1.0F, 1.0F, MeraToon.argb(1.0F, 0xFFFFFF),
+						MeraToon.argb(0.3F, 0xFFC080));
 			});
 		}
 		ps.popPose();

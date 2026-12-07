@@ -1,0 +1,27 @@
+{
+  "_doc": "Nitoryu : sabres levés ensemble au-dessus de la tête (6-11), abattus d'un coup (12-14) : frappe descendante lourde qui fend le sol devant (tick 14) ; ours démon.",
+  "name": "Nigiri Maguma", "style": "nitoryu", "swords": 2, "level": 46,
+  "damage": 1.3, "cooldown": 220, "stamina": 22, "range": 4.5, "duration": 26,
+  "moves": [{"tick": 12, "type": "dash", "distance": 1.0, "ticks": 2}],
+  "hits": [{"tick": 14, "shape": "cone", "range": 4.5, "angle": 45, "height": 3, "coef": 1.4, "knock": 1.0, "up": 0.5},
+           {"tick": 14, "shape": "sphere", "range": 2.5, "offset": 2.5, "height": 2, "coef": 0.5, "knock": 0.6, "up": 0.6}],
+  "sounds": [
+    {"tick": 8, "id": "minepiece:sword_tech.growl", "volume": 0.9, "pitch": 0.7},
+    {"tick": 13, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.2, "pitch": 0.85},
+    {"tick": 14, "id": "minepiece:sword_tech.ground_split", "volume": 1.3, "pitch": 0.9}
+  ],
+  "impacts": [14],
+  "fx": [
+    {"type": "spirit", "tick": 8, "animal": "bear", "size": 4.2, "life": 14, "forward": 1.2, "height": 1.0, "drift": 0.06},
+    {"type": "trail", "from": 11, "to": 15, "length": 4, "width": 1.4},
+    {"type": "slash", "tick": 13, "at": "chest", "forward": 0.9, "side": 0.4, "height": 0.4, "roll": -90, "radius": 2.6, "from_deg": -80, "to_deg": 85, "width": 0.7, "sweep": 1, "hold": 3, "life": 10},
+    {"type": "slash", "tick": 13, "at": "chest", "forward": 0.9, "side": -0.4, "height": 0.4, "roll": -90, "radius": 2.6, "from_deg": -80, "to_deg": 85, "width": 0.7, "sweep": 1, "hold": 3, "life": 10},
+    {"type": "fissure", "tick": 14, "forward": 1.2, "length": 5, "width": 1.0, "grow": 4, "life": 60},
+    {"type": "debris", "tick": 14, "forward": 2.4, "radius": 1.4, "count": 16, "speed": 0.22},
+    {"type": "dust", "tick": 14, "forward": 2.4, "radius": 2.0, "count": 18, "speed": 0.18},
+    {"type": "ring", "tick": 14, "forward": 2.4, "radius": 3.2, "wall": 0.9, "life": 14},
+    {"type": "shake", "tick": 14, "strength": 2.0, "ticks": 7},
+    {"type": "impact_frame", "tick": 14, "strength": 0.55, "lines": true},
+    {"type": "bolts", "tick": 14, "haki": "king", "forward": 2.4, "height": 0.5, "count": 4, "length": 3}
+  ]
+}

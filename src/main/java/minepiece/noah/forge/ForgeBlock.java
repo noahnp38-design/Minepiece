@@ -23,16 +23,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Forge à sabre : se pose comme une enclume (orientée selon le joueur) ; clic droit : ouvre la fenêtre de forge
- * ({@link ForgeMenu}). Modèle : blockstates/forge_de_sabre.json (enclume sur un billot, katana posé dessus).
+ * ({@link ForgeMenu}). Modèle : blockstates/forge_de_sabre.json (enclume de forgeron sur un billot cerclé, marteau et katana posés dessus).
  */
 public class ForgeBlock extends HorizontalDirectionalBlock {
 	private static final Component TITLE = Component.translatable("container.minepiece.forge_de_sabre");
 
-	/** Enclume le long de x (FACING nord / sud) : billot, pied, table. */
-	private static final VoxelShape SHAPE_X = Shapes.or(Block.box(2, 0, 2, 14, 5, 14), Block.box(4, 5, 5, 12, 9, 11),
-			Block.box(0, 9, 3, 16, 15, 13));
-	private static final VoxelShape SHAPE_Z = Shapes.or(Block.box(2, 0, 2, 14, 5, 14), Block.box(5, 5, 4, 11, 9, 12),
-			Block.box(3, 9, 0, 13, 15, 16));
+	/** Enclume le long de x (FACING nord / sud) : billot, pied, taille, table (modèle : tools/blender/make_forge_block.py). */
+	private static final VoxelShape SHAPE_X = Shapes.or(Block.box(2, 0, 2, 14, 5.5, 14), Block.box(3, 5.5, 4, 13, 7.5, 12),
+			Block.box(5, 7.5, 5.5, 11, 10, 10.5), Block.box(0, 10, 4, 16, 14, 12));
+	private static final VoxelShape SHAPE_Z = Shapes.or(Block.box(2, 0, 2, 14, 5.5, 14), Block.box(4, 5.5, 3, 12, 7.5, 13),
+			Block.box(5.5, 7.5, 5, 10.5, 10, 11), Block.box(4, 10, 0, 12, 14, 16));
 
 	public ForgeBlock(Properties props) {
 		super(props);

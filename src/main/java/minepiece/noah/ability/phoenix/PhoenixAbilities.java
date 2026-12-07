@@ -49,8 +49,8 @@ import net.minecraft.world.phys.Vec3;
  * endurance (dépend du mode de vol et de la maîtrise), eau, malédiction, vitesse maximale. L'anti-« vol interdit » de
  * Minecraft est neutralisé uniquement pendant un vol validé (PhoenixKickMixin).
  *
- * TECHNIQUES : 1 Blue Bird, 2 Hoo-in (chute en météore bleu, depuis le sol ou en vol), 3 Tempête du Phénix, 4 Ongle (ruée
- * serre tendue puis lacération ; touche V comme les autres fruits à 4 techniques) (voir PhoenixAttacks). FORMES : B = forme
+ * TECHNIQUES : 1 Blue Bird, 2 Hoo-in (chute en météore bleu, depuis le sol ou en vol), 3 Tempête du Phénix, 4 ULTIME (combo
+ * en cinématique, différent en hybride et en phénix ; touche V comme les autres fruits à 4 techniques) (voir PhoenixAttacks). FORMES : B = forme
  * suivante (humain -> hybride -> phénix -> humain). PASSIF : régénération (PhoenixRegen). Réglages :
  * config/minepiece-phoenix.json (PhoenixConfig).
  */
@@ -77,6 +77,8 @@ public final class PhoenixAbilities {
 		Vec3 last;
 		int lastSent = -1;
 		int safeFall;
+		/** Vol coupé en plein ciel (double Saut) : chute amortie jusqu'au sol, quelle que soit la hauteur. */
+		boolean cushion;
 	}
 
 	private PhoenixAbilities() {}
@@ -309,6 +311,21 @@ public final class PhoenixAbilities {
 		return FLIGHT.computeIfAbsent(player.getUUID(), id -> new Flight());
 	}
 
+	/**
+	 * Ultime : le lanceur vole pendant tout le combo (poses de vol ; ni atterrissage ni contrôle de vitesse : c'est le
+	 * scénario qui le déplace, cf. tickFlight).
+	 */
+	static void ultFlight(ServerPlayer player, long now) {
+		PhoenixState s = state(player);
+		if (!s.flying()) {
+			Flight f = flight(player);
+			f.last = player.position();
+			f.speedStrikes = 0;
+			set(player, s.withFlight(PhoenixAnim.FLY_FAST, now));
+			applySlow(player, false);
+		}
+	}
+
 	public static double maxStamina(ServerPlayer player) {
 		PhoenixConfig c = PhoenixConfig.get();
 		return c.staminaBase * (1.0 + c.staminaMasteryBonus * mastery(player));
@@ -324,7 +341,9 @@ public final class PhoenixAbilities {
 		if (mode == PhoenixAnim.FLY_NONE) {
 			if (s.flying()) {
 				set(player, s.withFlight(PhoenixAnim.FLY_NONE, now));
-				flight(player).safeFall = 20;
+				Flight f = flight(player);
+				f.safeFall = 20;
+				f.cushion = !player.onGround();
 			}
 			return;
 		}
@@ -394,10 +413,11 @@ public final class PhoenixAbilities {
 				return;
 			}
 			double drain = cost(s.flight()) * (1.0 - c.costMasteryReduction * mastery(player));
-			if (s.anim() == PhoenixAnim.ANIM_HOOIN_AIR) {
+			if (s.anim() == PhoenixAnim.ANIM_HOOIN_AIR || PhoenixAttacks.inUlt(player)) {
 				drain = 0.0;
 			}
-			f.stamina = Math.max(0.0, f.stamina - drain + (s.flight() == PhoenixAnim.FLY_GLIDE ? c.staminaRegenGlide : 0.0));
+			f.stamina = Math.max(0.0, f.stamina - drain + (s.flight() == PhoenixAnim.FLY_GLIDE
+					? c.staminaRegenGlide * minepiece.noah.data.RaceEffects.staminaRegen(player) : 0.0));   // Humain : +10 %
 			if (f.stamina <= 0.0 && !f.exhausted) {
 				f.exhausted = true;
 				player.sendSystemMessage(Component.literal("§cÉpuisé : tu ne peux plus que planer."), true);
@@ -407,7 +427,7 @@ public final class PhoenixAbilities {
 			}
 			player.resetFallDistance();
 			// au sol depuis un moment : atterrissage
-			if (player.onGround() && now - s.flightStart() > 12) {
+			if (player.onGround() && now - s.flightStart() > 12 && !PhoenixAttacks.inUlt(player)) {
 				if (++f.groundTicks > 3) {
 					set(player, state(player).withFlight(PhoenixAnim.FLY_NONE, now));
 					f.safeFall = 10;
@@ -417,7 +437,7 @@ public final class PhoenixAbilities {
 			}
 			// contrôle de vitesse (anti-triche simple) : au-delà de la vitesse maximale du vol, avec une marge
 			Vec3 pos = player.position();
-			if (f.last != null) {
+			if (f.last != null && !PhoenixAttacks.inUlt(player)) {
 				double d = pos.distanceTo(f.last);
 				double limit = c.maxFlightSpeed * 1.35 + 0.4;
 				if (d > limit && d < 64.0) {
@@ -435,10 +455,14 @@ public final class PhoenixAbilities {
 			f.last = null;
 			f.groundTicks = 0;
 			if (player.onGround()) {
-				f.stamina = Math.min(max, f.stamina + c.staminaRegenGround);
+				f.stamina = Math.min(max, f.stamina + c.staminaRegenGround * minepiece.noah.data.RaceEffects.staminaRegen(player));   // Humain : +10 %
 			}
 			if (f.exhausted && f.stamina >= max * 0.25) {
 				f.exhausted = false;
+			}
+			if (f.cushion) {
+				player.resetFallDistance();
+				if (player.onGround() || player.isInWater() || player.isInLava() || !player.isAlive()) f.cushion = false;
 			}
 		}
 		if (f.safeFall > 0) {
@@ -470,21 +494,30 @@ public final class PhoenixAbilities {
 			case 0 -> PhoenixAttacks.blueBird(player, level, form);
 			case 1 -> PhoenixAttacks.hooin(player, level, form, s.flying());
 			case 2 -> PhoenixAttacks.storm(player, level, form);
-			case 3 -> PhoenixAttacks.ongle(player, level, form);
+			case 3 -> PhoenixAttacks.ult(player, level, form);
 			default -> false;
 		};
 		if (ok) {
-			PhoenixConfig c = PhoenixConfig.get();
-			int base = switch (slot) {
-				case 0 -> c.blueBirdCooldown;
-				case 1 -> c.hooinCooldown;
-				case 3 -> c.ongleCooldown;
-				default -> c.stormCooldown + (form == PhoenixAnim.PHOENIX ? 60 : 0);
-			};
-			int cd = (int) Math.round(base * (1.0 - c.masteryCooldownReduction * mastery(player)));
-			FruitAbilities.startCooldown(player, slot, Math.max(1, cd));
+			FruitAbilities.startCooldown(player, slot, cooldownTicks(slot, form == PhoenixAnim.PHOENIX, mastery(player)));
 		}
 		return ok;
+	}
+
+	/**
+	 * Recharge (ticks) de la technique n° slot. Source unique : la recharge réellement lancée (cast) et la fiche du profil
+	 * (onglet Fruit, maîtrise 0 et forme hybride) lisent toutes deux cette méthode.
+	 * @param phoenixForm forme Phénix complète (la Tempête y recharge 3 s de plus)
+	 * @param mastery     maîtrise de 0 à 1 (réduit la recharge de masteryCooldownReduction au maximum)
+	 */
+	public static int cooldownTicks(int slot, boolean phoenixForm, double mastery) {
+		PhoenixConfig c = PhoenixConfig.get();
+		int base = switch (slot) {
+			case 0 -> c.blueBirdCooldown;
+			case 1 -> c.hooinCooldown;
+			case 3 -> c.ultCooldown;
+			default -> c.stormCooldown + (phoenixForm ? 60 : 0);
+		};
+		return Math.max(1, (int) Math.round(base * (1.0 - c.masteryCooldownReduction * mastery)));
 	}
 
 	/** Toutes les techniques du phénix lancent elles-mêmes leur recharge. */

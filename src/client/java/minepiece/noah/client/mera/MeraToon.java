@@ -29,6 +29,9 @@ import org.joml.Vector3f;
  */
 public final class MeraToon {
 	public static final Identifier ATLAS = MinePiece.id("textures/fx/mera/toon.png");
+	/** Planches d'animation simulées dans Blender (tools/blender/make_mera_fire.py). */
+	public static final Identifier FLAME_FLIP = MinePiece.id("textures/fx/mera/flame_flip.png");
+	public static final Identifier EXPLOSION_FLIP = MinePiece.id("textures/fx/mera/explosion_flip.png");
 	public static final int FULL_BRIGHT = 0xF000F0;
 	private static final float S = 1.0F / 2048.0F;
 
@@ -171,6 +174,9 @@ public final class MeraToon {
 		private final List<Item> items = new ArrayList<>();
 		private final List<Glow> glows = new ArrayList<>();
 		private final List<Strand> strands = new ArrayList<>();
+		/** Flammes et explosions simulées dans Blender (une planche par texture). */
+		private final List<Item> flameFlips = new ArrayList<>();
+		private final List<Item> explosionFlips = new ArrayList<>();
 		/** Temps (ticks, avec la fraction) : animation des mèches. */
 		public float time;
 		/** Distance sous laquelle tout s'efface (lanceur au cœur de son propre effet). */
@@ -216,18 +222,73 @@ public final class MeraToon {
 			}
 			h *= k;
 			w *= k;
-			// flamme en MÈCHE 3D (comme les flammes du soleil Prometheus du Soru) : tube opaque qui ondule, s'effile et
-			// rougit vers la pointe, cerné de rouge-brun ; une flamme qui s'éteint rapetisse (le rendu opaque ne s'estompe pas)
+			// flamme SIMULÉE dans Blender (Mantaflow, tools/blender/make_mera_fire.py) : planche de 32 images de 128 x 256
+			// qui brûle en boucle, posée sur l'axe (base -> pointe) et tournée vers la caméra autour de cet axe
 			float a = (argb >>> 24) / 255.0F;
-			float fadeK = (float) Math.pow(a, 0.7F);
-			h *= fadeK;
-			w *= fadeK;
-			if (h <= 0.03F) {
+			if (a <= 0.02F) {
 				return;
 			}
-			Vector3f b = new Vector3f(base);
-			boolean lod = b.length() > 40.0F;
-			strands.add(new Strand(b, ax, h, w * 0.34F, argb & 0xFFFFFF, frame * 7 + (flip ? 3 : 0), dark, lod));
+			int seed = frame * 7 + (flip ? 3 : 0);
+			// fondu enchaîné entre deux images de la planche (sinon l'animation saute d'image en image)
+			float ft = time * 0.9F + seed;
+			int fa = Math.floorMod((int) Math.floor(ft), 32), fb = (fa + 1) % 32;
+			float fk = ft - (float) Math.floor(ft);
+			// la flamme naît (fondu) vers 14 % du bas de l'image : la planche descend d'autant
+			float H = h * 1.15F;
+			Vector3f b0c = new Vector3f(ax).mul(-H * 0.14F).add(base);
+			Vector3f mid = new Vector3f(ax).mul(H * 0.5F).add(b0c);
+			Vector3f side = new Vector3f(ax).cross(mid);
+			if (side.lengthSquared() < 1.0E-8F) {
+				side = new Vector3f(ax).cross(new Vector3f(0, 0, 1));
+			}
+			side.normalize().mul(H * 0.25F);
+			Vector3f q0 = new Vector3f(b0c).sub(side), q1 = new Vector3f(b0c).add(side);
+			Vector3f top = new Vector3f(ax).mul(H).add(b0c);
+			Vector3f q2 = new Vector3f(top).add(side), q3 = new Vector3f(top).sub(side);
+			int rgb = dark ? mulRgb(argb, 0xFFB89A) & 0xFFFFFF : argb & 0xFFFFFF;
+			int ca = argb(a * Math.min(1.0F, (1.0F - fk) * 1.4F), rgb), cb = argb(a * Math.min(1.0F, fk * 1.4F), rgb);
+			float[] ua = cellUV(fa, flip), ub = cellUV(fb, flip);
+			flameFlips.add(new Item(mid.length(), (pose, vc) -> {
+				quad(vc, pose, q0, q1, q2, q3, ca, ua[0], ua[3], ua[2], ua[3], ua[2], ua[1], ua[0], ua[1]);
+				quad(vc, pose, q0, q1, q2, q3, cb, ub[0], ub[3], ub[2], ub[3], ub[2], ub[1], ub[0], ub[1]);
+			}));
+		}
+
+		/** Case de la planche flame_flip (8 x 4) : {u0, v0, u1, v1}, miroir si flip. */
+		private static float[] cellUV(int fr, boolean flip) {
+			float u0 = (fr % 8) / 8.0F, u1 = u0 + 0.125F, v0 = (fr / 8) / 4.0F;
+			return flip ? new float[] {u1, v0, u0, v0 + 0.25F} : new float[] {u0, v0, u1, v0 + 0.25F};
+		}
+
+		/**
+		 * Explosion SIMULÉE dans Blender : instant frame (0..31, avec fraction) de la planche explosion_flip (boule de feu
+		 * qui gonfle, monte et devient fumée), face caméra, demi-taille size, tournée de roll. Fondu enchaîné entre deux
+		 * images voisines (pas de saccade).
+		 */
+		public void explosion(Vector3f c, float size, int argb, float roll, float frame) {
+			if (size <= 0.01F || (argb >>> 24) < 4) {
+				return;
+			}
+			float k = near(c, size);
+			if (k <= 0.05F) {
+				return;
+			}
+			float sz = size * k;
+			float f = Mth.clamp(frame, 0.0F, 31.0F);
+			int fa = (int) Math.floor(f), fb = Math.min(31, fa + 1);
+			float fk = f - fa;
+			float a = (argb >>> 24) / 255.0F;
+			int rgb = argb & 0xFFFFFF;
+			int ca = argb(a * Math.min(1.0F, (1.0F - fk) * 1.4F), rgb), cb = argb(a * Math.min(1.0F, fk * 1.4F), rgb);
+			float[] uva = {(fa % 8) / 8.0F, (fa / 8) / 4.0F, (fa % 8) / 8.0F + 0.125F, (fa / 8) / 4.0F + 0.25F};
+			float[] uvb = {(fb % 8) / 8.0F, (fb / 8) / 4.0F, (fb % 8) / 8.0F + 0.125F, (fb / 8) / 4.0F + 0.25F};
+			Vector3f cc = new Vector3f(c);
+			explosionFlips.add(new Item(cc.length(), (pose, vc) -> {
+				facing(vc, pose, cc, sz, ca, camRot, roll, uva);
+				if (fk > 0.01F) {
+					facing(vc, pose, cc, sz, cb, camRot, roll, uvb);
+				}
+			}));
 		}
 
 		/** Bouffée cel face caméra (gris teinté par argb). */
@@ -324,6 +385,20 @@ public final class MeraToon {
 			glows.add(new Glow(new Vector3f(c), size, argb(Math.min(1.0F, intensity), rgb)));
 		}
 
+		private static void submitFlips(PoseStack ps, SubmitNodeCollector col, List<Item> src, Identifier tex) {
+			if (src.isEmpty()) {
+				return;
+			}
+			src.sort((x, y) -> Float.compare(y.dist(), x.dist()));
+			final List<Item> list = new ArrayList<>(src);
+			col.submitCustomGeometry(ps, RenderTypes.entityTranslucentEmissive(tex), (pose, vc) -> {
+				for (Item it : list) {
+					it.g().emit(pose, vc);
+				}
+			});
+			src.clear();
+		}
+
 		public void flush(PoseStack ps, SubmitNodeCollector col) {
 			if (!strands.isEmpty()) {
 				final List<Strand> list = new ArrayList<>(strands);
@@ -353,11 +428,19 @@ public final class MeraToon {
 				});
 				items.clear();
 			}
+			// explosions puis flammes simulées dans Blender (une planche par texture, de la plus lointaine à la plus proche)
+			submitFlips(ps, col, explosionFlips, EXPLOSION_FLIP);
+			submitFlips(ps, col, flameFlips, FLAME_FLIP);
 			if (!glows.isEmpty()) {
 				final List<Glow> list = new ArrayList<>(glows);
 				col.submitCustomGeometry(ps, RenderTypes.lightning(), (pose, vc) -> {
-					for (Glow g : list) {
-						glowFan(vc, pose, g.c(), g.size(), g.argb(), camRot);
+					// deux lueurs au même centre sont dans le même plan : elles se disputaient la profondeur triangle par triangle
+					// (éclats bleu pâle autour du soleil de l'Entei). Chacune est avancée d'un cheveu de plus vers la caméra le
+					// long de son rayon (même image à l'écran) : la suivante passe toujours devant la précédente.
+					for (int k = 0; k < list.size(); k++) {
+						Glow g = list.get(k);
+						float pull = 1.0F - 0.0015F * Math.min(k, 40);
+						glowFan(vc, pose, new Vector3f(g.c()).mul(pull), g.size() * pull, g.argb(), camRot);
 					}
 				});
 				glows.clear();
@@ -424,8 +507,27 @@ public final class MeraToon {
 	/** Deux flammes croisées le long d'un axe (repère quelconque, sans caméra : couches du corps). */
 	public static void crossFlame(VertexConsumer vc, PoseStack.Pose pose, Vector3f base, Vector3f axis, float h, float w, int color, int frame, float time,
 			Vector3f lift) {
-		// même mèche 3D que dans le monde (style Prometheus), dans le repère du bras ; lift = le haut du monde dans ce repère
-		strand(vc, pose, base, axis, h, w * 0.34F, time, frame * 7, color & 0xFFFFFF, false, lift, 8, 6);
+		// flamme simulée dans Blender (planche flame_flip) sur deux plans croisés le long de l'axe, dans le repère du bras
+		Vector3f ax = new Vector3f(axis).normalize();
+		Vector3f a = new Vector3f(), b = new Vector3f();
+		basis(ax, a, b);
+		// fondu enchaîné entre deux images voisines de la planche (pas de saccade)
+		float ft = time * 0.9F + frame * 7;
+		int fa = Math.floorMod((int) Math.floor(ft), 32), fb = (fa + 1) % 32;
+		float fk = ft - (float) Math.floor(ft);
+		float al = (color >>> 24) / 255.0F;
+		int ca = argb(al * Math.min(1.0F, (1.0F - fk) * 1.4F), color), cb = argb(al * Math.min(1.0F, fk * 1.4F), color);
+		float H = h * 1.15F;
+		Vector3f b0 = new Vector3f(ax).mul(-H * 0.14F).add(base);
+		Vector3f top = new Vector3f(ax).mul(H).add(b0);
+		for (Vector3f s : new Vector3f[] {a.mul(H * 0.25F), b.mul(H * 0.25F)}) {
+			for (int pass = 0; pass < 2; pass++) {
+				int fr = pass == 0 ? fa : fb;
+				float u0 = (fr % 8) / 8.0F, u1 = u0 + 0.125F, v0 = (fr / 8) / 4.0F, v1 = v0 + 0.25F;
+				quad2(vc, pose, new Vector3f(b0).sub(s), new Vector3f(b0).add(s), new Vector3f(top).add(s), new Vector3f(top).sub(s), pass == 0 ? ca : cb,
+						u0, v1, u1, v1, u1, v0, u0, v0);
+			}
+		}
 	}
 
 	/** Lueur additive (rendu « lightning », sans texture). */
@@ -450,15 +552,26 @@ public final class MeraToon {
 		}
 	}
 
+	/**
+	 * Quadrilatère de lueur (positions déjà dans le repère de la caméra, caméra à l'origine) écrit UNE seule fois, face
+	 * avant tournée vers la caméra. Jamais deux exemplaires superposés (un par sens) : découpés en triangles selon des
+	 * diagonales différentes, ils se disputent la profondeur triangle par triangle dans la transparence triée au pixel
+	 * de 26.3, ce qui faisait des éclats bleu pâle à bords droits autour du soleil de l'Entei.
+	 */
 	private static void band(VertexConsumer vc, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int ca, int cb, int cc, int cd) {
+		// normale par les diagonales (marche aussi pour un triangle a = b)
+		Vector3f n = new Vector3f(c).sub(a).cross(new Vector3f(d).sub(b));
+		if (n.dot(a) > 0.0F) {
+			lv(vc, d, cd);
+			lv(vc, c, cc);
+			lv(vc, b, cb);
+			lv(vc, a, ca);
+			return;
+		}
 		lv(vc, a, ca);
 		lv(vc, b, cb);
 		lv(vc, c, cc);
 		lv(vc, d, cd);
-		lv(vc, d, cd);
-		lv(vc, c, cc);
-		lv(vc, b, cb);
-		lv(vc, a, ca);
 	}
 
 	private static void lv(VertexConsumer vc, Vector3f p, int color) {
@@ -616,15 +729,9 @@ public final class MeraToon {
 		if (((ca | cb | cc | cd) >>> 24) == 0) {
 			return;
 		}
-		lv(vc, pose.pose().transformPosition(new Vector3f(a)), ca);
-		lv(vc, pose.pose().transformPosition(new Vector3f(b)), cb);
-		lv(vc, pose.pose().transformPosition(new Vector3f(c)), cc);
-		lv(vc, pose.pose().transformPosition(new Vector3f(d)), cd);
-		// les deux sens : visible même si le rendu élimine les faces arrière
-		lv(vc, pose.pose().transformPosition(new Vector3f(d)), cd);
-		lv(vc, pose.pose().transformPosition(new Vector3f(c)), cc);
-		lv(vc, pose.pose().transformPosition(new Vector3f(b)), cb);
-		lv(vc, pose.pose().transformPosition(new Vector3f(a)), ca);
+		// une seule fois, face à la caméra (voir band)
+		band(vc, pose.pose().transformPosition(new Vector3f(a)), pose.pose().transformPosition(new Vector3f(b)),
+				pose.pose().transformPosition(new Vector3f(c)), pose.pose().transformPosition(new Vector3f(d)), ca, cb, cc, cd);
 	}
 
 	/**

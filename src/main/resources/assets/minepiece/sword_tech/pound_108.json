@@ -1,0 +1,26 @@
+{
+  "_doc": "Santoryu : les trois sabres ramenés derrière l'épaule et tordus (4-11), puis projetés en avant d'un coup (tick 13) : trois spirales d'air qui fusionnent en un canon (fusion 5 ticks plus tard).",
+  "name": "108 Pound Ho", "style": "santoryu", "swords": 3, "level": 40,
+  "damage": 1.3, "cooldown": 280, "stamina": 30, "range": 28, "duration": 26,
+  "shots": [{"tick": 13, "kind": "spiral", "speed": 1.5, "range": 28, "size": 1.5, "coef": 1.0, "pierce": 5, "count": 3, "spacing": 1.4, "merge": 5,
+             "knock": 1.3, "up": 0.35}],
+  "sounds": [
+    {"tick": 4, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.9},
+    {"tick": 8, "id": "minepiece:sword_tech.tornado", "volume": 0.6, "pitch": 1.4},
+    {"tick": 12, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.1, "pitch": 1.0},
+    {"tick": 13, "id": "minepiece:sword_tech.air_spiral", "volume": 1.3, "pitch": 0.85},
+    {"tick": 18, "id": "minepiece:sword_tech.air_spiral", "volume": 0.9, "pitch": 0.65}
+  ],
+  "impacts": [13],
+  "fx": [
+    {"type": "compress", "tick": 5, "repeat": 3, "every": 3, "at": "blade", "radius": 1.4, "life": 6},
+    {"type": "tornado", "tick": 6, "r0": 0.3, "r1": 1.2, "height": 2.4, "spin": 0.55, "life": 8, "follow": true},
+    {"type": "trail", "from": 11, "to": 15, "length": 4, "width": 1.2},
+    {"type": "slash", "tick": 12, "at": "chest", "forward": 0.8, "height": 0.4, "roll": -30, "radius": 2.6, "from_deg": -85, "to_deg": 80, "width": 0.6, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "ring", "tick": 13, "forward": 1.5, "radius": 2.8, "wall": 0.5, "life": 10, "style": "wind"},
+    {"type": "dust", "tick": 13, "radius": 2.0, "count": 16, "speed": 0.22},
+    {"type": "shake", "tick": 13, "strength": 1.2, "ticks": 5},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 13, "haki": "king", "at": "chest", "forward": 1.5, "count": 4, "length": 3}
+  ]
+}

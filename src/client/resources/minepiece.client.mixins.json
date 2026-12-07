@@ -4,6 +4,11 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AvatarRendererMixin",
+		"LavaFogLogiaMixin",
+		"FxAfterWaterMixin",
+		"CameraCinematicMixin",
+		"CinematicInputMixin",
+		"CinematicMouseMixin",
 		"ScreenPanoramaMixin",
 		"LogoRendererMixin",
 		"HideArmorLayerMixin",
@@ -36,7 +41,18 @@
 		"SukeHandMixin",
 		"SukeArmAlphaMixin",
 		"HideStuckMixin",
-		"NoSprintParticlesMixin"
+		"NoSprintParticlesMixin",
+		"MaguAvatarMixin",
+		"MaguPlayerModelMixin",
+		"FirstPersonMaguMixin",
+		"GalaxyAvatarMixin",
+		"GalaxyPlayerModelMixin",
+		"FirstPersonGalaxyMixin",
+		"NekoAvatarMixin",
+		"NekoHeldMixin",
+		"NekoFovMixin",
+		"BlackLegAvatarMixin",
+		"BlackLegPlayerModelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

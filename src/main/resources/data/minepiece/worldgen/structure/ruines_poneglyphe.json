@@ -1,0 +1,16 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "ruines_poneglyphe",
+  "biomes": "#minepiece:has_structure/ruines_poneglyphe",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "piece",
+      "spawns": [
+        { "type": "minecraft:skeleton", "count": 1, "weight": 3 },
+        { "type": "minecraft:spider", "count": 1, "weight": 2 }
+      ]
+    }
+  },
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

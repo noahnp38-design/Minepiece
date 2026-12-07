@@ -32,7 +32,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 /**
  * Le Baratie posé à un endroit (centre du bateau au niveau de la mer) avec une rotation. Pendant la génération, chaque
  * chunk ne reçoit que les blocs du modèle qui tombent chez lui (aucune écriture hors du chunk), puis les textes des
- * panneaux, le contenu des coffres et l'équipage qui s'y trouvent.
+ * panneaux, le contenu des coffres et l'équipage qui s'y trouvent (dont Zeff : BaratieZeff).
  */
 public class BaratiePiece extends StructurePiece {
 	private final BlockPos origin;
@@ -174,5 +174,7 @@ public class BaratiePiece extends StructurePiece {
 			v.setPersistenceRequired();
 			level.addFreshEntityWithPassengers(v);
 		}
+		// Zeff, le chef, derrière le comptoir du bar (épreuve de la Jambe Noire)
+		BaratieZeff.placeAtGeneration(level, origin, rotation, clip);
 	}
 }

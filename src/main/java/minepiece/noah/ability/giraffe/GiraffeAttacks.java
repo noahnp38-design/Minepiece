@@ -415,10 +415,21 @@ final class GiraffeAttacks {
 
 	// ================================================================== V : Rankyaku « Amane Dachi »
 
-	/** En équilibre sur une main, le corps tourne de plus en plus vite (le cou donne l'élan) ; les deux jambes lâchent un cercle de Rankyaku. */
+	/**
+	 * En équilibre sur une main (l'hybride ; la girafe se dresse sur ses pattes avant), le corps tourne de plus en plus vite, le
+	 * cou tendu en contrepoids ; au lâcher, les deux jambes frappent : un cercle de Rankyaku part tout autour, et une énorme
+	 * lame file droit devant (comme contre Zoro) en tranchant une fine bande de blocs tendres sur son passage.
+	 */
 	static final class Amane extends Attack {
 		final Set<UUID> hit = new HashSet<>();
+		final Set<UUID> bladeHit = new HashSet<>();
 		Vec3 center;
+		Vec3 bladeStart;
+		Vec3 bladeDir;
+		double bladeLen;
+		double bladeHalf;
+		double travelled;
+		int cut;
 
 		Amane(ServerLevel level, ServerPlayer p, long start) {
 			super(level, p, start);
@@ -440,10 +451,11 @@ final class GiraffeAttacks {
 		boolean tick(ServerPlayer p, int t) {
 			GiraffeState s = state(p);
 			Vec3 c = p.position();
+			double ringY = GiraffeAnim.amaneRingY(s.form(), p.getScale());
 			if (t == 8) {
 				fx(level, GiraffeFxPayload.DUST, c, Vec3.ZERO, 2.2, 0, p.getId());
 			}
-			if (t < GiraffeAnim.AMANE_RELEASE && t > 6 && t % 6 == 0) {
+			if (t < GiraffeAnim.AMANE_RELEASE && t > 6 && t % 5 == 0) {
 				sound(level, c, SoundEvents.ELYTRA_FLYING, 0.5F, 0.7F + t / 40.0F);
 			}
 			// le tourbillon repousse un peu ce qui est tout près (pas de dégâts avant le lâcher)
@@ -454,39 +466,180 @@ final class GiraffeAttacks {
 			}
 			if (t == GiraffeAnim.AMANE_RELEASE) {
 				double max = GiraffeAnim.amaneRadius(GiraffeAnim.AMANE_RELEASE + GiraffeAnim.AMANE_RING, s.form());
-				fx(level, GiraffeFxPayload.RING, c, Vec3.ZERO, max, GiraffeAnim.AMANE_RING_Y, p.getId());
+				fx(level, GiraffeFxPayload.RING, c, Vec3.ZERO, max, ringY, p.getId());
 				sound(level, c, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.6F, 0.6F);
 				sound(level, c, SoundEvents.ENDER_DRAGON_FLAP, 1.4F, 0.8F);
 				sound(level, c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.4F, 0.5F);
+				launchBlade(p, s, c, GiraffeAnim.amaneBladeY(s.form(), p.getScale()));
 			}
 			double r1 = GiraffeAnim.amaneRadius(t, s.form());
 			if (r1 > 0.0) {
-				double r0 = t == GiraffeAnim.AMANE_RELEASE ? 0.0 : Math.max(0.0, GiraffeAnim.amaneRadius(t - 1, s.form()));
-				double y0 = c.y - 0.6, y1 = c.y + GiraffeAnim.AMANE_RING_Y + 1.9;
-				Vec3 ringCenter = new Vec3(c.x, c.y + GiraffeAnim.AMANE_RING_Y, c.z);
-				for (LivingEntity e : targets(p, level, new AABB(c.x - r1 - 1, y0, c.z - r1 - 1, c.x + r1 + 1, y1, c.z + r1 + 1))) {
-					if (hit.contains(e.getUUID()) || e.getBoundingBox().maxY < y0 || e.getBoundingBox().minY > y1) {
+				ring(p, c, ringY, t == GiraffeAnim.AMANE_RELEASE ? 0.0 : Math.max(0.0, GiraffeAnim.amaneRadius(t - 1, s.form())), r1);
+			}
+			if (bladeDir != null && travelled < bladeLen) {
+				tickBlade(p);
+			}
+			return t < GiraffeAnim.AMANE_TICKS || (bladeDir != null && travelled < bladeLen);
+		}
+
+		/** Le cercle de Rankyaku entre les rayons r0 et r1 (un mur protège la cible). */
+		private void ring(ServerPlayer p, Vec3 c, double ringY, double r0, double r1) {
+			double y0 = c.y - 0.6, y1 = c.y + ringY + 1.9;
+			Vec3 ringCenter = new Vec3(c.x, c.y + ringY, c.z);
+			for (LivingEntity e : targets(p, level, new AABB(c.x - r1 - 1, y0, c.z - r1 - 1, c.x + r1 + 1, y1, c.z + r1 + 1))) {
+				if (hit.contains(e.getUUID()) || e.getBoundingBox().maxY < y0 || e.getBoundingBox().minY > y1) {
+					continue;
+				}
+				double d = Math.sqrt((e.getX() - c.x) * (e.getX() - c.x) + (e.getZ() - c.z) * (e.getZ() - c.z));
+				double half = e.getBbWidth() * 0.5 + 0.5;
+				if (d < r0 - half || d > r1 + half) {
+					continue;
+				}
+				Vec3 tc = e.getBoundingBox().getCenter();
+				Vec3 from = new Vec3(ringCenter.x, Math.max(e.getBoundingBox().minY + 0.2, Math.min(ringCenter.y, e.getBoundingBox().maxY - 0.2)), ringCenter.z);
+				if (clip(level, p, from, new Vec3(tc.x, from.y, tc.z)) != null) {
+					continue;
+				}
+				hit.add(e.getUUID());
+				Vec3 out = e.position().subtract(c);
+				hurt(level, p, e, damage(p, GiraffeConfig.get().amaneDamage));
+				knock(e, out, 1.6, 0.5);
+				fx(level, GiraffeFxPayload.SEN_HIT, new Vec3(tc.x, from.y, tc.z), new Vec3(-out.z, 0, out.x).normalize(), 1.4, 0, p.getId());
+				sound(level, tc, SoundEvents.PLAYER_ATTACK_CRIT, 1.0F, 0.7F);
+			}
+		}
+
+		/** La grande lame part du corps, à hauteur des jambes, dans la direction visée au lancement (horizontale). */
+		private void launchBlade(ServerPlayer p, GiraffeState s, Vec3 c, double y) {
+			bladeDir = GiraffeAnim.forward(s.yaw());
+			bladeStart = c.add(0.0, y, 0.0).add(bladeDir.scale(0.8));
+			bladeHalf = GiraffeAnim.amaneBladeHalf(s.form());
+			bladeLen = stopDistance(p, bladeStart, bladeDir, GiraffeAnim.AMANE_BLADE_RANGE);
+			travelled = 0.0;
+			fx(level, GiraffeFxPayload.AMANE_BLADE, bladeStart, bladeDir, bladeHalf, bladeLen, p.getId());
+			sound(level, bladeStart, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 2.0F, 0.45F);
+			sound(level, bladeStart, SoundEvents.PLAYER_ATTACK_SWEEP, 2.0F, 0.4F);
+		}
+
+		/** Distance avant le premier bloc qui arrête la lame (au milieu de sa trajectoire) : tout bloc dur, pas les blocs tranchés. */
+		private double stopDistance(ServerPlayer p, Vec3 from, Vec3 dir, double max) {
+			boolean cutting = GiraffeConfig.get().amaneCutBlocks;
+			for (double d = 0.5; d < max; d += 0.5) {
+				BlockPos pos = BlockPos.containing(from.add(dir.scale(d)));
+				BlockState st = level.getBlockState(pos);
+				if (st.getCollisionShape(level, pos).isEmpty() || (cutting && cuttable(p, pos, st))) {
+					continue;
+				}
+				return Math.max(0.5, d - 0.3);
+			}
+			return max;
+		}
+
+		private void tickBlade(ServerPlayer p) {
+			double next = Math.min(bladeLen, travelled + GiraffeAnim.AMANE_BLADE_SPEED);
+			Vec3 side = new Vec3(-bladeDir.z, 0.0, bladeDir.x);
+			Vec3 a = bladeStart.add(bladeDir.scale(Math.max(0.0, travelled - 1.0)));
+			Vec3 b = bladeStart.add(bladeDir.scale(next));
+			for (LivingEntity e : targets(p, level, new AABB(a, b).inflate(bladeHalf + 1.0, 2.0, bladeHalf + 1.0))) {
+				if (bladeHit.contains(e.getUUID())) {
+					continue;
+				}
+				Vec3 rel = e.position().subtract(bladeStart);
+				double along = rel.dot(bladeDir), lat = Math.abs(rel.dot(side)), w = e.getBbWidth() * 0.5;
+				AABB bb = e.getBoundingBox();
+				if (along < travelled - 1.0 - w || along > next + w || lat > bladeHalf + w
+						|| bb.maxY < bladeStart.y - 1.3 || bb.minY > bladeStart.y + 1.0) {
+					continue;
+				}
+				bladeHit.add(e.getUUID());
+				hurt(level, p, e, damage(p, GiraffeConfig.get().amaneBladeDamage));
+				knock(e, bladeDir, 2.2, 0.55);
+				Vec3 tc = bb.getCenter();
+				fx(level, GiraffeFxPayload.SEN_HIT, new Vec3(tc.x, bladeStart.y, tc.z), side, 2.2, 0, p.getId());
+				sound(level, tc, SoundEvents.PLAYER_ATTACK_CRIT, 1.2F, 0.6F);
+			}
+			if (GiraffeConfig.get().amaneCutBlocks) {
+				cutSlice(p, travelled, next, side);
+			}
+			travelled = next;
+			if (travelled >= bladeLen && bladeLen < GiraffeAnim.AMANE_BLADE_RANGE - 0.5) {
+				// la lame s'écrase sur un bloc dur : grande entaille dans la paroi
+				Vec3 end = bladeStart.add(bladeDir.scale(bladeLen));
+				fx(level, GiraffeFxPayload.SEN_HIT, end, bladeDir, 3.0F, 1, p.getId());
+				sound(level, end, SoundEvents.GENERIC_EXPLODE.value(), 0.8F, 1.3F);
+			}
+		}
+
+		/**
+		 * Tranche une fine bande (un bloc de haut, au niveau de la lame) de blocs tendres entre les distances from et to :
+		 * troncs, feuilles, terre, planches, plantes. Jamais les coffres (entités de bloc), les liquides, les blocs durs, ni
+		 * le village de départ et les zones protégées.
+		 */
+		private void cutSlice(ServerPlayer p, double from, double to, Vec3 side) {
+			int max = GiraffeConfig.get().amaneCutMaxBlocks;
+			if (cut >= max) {
+				return;
+			}
+			Vec3[] corners = {
+					bladeStart.add(bladeDir.scale(from)).add(side.scale(bladeHalf)), bladeStart.add(bladeDir.scale(from)).add(side.scale(-bladeHalf)),
+					bladeStart.add(bladeDir.scale(to)).add(side.scale(bladeHalf)), bladeStart.add(bladeDir.scale(to)).add(side.scale(-bladeHalf))};
+			double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+			for (Vec3 q : corners) {
+				minX = Math.min(minX, q.x);
+				maxX = Math.max(maxX, q.x);
+				minZ = Math.min(minZ, q.z);
+				maxZ = Math.max(maxZ, q.z);
+			}
+			int y = (int) Math.floor(bladeStart.y);
+			int loud = 0;
+			for (int x = (int) Math.floor(minX); x <= (int) Math.floor(maxX); x++) {
+				for (int z = (int) Math.floor(minZ); z <= (int) Math.floor(maxZ); z++) {
+					double rx = x + 0.5 - bladeStart.x, rz = z + 0.5 - bladeStart.z;
+					double along = rx * bladeDir.x + rz * bladeDir.z;
+					double lat = Math.abs(rx * side.x + rz * side.z);
+					// bord avant en croissant : les côtés de la lame suivent un peu derrière le milieu
+					double lag = 1.6 * (lat / bladeHalf) * (lat / bladeHalf);
+					if (along + lag < from || along + lag >= to || lat > bladeHalf) {
 						continue;
 					}
-					double d = Math.sqrt((e.getX() - c.x) * (e.getX() - c.x) + (e.getZ() - c.z) * (e.getZ() - c.z));
-					double half = e.getBbWidth() * 0.5 + 0.5;
-					if (d < r0 - half || d > r1 + half) {
+					BlockPos pos = new BlockPos(x, y, z);
+					BlockState st = level.getBlockState(pos);
+					if (!cuttable(p, pos, st)) {
 						continue;
 					}
-					Vec3 tc = e.getBoundingBox().getCenter();
-					Vec3 from = new Vec3(ringCenter.x, Math.max(e.getBoundingBox().minY + 0.2, Math.min(ringCenter.y, e.getBoundingBox().maxY - 0.2)), ringCenter.z);
-					if (clip(level, p, from, new Vec3(tc.x, from.y, tc.z)) != null) {
-						continue;     // un mur protège la cible
+					if (loud++ < 6) {
+						level.destroyBlock(pos, false, p);
+					} else {
+						level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+						if (loud % 3 == 0) {
+							level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), x + 0.5, y + 0.5, z + 0.5, 4, 0.3, 0.2, 0.3, 0.08);
+						}
 					}
-					hit.add(e.getUUID());
-					Vec3 out = e.position().subtract(c);
-					hurt(level, p, e, damage(p, GiraffeConfig.get().amaneDamage));
-					knock(e, out, 1.6, 0.5);
-					fx(level, GiraffeFxPayload.SEN_HIT, new Vec3(tc.x, from.y, tc.z), new Vec3(-out.z, 0, out.x).normalize(), 1.4, 0, p.getId());
-					sound(level, tc, SoundEvents.PLAYER_ATTACK_CRIT, 1.0F, 0.7F);
+					if (++cut >= max) {
+						return;
+					}
 				}
 			}
-			return t < GiraffeAnim.AMANE_TICKS;
+		}
+
+		/** Bloc tendre que la grande lame peut trancher (voir GiraffeConfig.amaneCutMaxHardness). */
+		private boolean cuttable(ServerPlayer p, BlockPos pos, BlockState st) {
+			if (st.isAir() || !st.getFluidState().isEmpty() || st.hasBlockEntity() || !level.isLoaded(pos)) {
+				return false;
+			}
+			boolean soft = st.is(BlockTags.LOGS) || st.is(BlockTags.LEAVES) || st.is(BlockTags.MINEABLE_WITH_AXE)
+					|| st.is(BlockTags.MINEABLE_WITH_SHOVEL) || st.is(BlockTags.MINEABLE_WITH_HOE) || st.canBeReplaced();
+			if (!soft) {
+				return false;
+			}
+			float h = st.getDestroySpeed(level, pos);
+			if (h < 0.0F || h > GiraffeConfig.get().amaneCutMaxHardness || st.is(BlockTags.WITHER_IMMUNE)) {
+				return false;
+			}
+			if (minepiece.noah.world.shells.ShellsTownProtection.isProtected(level, pos)) {
+				return false;
+			}
+			return minepiece.noah.ability.zushi.ZushiTerrain.allowed(level, pos, p);
 		}
 	}
 }

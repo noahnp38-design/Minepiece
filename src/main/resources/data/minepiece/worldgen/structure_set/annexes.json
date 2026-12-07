@@ -1,0 +1,20 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1360572113,
+    "separation": 8,
+    "spacing": 22,
+    "exclusion_zone": {
+      "other_set": "minepiece:shells_town",
+      "chunk_count": 10
+    }
+  },
+  "structures": [
+    { "structure": "minepiece:camp_pirate", "weight": 6 },
+    { "structure": "minepiece:epave", "weight": 4 },
+    { "structure": "minepiece:avant_poste_marine", "weight": 3 },
+    { "structure": "minepiece:repaire_chasseurs", "weight": 3 },
+    { "structure": "minepiece:ruines_poneglyphe", "weight": 2 },
+    { "structure": "minepiece:grotte_tresor", "weight": 1 }
+  ]
+}

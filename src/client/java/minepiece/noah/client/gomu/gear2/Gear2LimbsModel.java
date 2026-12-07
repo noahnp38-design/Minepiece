@@ -1,6 +1,7 @@
 package minepiece.noah.client.gomu.gear2;
 
 import minepiece.noah.client.gomu.GomuFx;
+import minepiece.noah.client.gomu.anim.Skeleton;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -13,7 +14,8 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /**
- * Bras et jambes ARTICULÉS du joueur pendant le passage en Gear Second : chaque membre en deux segments (épaule -> coude ->
+ * Bras et jambes ARTICULÉS du joueur (passage en Gear Second, techniques du Gomu Gomu no Mi : genoux fléchis, coudes
+ * pliés), placés selon le squelette animé (anim/Skeleton, rotations complètes) : chaque membre en deux segments (épaule -> coude ->
  * poing, hanche -> genou -> pied), avec la vraie peau du joueur (zones de la peau 64 x 64 : moitié haute et moitié basse de
  * chaque membre), manches et pantalon compris (couche extérieure, comme le modèle vanilla), bras larges ou fins.
  * Le segment bas déborde d'un pixel dans le haut (pas de trou au pli du coude ou du genou).
@@ -80,21 +82,26 @@ public class Gear2LimbsModel extends Model<AvatarRenderState> {
 	public void setupAnim(AvatarRenderState state) {
 		this.resetPose();
 		GomuFx.View v = state.getData(GomuFx.KEY);
-		float t = v == null ? Gear2Rig.END : v.gearT();
-		Gear2Rig r = Gear2Rig.compute(t, this.slimArms);
-		Gear2Rig.Limb[] rl = {r.rightArm, r.leftArm, r.rightLeg, r.leftLeg};
+		Skeleton r = v == null ? null : v.skel();
+		if (r == null) {
+			r = Skeleton.fromGear2(Gear2Rig.compute(Gear2Rig.END, this.slimArms), this.slimArms);
+		}
+		Skeleton.Limb[] rl = {r.rightArm, r.leftArm, r.rightLeg, r.leftLeg};
 		boolean[] outer = {state.showRightSleeve, state.showLeftSleeve, state.showRightPants, state.showLeftPants};
 		for (int i = 0; i < 4; i++) {
-			Gear2Rig.Limb l = rl[i];
+			Skeleton.Limb l = rl[i];
 			ModelPart up = this.limbs[i];
 			up.x = l.pivot.x;
 			up.y = l.pivot.y;
 			up.z = l.pivot.z;
-			up.xRot = l.upperX;
-			up.yRot = 0.0F;
-			up.zRot = l.upperZ;
-			this.lowers[i].xRot = l.lowerX;
-			this.lowers[i].zRot = l.lowerZ;
+			up.xRot = l.upperRot.x;
+			up.yRot = l.upperRot.y;
+			up.zRot = l.upperRot.z;
+			this.lowers[i].xRot = l.lowerRot.x;
+			this.lowers[i].yRot = l.lowerRot.y;
+			this.lowers[i].zRot = l.lowerRot.z;
+			// bras étiré : dessiné dans le monde (bras élastique), pas ici
+			up.visible = l.visible;
 			this.overlays[i].visible = outer[i];
 			this.lowerOverlays[i].visible = outer[i];
 		}

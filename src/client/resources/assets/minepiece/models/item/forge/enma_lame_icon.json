@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/enma_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-3.2314, -3.1421, 0], "scale": [0.6235, 0.6235, 0.6235]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.6157, -1.5711, 0], "scale": [0.3118, 0.3118, 0.3118]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.9083, -2.8279, 0], "scale": [0.5612, 0.5612, 0.5612]}
+  }
+}

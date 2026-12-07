@@ -1,8 +1,5 @@
 package minepiece.noah.mixin;
 
-import minepiece.noah.data.ModAttachments;
-import minepiece.noah.data.PlayerProfile;
-import minepiece.noah.data.Race;
 import minepiece.noah.data.RaceEffects;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Réduit de 30 % les dégâts reçus par les Lunariens . */
+/** Réduit de 8 % les dégâts reçus par les Lunariens dont la flamme est allumée (RaceEffects.LUNARIAN_DAMAGE_FACTOR). */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
 	@ModifyVariable(
@@ -27,8 +24,7 @@ public abstract class LivingEntityMixin {
 			return amount;
 		}
 		if ((Object) this instanceof ServerPlayer player) {
-			PlayerProfile profile = player.getAttached(ModAttachments.PROFILE);
-			if (profile != null && profile.race() == Race.LUNARIAN) {
+			if (RaceEffects.lunarianFlameLit(player)) {
 				level.sendParticles(ParticleTypes.SMALL_FLAME, player.getX(), player.getY() + 1.0, player.getZ(),
 						4, 0.25, 0.4, 0.25, 0.02);
 				return amount * RaceEffects.LUNARIAN_DAMAGE_FACTOR;

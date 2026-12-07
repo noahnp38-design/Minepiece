@@ -117,6 +117,14 @@ public final class ModItems {
 	public static final Item GOMU_GOMU_NO_MI = register("gomu_gomu_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.GOMU_GOMU_NO_MI),
 			tiered("gomu_gomu_no_mi", DevilFruit.GOMU_GOMU_NO_MI));
+	/** Magu Magu no Mi : fruit du Magma d'Akainu (Logia), mythique. Textures : tools/magu/MakeMaguIcons.java. */
+	public static final Item MAGU_MAGU_NO_MI = register("magu_magu_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.MAGU_MAGU_NO_MI),
+			tiered("magu_magu_no_mi", DevilFruit.MAGU_MAGU_NO_MI));
+	/** Neko Neko no Mi, modèle Léopard : Zoan de Rob Lucci, épique. Texture : tools/blender/make_leopard.py (icones). */
+	public static final Item NEKO_NEKO_NO_MI = register("neko_neko_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.NEKO_NEKO_NO_MI),
+			tiered("neko_neko_no_mi", DevilFruit.NEKO_NEKO_NO_MI));
 
 	/** Coffre à Fruits (objet à tenir en main) et sa clé : voir minepiece.noah.chest. */
 	public static final Item FRUIT_CHEST = register("fruit_chest",
@@ -125,6 +133,16 @@ public final class ModItems {
 
 	public static final Item FRUIT_KEY = register("fruit_key", Item::new,
 			new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+
+	/** Parchemin du Galaxy Style (style de combat de Garp) : clic droit pour l'apprendre. Voir ability/galaxy. */
+	public static final Item GALAXY_STYLE_SCROLL = register("galaxy_style_scroll", minepiece.noah.ability.galaxy.GalaxyScrollItem::new,
+			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).component(DataComponents.LORE, new ItemLore(List.of(
+					Component.translatable("item.minepiece.galaxy_style_scroll.desc").withStyle(st -> st.withColor(0xAAAAAA))))));
+
+	/** Parchemin de la Jambe Noire (style de Sanji) : clic droit pour l'apprendre tout de suite. Voir ability/blackleg. */
+	public static final Item BLACK_LEG_STYLE_SCROLL = register("black_leg_style_scroll", minepiece.noah.ability.blackleg.BlackLegScrollItem::new,
+			new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).component(DataComponents.LORE, new ItemLore(List.of(
+					Component.translatable("item.minepiece.black_leg_style_scroll.desc").withStyle(st -> st.withColor(0xAAAAAA))))));
 
 	/** Blocs gelés de l'Ice Age (disponibles en créatif pour la décoration). */
 	public static final Item FROZEN_GRASS_BLOCK = blockItem("frozen_grass_block", minepiece.noah.block.ModBlocks.FROZEN_GRASS_BLOCK);
@@ -545,9 +563,9 @@ public final class ModItems {
 		return switch (fruit) {
 			case SUKE_SUKE_NO_MI, BOMU_BOMU_NO_MI -> "COMMON";
 			case SUPA_SUPA_NO_MI, USHI_USHI_NO_MI, BARA_BARA_NO_MI, MOKU_MOKU_NO_MI, BUKI_BUKI_NO_MI -> "RARE";
-			case HIE_HIE_NO_MI, MERA_MERA_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, SORU_SORU_NO_MI -> "EPIC";
+			case HIE_HIE_NO_MI, MERA_MERA_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, SORU_SORU_NO_MI, NEKO_NEKO_NO_MI -> "EPIC";
 			case ZUSHI_ZUSHI_NO_MI, TORI_TORI_NO_MI_PHOENIX, MOCHI_MOCHI_NO_MI, GOMU_GOMU_NO_MI -> "LEGENDARY";
-			case GORO_GORO_NO_MI, YAMI_YAMI_NO_MI, DOKU_DOKU_NO_MI -> "MYTHIC";
+			case GORO_GORO_NO_MI, YAMI_YAMI_NO_MI, DOKU_DOKU_NO_MI, MAGU_MAGU_NO_MI -> "MYTHIC";
 		};
 	}
 
@@ -609,6 +627,8 @@ public final class ModItems {
 			case DOKU_DOKU_NO_MI -> DOKU_DOKU_NO_MI;
 			case BUKI_BUKI_NO_MI -> BUKI_BUKI_NO_MI;
 			case GOMU_GOMU_NO_MI -> GOMU_GOMU_NO_MI;
+			case MAGU_MAGU_NO_MI -> MAGU_MAGU_NO_MI;
+			case NEKO_NEKO_NO_MI -> NEKO_NEKO_NO_MI;
 		};
 	}
 

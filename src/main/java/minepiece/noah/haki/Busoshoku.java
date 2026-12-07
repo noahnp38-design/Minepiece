@@ -228,7 +228,7 @@ public final class Busoshoku {
 	 * armes seulement si {@link HakiConfig#armCoatWeapons} (extension future).
 	 */
 	public static boolean coatsMainHand(Player p) {
-		ItemStack main = p.getMainHandItem();
+		ItemStack main = p.getWeaponItem();   // sabre équipé dégainé compris (minepiece.noah.sword)
 		return !isWeapon(main) || (HakiConfig.get().armCoatWeapons && isHakiSword(main));
 	}
 

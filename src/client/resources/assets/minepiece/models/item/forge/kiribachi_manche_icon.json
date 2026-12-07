@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/kiribachi_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [17.0566, 18.4706, 0], "scale": [1.487, 1.487, 1.487]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [8.5283, 9.2353, 0], "scale": [0.7435, 0.7435, 0.7435]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [15.3509, 16.6236, 0], "scale": [1.3383, 1.3383, 1.3383]}
+  }
+}

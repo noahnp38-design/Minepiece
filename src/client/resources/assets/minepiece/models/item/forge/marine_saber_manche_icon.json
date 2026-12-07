@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/marine_saber_manche",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [22.5823, 23.2826, 0], "scale": [2.2998, 2.2998, 2.2998]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [11.2911, 11.6413, 0], "scale": [1.1499, 1.1499, 1.1499]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [20.3241, 20.9544, 0], "scale": [2.0698, 2.0698, 2.0698]}
+  }
+}

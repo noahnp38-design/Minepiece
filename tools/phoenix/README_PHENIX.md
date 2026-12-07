@@ -4,6 +4,84 @@ Fruit Zoan mythique de Marco pour MinePiece (Minecraft 26.3, Fabric Loader 0.20.
 mappings Mojang). Aucune bibliothèque externe : pas de GeckoLib (aucune version fiable pour 26.3) ; le mod lit
 directement les fichiers **Blockbench** (`.bbmodel`) et joue leurs animations.
 
+## V2 (05/12/2026) : modèles lisses et feu simulé dans Blender — état actuel
+
+Demande : tout refaire (phénix complet, forme hybride, effets des 4 techniques, transformations et régénération) dans le
+style du Mera V2 : maillages lisses modelés par script dans Blender, feu **simulé** (Mantaflow) rendu en planches
+d'animation, bleu cyan et jaune, semi-réaliste. Ailes de la forme hybride : « de pure flamme ». Référence : description
+et images du One Piece Wiki (huppe de flammes jaunes, corps de flammes bleues en partie jaunes, serres, trois longues
+plumes de queue jaunes faites d'anneaux liés). Vol, touches et réglages inchangés.
+
+| Rôle | Fichier |
+|---|---|
+| Feu simulé (Mantaflow, Cycles) | `tools/blender/make_phoenix_fire.py` → `textures/fx/phoenix/v2/flames.png` (même flamme en boucle, 3 couleurs côte à côte : cyan, doré, mêlé ; 24 × 4 images de 128 × 256) et `explosion.png` (32 images de 256 × 256) ; planches séparées et aperçus dans `tools/blender/out/phoenix_fire/` |
+| Modèles, poids, animations | `tools/blender/make_phoenix_models.py` → `phoenix/phoenix_{full,hybrid,feathers}_v2.phx` (maillage texte : sommets dans la pose de repos affichée, 3 os par sommet, points de flamme), `phoenix/phoenix_{full,hybrid}_v2.bbmodel` (squelettes de l'ancien modèle sans cubes ; animations de vol et de repos refaites, les autres reprises), `textures/fx/phoenix/v2/{body,scroll}.png` ; aperçus et `.blend` dans `tools/blender/out/phoenix_v2/` |
+| Rendu | `PhxMesh` (lecture, skinning `S_i = M_i · repos_i⁻¹`, passe de base, feu qui défile, fondu, plumes isolées, points de flamme), `PhoenixFire` (flammes et explosions simulées triées du loin au près, lueurs), `PhoenixLayer` (formes, transformations, régénération), `PhoenixFx` (4 techniques, traînées de vol), `PhoenixModels` |
+| Test en jeu | `src/gametest/.../PhoenixV2Test.java` (vraies touches B, Z, X, C, V ; captures `v2_*`) |
+
+Lancer : `blender -b --factory-startup --python tools/blender/make_phoenix_fire.py [-- flamme planche explosion]` (~3 min,
+GPU), puis `blender -b --factory-startup --python tools/blender/make_phoenix_models.py [-- modeles anims apercus]`
+(~10 s). Les os gardent leurs noms : `PhoenixView` (animations, mouvements secondaires), le serveur et le vol n'ont pas
+changé. Les anciens modèles Blockbench et `PhoenixFlames` restent utilisés seulement pour les repères de visée (anneaux
+au sol), les griffures et la chaîne dorée des traînées.
+
+**Plumes de feu « Marco »** (retour du joueur : « les ailes font pas assez plume de feu », « le corps est pas assez
+détaillé »). Références du wiki : Hoo-in, King contre Marco, forme bête. Ce qui a changé :
+- **Ailes** (`build_wing`) : la nappe lisse n'est plus qu'un fond caché. Par-dessus :
+  - trois rangées de **couvertures** en écailles de flamme sur chaque face, la rangée du bord d'attaque par-dessus ;
+  - de longues **rémiges** de flamme : secondaires au bord de fuite, primaires en éventail sur les os `prim_*` ;
+  - une **mèche fourchue** qui se détache de chaque rémige aux deux tiers et s'enroule à l'opposé.
+
+  Chaque plume (`feather`) est une langue large à pointe effilée. Son cœur est cyan très clair (presque blanc vers la
+  pointe) et elle a un liseré bleu plus profond. Des **taches de flamme jaune orangé** en forme de virgule sont posées
+  dessus (petit maillage, pas de bruit de couleur).
+- **Corps du phénix** : le cou, le poitrail, le dos et le ventre portent un **plumage** de plumes de flamme couchées
+  (`surface_feathers` : réparties sans chevauchement, elles suivent le flux tête → queue et se relèvent au bout). La
+  tête reste lisse sous sa huppe et la croix du poitrail reste visible. S'y ajoutent :
+  - une « culotte » de plumes sur les cuisses ;
+  - quatre longues traînées de queue fourchues, avec taches dorées ;
+  - un éventail de couvertures à la naissance de la queue.
+- **Hybride** : une touffe de huit plumes de flamme en éventail sur chaque épaule, là où naissent les ailes.
+- **Contour d'encre** comme dans l'anime : `PhxMesh.emitOutline`, une coque gonflée le long des normales et dessinée à
+  l'envers, si bien que seul son bord dépasse autour de chaque plume. L'épaisseur est `PhoenixLayer.INK` (0,22 pixel du
+  modèle). Le trait est bleu soutenu sous le cyan, orange brûlé sous l'or, et il n'est pas dessiné de loin.
+- **Faces en quads** : `finish()` ne triangule plus que les polygones de plus de 4 côtés. Le `.phx` accepte des faces de
+  3 ou 4 sommets, et `PhxMesh` les envoie telles quelles : il y a deux fois moins de sommets à émettre qu'avec des
+  triangles dégénérés.
+- Le feu qui défile n'éclaircit plus qu'à 30 % (l'effet « glace » disparaît). Il est coupé sur le plumage du corps.
+  Les flammes simulées sont plus grandes (×2,1 sur l'hybride, ×1,9 sur le phénix) et plus nombreuses : pointes des
+  rémiges et de leurs mèches, dernière rangée de couvertures, épaules, queue.
+
+**Retouches suivantes** (« ailes plus flamme », « tête et corps », « forme hybride », « la queue pas assez longue »,
+« le visage fait trop poulet ») :
+- **Plumes ondulées** : bord festonné (`tongue_line(wave=…)`), mèches qui s'enroulent, et **frémissement** en jeu
+  (colonne 19 du `.phx` = poids ; `PhxMesh.flutter`, amplitude `PhoenixLayer.FLUTTER`).
+- **Tête du phénix complet** refaite d'après les images du wiki : crâne fin et allongé prolongé par un museau, **bec de
+  flamme bleu clair**, fin et à peine crochu (l'ancien bec jaune et court faisait « poulet »), œil mi-clos de Marco sous
+  une lourde paupière. La huppe est une **torche** : une grande flamme dressée, deux qui s'ouvrent sur les côtés, deux
+  vers la nuque, chacune doublée d'une flamme croisée pour avoir du volume de profil (l'ancienne rangée de plumes
+  d'avant en arrière faisait crête de coq). Joues et sourcils en flammes d'or. Marque de Barbe Blanche en relief.
+- **Queue** : les trois chaînes d'anneaux dorés passent de 9 à **20 maillons** (os `chain_k_9…19` ajoutés au squelette
+  par `extend_chains` ; `FULL_CHAIN` dans le script et `PhoenixView`), les traînées de feu de 44-52 à 64-74 pixels.
+  Posé, la courbure de chaque maillon (`PhoenixView.CHAIN_PERCH`) fait descendre la queue en arc jusqu'au sol puis
+  traîner à plat. Hybride : 9 maillons au bas du dos (`HYB_CHAIN`).
+- **Hybride** : les ailes sortent vraiment des bras (ligne du bras), touffe de flammes sur chaque épaule, manchon de
+  plumes de flamme sur les tibias.
+
+**ULTIME (touche V, 4e technique)** : un **combo en cinématique**, différent selon la forme (il remplace la ruée
+d'Ongle, dont il reprend les griffures). Code : `PhoenixUlt` (trajectoires et instants PARTAGÉS par le serveur et le
+client), `PhoenixAttacks.ult/tickUlt` (coups, cible tenue, effets), `PhoenixUltClient` (pilotage du lanceur, plans de
+caméra avec `CinematicCamera`, si `/confort cinematiques` est actif), `PhoenixView` (poses par phase).
+- **Hybride (5 s)** : ailes ouvertes → ruée, 1re griffure → la cible est projetée en l'air, coup de pied montant → quatre
+  traversées en croix, une griffure à chaque passage → il monte au-dessus → Hoo-in : piqué en météore → impact au sol
+  (explosion, onde, cratère) → rebond.
+- **Phénix complet (6,5 s)** : il se dresse et s'élève → Tempête de plumes qui cloue la cible → ruée qui la traverse,
+  griffe géante → demi-tour, **Blue Bird** qui explose sur la cible en l'air → montée dans le ciel → **météore** géant →
+  impact colossal → il renaît de la colonne de flammes.
+- La créature visée est tenue sur sa trajectoire jusqu'à l'impact (jamais un joueur). Sans cible : un point au sol
+  devant. Réglages (`config/minepiece-phoenix.json`) : `ultHitDamage*`, `ultFinisherDamage*`, `ultRange*`,
+  `ultHitRadius`, `ultImpactRadius*`, `ultKnockback`, `ultHoldTarget`, `ultCooldown` (900 ticks = 45 s).
+
 ## 1. Fichiers
 
 | Rôle | Fichier |
@@ -65,7 +143,9 @@ cercles liés »). Les sections plus bas décrivent les versions précédentes (
   **B = forme suivante** (humain -> hybride -> phénix -> humain ; comme les autres fruits à 4 techniques, V est la 4e
   technique ; le bandeau de forme de la HUD affiche B). Plus de touche dédiée au retour humain (retirée à la demande de
   l'utilisateur) : depuis le phénix, B ramène à la forme humaine.
-  - **Ongle** (鶴爪, « griffe de grue », technique canon de Marco à Wano) : ruée en vol vers la cible, serre droite tendue
+  - *(Historique : depuis la V2, V lance l'ULTIME en cinématique, voir la section « Phénix V2 » plus haut ; la ruée
+    d'Ongle décrite ici n'existe plus, ses griffures servent dans le combo.)*
+    **Ongle** (鶴爪, « griffe de grue », technique canon de Marco à Wano) : ruée en vol vers la cible, serre droite tendue
     (créature suivie, sinon droit devant), puis lacération en cône devant la serre (gros recul) : trois griffures de
     flamme qui se tracent l'une après l'autre (texture `fx/phoenix/claw.png` : cœur blanc, corps cyan, liseré doré),
     onde de choc nette (`fx/phoenix/shock_cel.png`), sillage de trois griffes pendant la ruée, serre qui brûle.
@@ -163,14 +243,18 @@ animations localement, donc identiques pour tout le monde sans paquet par tick.
 Le client déplace son joueur (comme Minecraft) ; le serveur valide tout. Pas d'« allowFlying » : le vol créatif reste
 impossible ; seul l'anti-« vol interdit » est neutralisé pendant un vol validé (`PhoenixKickMixin`).
 
-| Action | Touche par défaut (Options > Commandes) |
+Le phénix n'a aucune touche à lui (plus de catégorie dans Options > Commandes) : tout passe par les touches normales.
+
+| Action | Touche |
 |---|---|
-| Décoller / se poser | double appui sur **Saut**, ou **G** (« Phénix : décoller / se poser ») |
+| Décoller | double appui sur **Saut** |
+| Couper le vol en l'air | double appui sur **Saut** en vol (comme le vol créatif) ; la chute est amortie jusqu'au sol |
+| Se poser | descendre jusqu'au sol : atterrissage automatique |
 | Monter / descendre | **Saut** / **S'accroupir** |
 | Avancer / vol rapide | **Avancer** / **Sprint** |
-| Planer | **Alt gauche** maintenu (« Phénix : planer ») |
-| Piqué | regarder vers le bas en avançant |
-| Freinage | **Reculer** en vitesse |
+| Planer | lâcher **Avancer** en vitesse (sans monter ni descendre) : on glisse sur sa lancée |
+| Piqué | regarder vers le bas en avançant (ou en planant) |
+| Freinage | **Reculer** en vitesse, puis vol sur place |
 
 États : au sol, décollage (accroupi + deux battements puissants), montée, vol stationnaire, vol normal (battements),
 rapide (ailes rabattues, traînées), plané (perte d'altitude progressive, on regagne de la vitesse en piquant), virages

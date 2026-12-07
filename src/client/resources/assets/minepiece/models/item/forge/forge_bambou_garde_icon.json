@@ -1,8 +1,8 @@
 {
   "parent": "minepiece:item/forge/forge_bambou_garde",
   "display": {
-    "gui": {"rotation": [-20, 90, 0], "translation": [0, -14.8648, -47.5559], "scale": [4, 4, 4]},
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.3556, -33.1298], "scale": [4, 4, 4]},
     "ground": {"rotation": [-20, 90, 0], "translation": [0, -7.4324, -23.778], "scale": [2.8709, 2.8709, 2.8709]},
-    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -13.3783, -42.8003], "scale": [4, 4, 4]}
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.3556, -33.1298], "scale": [4, 4, 4]}
   }
 }

@@ -1,0 +1,23 @@
+{
+  "_doc": "Nitoryu : sabres croisés devant le visage (5-9), ouverture en ailes (10-12) qui lâche une rafale de vent (tick 11) : cône large, recul fort, renverse un groupe ; faucon.",
+  "name": "Taka Nami", "style": "nitoryu", "swords": 2, "level": 1,
+  "damage": 1.0, "cooldown": 100, "stamina": 12, "range": 7, "duration": 22,
+  "hits": [{"tick": 11, "shape": "cone", "range": 7, "angle": 55, "height": 3, "coef": 1.0, "knock": 1.6, "up": 0.5}],
+  "sounds": [
+    {"tick": 8, "id": "minepiece:sword_tech.slash", "volume": 0.8, "pitch": 1.4},
+    {"tick": 11, "id": "minepiece:sword_tech.air_blade", "volume": 1.2, "pitch": 0.8},
+    {"tick": 11, "id": "minepiece:sword_tech.tornado", "volume": 0.6, "pitch": 1.6}
+  ],
+  "impacts": [11],
+  "fx": [
+    {"type": "trail", "from": 5, "to": 13, "length": 3, "width": 1.0},
+    {"type": "cross", "tick": 8, "at": "chest", "forward": 0.6, "height": 0.3, "angle": 40, "radius": 1.6, "from_deg": -70, "to_deg": 70, "width": 0.45, "sweep": 1, "hold": 1, "life": 6},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.9, "height": 0.3, "roll": -12, "radius": 3.0, "from_deg": 0, "to_deg": 100, "width": 0.7, "sweep": 2, "hold": 2, "life": 10},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0.9, "height": 0.3, "roll": 12, "radius": 3.0, "from_deg": 0, "to_deg": -100, "width": 0.7, "sweep": 2, "hold": 2, "life": 10},
+    {"type": "spirit", "tick": 11, "animal": "hawk", "size": 4.2, "life": 14, "forward": 2.5, "height": 1.3, "drift": 0.25},
+    {"type": "ring", "tick": 11, "forward": 2.5, "radius": 4.5, "wall": 0.6, "life": 12, "style": "wind"},
+    {"type": "dust", "tick": 11, "forward": 3.0, "radius": 2.5, "count": 20, "speed": 0.3},
+    {"type": "shake", "tick": 11, "strength": 1.0, "ticks": 5},
+    {"type": "bolts", "tick": 11, "haki": "king", "at": "chest", "forward": 2, "count": 3}
+  ]
+}

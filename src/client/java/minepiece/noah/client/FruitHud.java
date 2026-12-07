@@ -47,6 +47,10 @@ public final class FruitHud {
 	private static final Identifier[] GOMU_ICONS = icons("gomu", 4);
 	private static final Identifier[][] GOMU_GEAR_ICONS = {GOMU_ICONS, icons("gomu_jet", 4), icons("gomu_gigant", 4), icons("gomu_kong", 4)};
 	private static final int[] GOMU_GEAR_COLORS = {0xFFE8D0A8, 0xFFFF7FA8, 0xFFFFD24A, 0xFFE0303A};
+	/** Magu Magu no Mi : Dai Funka, Inugami Guren, Meigo, Ryusei Kazan (tools/magu/MakeMaguIcons.java). */
+	private static final Identifier[] MAGU_ICONS = icons("magu", 4);
+	/** Neko Neko no Mi, modèle Léopard : Bachi, Gaichō, Madara, Rokuōgan (tools/neko/MakeNekoFx.java). */
+	private static final Identifier[] NEKO_ICONS = icons("neko", 4);
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -82,7 +86,25 @@ public final class FruitHud {
 			case BUKI_BUKI_NO_MI -> BUKI_ICONS;
 			case GOMU_GOMU_NO_MI -> GOMU_GEAR_ICONS[Math.max(0, Math.min(3,
 					minepiece.noah.client.gomu.GomuFx.gear(Minecraft.getInstance().player)))];
+			case MAGU_MAGU_NO_MI -> MAGU_ICONS;
+			case NEKO_NEKO_NO_MI -> NEKO_ICONS;
 		};
+	}
+
+	/**
+	 * Logo d'une technique, celui de la barre d'attaques. La fiche du profil (onglet Fruit) le lit ici aussi, pour montrer
+	 * toujours les mêmes logos que la barre. slot : 0..3 (Soru : 4..7 pour le kit Zeus). gomuGear : série du Gomu à montrer
+	 * (0 base, 1 Gear Second, 2 Gigant, 3 Kong), ou -1 pour le Gear actuel du joueur. Doku : W / X / C en rouge pendant le
+	 * Venom Demon. Renvoie null si ce fruit n'a pas de logo pour cette technique.
+	 */
+	public static Identifier abilityIcon(DevilFruit fruit, int slot, int gomuGear) {
+		Minecraft mc = Minecraft.getInstance();
+		if (fruit == DevilFruit.DOKU_DOKU_NO_MI && slot >= 0 && slot < DOKU_RED_ICONS.length && mc.player != null
+				&& minepiece.noah.client.doku.DokuFx.demon(mc.player)) {
+			return DOKU_RED_ICONS[slot];
+		}
+		Identifier[] set = fruit == DevilFruit.GOMU_GOMU_NO_MI && gomuGear >= 0 ? GOMU_GEAR_ICONS[Math.min(3, gomuGear)] : iconsOf(fruit);
+		return slot >= 0 && slot < set.length ? set[slot] : null;
 	}
 
 	/** Couleur du cadre quand l'attaque est prête. */
@@ -107,6 +129,8 @@ public final class FruitHud {
 			case DOKU_DOKU_NO_MI -> 0xFFB45CFF;
 			case BUKI_BUKI_NO_MI -> 0xFFC8D2DC;
 			case GOMU_GOMU_NO_MI -> 0xFFB48CFF;
+			case MAGU_MAGU_NO_MI -> 0xFFFF6500;
+			case NEKO_NEKO_NO_MI -> 0xFFE0A63A;
 		};
 	}
 	private static final int SIZE = 18;
@@ -132,8 +156,8 @@ public final class FruitHud {
 	private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		DevilFruit fruit = mc.player == null ? null : mc.player.getAttached(ModAttachments.FRUIT);
-		if (fruit == null) {
-			return;
+		if (fruit == null || minepiece.noah.client.galaxy.GalaxyClient.stylePage() || minepiece.noah.client.blackleg.BlackLegClient.stylePage()) {
+			return;   // page d'un style de combat (touche R) : sa barre est dessinée par GalaxyHud / BlackLegHud
 		}
 		int count = fruit.perPage();
 		int total = count * SIZE + (count - 1) * GAP;
@@ -152,11 +176,24 @@ public final class FruitHud {
 				zoanBanner(g, mc.font, x0, y - 13, "Venom Demon " + s + " s", 0xFFFF4A4A, AbilityKeys.formLabel());
 			}
 		}
-		if (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.GomuAbilities.GEARS_ENABLED) {
-			// Gomu : Gear actuel (B pour passer au suivant) ; les Gears 2 à 4 ne sont pas encore actifs
-			int gear = minepiece.noah.client.gomu.GomuFx.gear(mc.player);
-			zoanBanner(g, mc.font, x0, y - 13, minepiece.noah.ability.gomu.GomuAbilities.GEAR_NAMES[gear], GOMU_GEAR_COLORS[gear],
-					AbilityKeys.formHumanLabel());
+		if (fruit == DevilFruit.GOMU_GOMU_NO_MI) {
+			// Gomu : forme actuelle comme les Zoan (Base / Gear Second), B pour en changer ; Gears 3 et 4 pas encore actifs
+			// Gear Second limité : temps qui reste (clignote les 10 dernières secondes), puis sa recharge en forme de base
+			int gear = Math.max(0, Math.min(3, minepiece.noah.client.gomu.GomuFx.gear(mc.player)));
+			String label = minepiece.noah.ability.gomu.GomuAbilities.GEAR_NAMES[gear];
+			int color = GOMU_GEAR_COLORS[gear];
+			int left = minepiece.noah.client.gomu.GomuFx.gear2Seconds(mc.player);
+			int cd = minepiece.noah.client.gomu.GomuFx.gear2CooldownSeconds(mc.player);
+			if (left > 0) {
+				label += " " + left + " s";
+				if (left <= 10 && System.currentTimeMillis() / 400 % 2 == 0) {
+					color = 0xFFFFFFFF;
+				}
+			} else if (cd > 0) {
+				label = "Recharge " + cd + " s";   // court : le bandeau ne doit pas mordre sur les cœurs
+				color = 0xFFA8A098;
+			}
+			zoanBanner(g, mc.font, x0, y - 13, label, color, AbilityKeys.formHumanLabel());
 		}
 		for (int i = 0; i < count && page * count + i < fruit.abilityCount(); i++) {
 			button(g, mc.font, fruit, x0 + i * (SIZE + GAP), y, page * count + i);
@@ -174,6 +211,16 @@ public final class FruitHud {
 			};
 			// Ushi : V = 4e technique (Amane Dachi), la forme suivante est sur B
 			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE8C98A, AbilityKeys.formHumanLabel());
+		}
+		if (fruit == DevilFruit.NEKO_NEKO_NO_MI) {
+			// Neko : forme actuelle (B pour la suivante) ; X / C / V en hybride ou léopard
+			var ns = minepiece.noah.ability.neko.NekoAbilities.state(mc.player);
+			String form = switch (ns.form()) {
+				case minepiece.noah.ability.neko.NekoForms.HYBRID -> "Hybride";
+				case minepiece.noah.ability.neko.NekoForms.LEOPARD -> "Léopard";
+				default -> "Humaine";
+			};
+			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE0A63A, AbilityKeys.formHumanLabel());
 		}
 		if (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
 			var s = mc.player.getAttached(ModAttachments.PHOENIX);
@@ -225,11 +272,11 @@ public final class FruitHud {
 				|| fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX || fruit == DevilFruit.MOKU_MOKU_NO_MI || fruit == DevilFruit.MOCHI_MOCHI_NO_MI
 				|| fruit == DevilFruit.SUKE_SUKE_NO_MI || fruit == DevilFruit.HIE_HIE_NO_MI || fruit == DevilFruit.BOMU_BOMU_NO_MI || fruit == DevilFruit.USHI_USHI_NO_MI
 				|| fruit == DevilFruit.YAMI_YAMI_NO_MI || fruit == DevilFruit.SORU_SORU_NO_MI || fruit == DevilFruit.DOKU_DOKU_NO_MI || fruit == DevilFruit.SUPA_SUPA_NO_MI
-				|| fruit == DevilFruit.BUKI_BUKI_NO_MI || fruit == DevilFruit.GOMU_GOMU_NO_MI) {
+				|| fruit == DevilFruit.BUKI_BUKI_NO_MI || fruit == DevilFruit.GOMU_GOMU_NO_MI || fruit == DevilFruit.MAGU_MAGU_NO_MI
+				|| fruit == DevilFruit.NEKO_NEKO_NO_MI) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
 			// Doku : pendant le Venom Demon, W / X / C passent du violet au rouge
-			Identifier icon = fruit == DevilFruit.DOKU_DOKU_NO_MI && slot < 3 && Minecraft.getInstance().player != null
-					&& minepiece.noah.client.doku.DokuFx.demon(Minecraft.getInstance().player) ? DOKU_RED_ICONS[slot] : iconsOf(fruit)[slot];
+			Identifier icon = abilityIcon(fruit, slot, -1);
 			g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0, 0, SIZE, SIZE, 16, 16, 16, 16);
 		} else {
 			// Fond + cadre (turquoise quand prête).

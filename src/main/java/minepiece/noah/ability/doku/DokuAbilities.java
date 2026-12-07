@@ -77,9 +77,9 @@ public final class DokuAbilities {
 	/** V Venom Demon : éruption puis transformation (ticks). */
 	public static final int DEMON_RISE = 20, DEMON_TICKS = 600;
 	/** Recharges réelles (ticks) : W, X, C (au départ des têtes), V (à la fin de la transformation). */
-	static final int[] COOLDOWN = {120, 260, 300, 1200};
+	public static final int[] COOLDOWN = {120, 260, 300, 1200};
 	/** Venom Demon : dégâts, tailles et recharges. */
-	static final double DEMON_DAMAGE = 1.5, DEMON_SIZE = 1.6, DEMON_COOLDOWN = 0.7;
+	public static final double DEMON_DAMAGE = 1.5, DEMON_SIZE = 1.6, DEMON_COOLDOWN = 0.7;
 	private static final double FX_RANGE = 160.0;
 	private static final double POWER_PER_LEVEL = 0.02, MAX_POWER_BONUS = 1.0;
 	private static final double HAKI_MULTIPLIER = 1.25;

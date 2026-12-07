@@ -1,0 +1,86 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:yakuza_kasen",
+  "mount": "hip",
+  "belt": {
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch": 0.0,
+    "yaw": 0.0,
+    "roll": 0.0
+  },
+  "styles": [
+    "ittoryu",
+    "nitoryu"
+  ],
+  "single_sword_only": false,
+  "draw_animation": "katana",
+  "generated": {
+    "koiguchi": [
+      -2.7297,
+      7.6019,
+      8.0
+    ],
+    "axis": [
+      1.0,
+      0.0009,
+      0.0
+    ],
+    "edge": [
+      0.0009,
+      -1.0,
+      0.0
+    ],
+    "scale": 0.55,
+    "blade_length": 32.03,
+    "scabbard_length": 32.43,
+    "hand_grip": [
+      -5.3319,
+      6.4719,
+      8.0
+    ],
+    "mouth_grip": [
+      -9.3649,
+      7.5523,
+      8.0
+    ],
+    "attach": [
+      1.0497,
+      6.9678,
+      8.0
+    ],
+    "scabbard_model": "minepiece:models/sword/yakuza_kasen_scabbard.quads",
+    "scabbard_texture": "minepiece:textures/entity/sword/yakuza_kasen_scabbard.png",
+    "item_model": "minepiece:item/yakuza_kasen",
+    "kind": "cane",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        7.3671,
+        -0.4456
+      ],
+      "scale": 0.55
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        7.3671,
+        -0.4456
+      ],
+      "scale": 0.55
+    }
+  }
+}

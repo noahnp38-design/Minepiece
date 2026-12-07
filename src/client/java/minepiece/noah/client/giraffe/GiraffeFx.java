@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Random;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import minepiece.noah.MinePiece;
 import minepiece.noah.ability.giraffe.GiraffeAnim;
 import minepiece.noah.ability.giraffe.GiraffeState;
@@ -43,29 +42,33 @@ import org.joml.Vector3f;
 /**
  * Rendu du Ushi Ushi no Mi dans le monde (côté client, aucune entité) :
  *  - le COU de chaque joueur hybride ou girafe : tube carré (Kaku est « carré ») qui suit la courbe partagée avec le
- *    serveur (GiraffeAnim.attackNeck pendant les techniques), taches qui ne s'étirent pas, crinière ; et la TÊTE de Kaku
- *    (museau carré, ossicônes, casquette) au bout, tournée vers le regard. Aussi en vue à la première personne pendant les
- *    techniques du cou (on voit son propre cou partir devant soi) ;
- *  - les effets : lame de Rankyaku « Sen » (fuseau lumineux cyan, pointes, traînée), entailles, ondes de choc CARRÉES du
- *    Kirimanjaro (museau carré), impacts des coups de tête, cercle de Rankyaku d'Amane Dachi, tourbillon de la rotation,
- *    lignes de vitesse du cou, poussière et nuage de transformation.
- * Haki de l'Armement (état synchronisé du lanceur) : museau, cou et sabots noircissent, les lames deviennent noires à reflets
- * violets.
+ *    serveur (GiraffeAnim.attackNeck pendant les techniques, qui part du torse posé dans Blender), taches qui ne s'étirent
+ *    pas, crinière ; et la TÊTE de Kaku au bout, tournée vers le regard. Aussi en vue à la première personne pendant les
+ *    techniques du cou ;
+ *  - les effets, modelés et peints dans Blender (tools/blender/make_giraffe_attacks.py : maillages .gmesh et UN atlas,
+ *    tous triés ensemble du loin au près, GiraffeBatch) : lame de Rankyaku « Sen » en croissant, entailles, ondes de choc
+ *    CARRÉES du Kirimanjaro et trou carré, fissures et poussière des coups de tête, tourbillon de la rotation, cercle de
+ *    Rankyaku d'Amane Dachi et sa grande lame qui file droit devant en laissant une entaille au sol.
+ * Haki de l'Armement (état synchronisé du lanceur) : museau, cou et sabots noircissent, les lames deviennent sombres à
+ * reflets violets.
  */
 public final class GiraffeFx {
 	public static final Identifier NECK = MinePiece.id("textures/entity/giraffe_neck.png");
-	private static final Identifier LENS = MinePiece.id("textures/fx/ushi/lens.png");
-	private static final Identifier STREAK = MinePiece.id("textures/fx/ushi/streak.png");
-	private static final Identifier RING = MinePiece.id("textures/fx/ushi/ring.png");
-	private static final Identifier SQUARE = MinePiece.id("textures/fx/ushi/square.png");
-	private static final Identifier SLASH = MinePiece.id("textures/fx/ushi/slash.png");
-	private static final Identifier PUFF = MinePiece.id("textures/fx/ushi/puff.png");
-	private static final int FULL = GuraMesh.FULL_BRIGHT;
 	private static final int MAX_EFFECTS = 200;
 
 	private static final List<Fx> EFFECTS = new ArrayList<>();
 	private static final List<Fx> PENDING = new ArrayList<>();
+	private static final GiraffeBatch BATCH = new GiraffeBatch();
 	private static GiraffeHeadModel head;
+	private static LocalBlade localBlade;
+
+	/** La dernière grande lame d'Amane Dachi lancée par le joueur local (suivie par la cinématique). */
+	public record LocalBlade(long time, Vec3 start, Vec3 dir, double len) {}
+
+	/** Grande lame du joueur local lancée depuis le temps de jeu since, ou null. */
+	public static LocalBlade localBlade(long since) {
+		return localBlade != null && localBlade.time() >= since ? localBlade : null;
+	}
 
 	private GiraffeFx() {}
 
@@ -100,13 +103,28 @@ public final class GiraffeFx {
 		return r << 16 | g << 8 | bl;
 	}
 
-	/** Couleur du vent : cyan clair, ou noir à reflets violets avec le Haki. */
+	/** Couleur du vent : blanc bleuté, ou noir à reflets violets avec le Haki. */
 	private static int windCore(float haki) {
 		return mix(0xF4FDFF, 0x120C1C, haki);
 	}
 
 	private static int windGlow(float haki) {
 		return mix(0x7FDFFF, 0x7A3CFF, haki);
+	}
+
+	/** Multiplicateur des lames (l'atlas les peint en cyan à cœur blanc) : blanc, ou sombre violacé avec le Haki. */
+	private static int bladeTint(float haki) {
+		return mix(0xFFFFFF, 0x3C2470, haki);
+	}
+
+	private static int bladeGlowTint(float haki) {
+		return mix(0xFFFFFF, 0xA060FF, haki);
+	}
+
+	/** Couleurs par genre de sommet des maillages (nappe, bande, lueur, vent, choc, trait). */
+	private static int[] meshColors(float haki) {
+		int b = bladeTint(haki), g = bladeGlowTint(haki), w = mix(0xFFFFFF, 0x2A1A40, haki);
+		return new int[] {b, b, g, w, mix(0xFFFFFF, 0xB89AFF, haki), windCore(haki)};
 	}
 
 	private static float sm(float a, float b, float x) {
@@ -131,6 +149,7 @@ public final class GiraffeFx {
 		final ClientLevel level;
 		final float partial;
 		final Quaternionf camRot;
+		final GiraffeBatch b;
 
 		Ctx(PoseStack ps, SubmitNodeCollector col, Vec3 cam, ClientLevel level, float partial) {
 			this.ps = ps;
@@ -139,14 +158,12 @@ public final class GiraffeFx {
 			this.level = level;
 			this.partial = partial;
 			this.camRot = new Quaternionf(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+			this.b = BATCH;
+			BATCH.camRot = this.camRot;
 		}
 
 		Vector3f rel(Vec3 w) {
 			return new Vector3f((float) (w.x - cam.x), (float) (w.y - cam.y), (float) (w.z - cam.z));
-		}
-
-		void glow(Identifier tex, java.util.function.BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
-			col.submitCustomGeometry(ps, GuraMesh.glowType(tex), draw::accept);
 		}
 	}
 
@@ -182,40 +199,14 @@ public final class GiraffeFx {
 		return new Vector3f[] {a, b};
 	}
 
-	private static void quad(VertexConsumer vc, PoseStack.Pose pose, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
-			float u0, float v0, float u1, float v1, int col, Vector3f n, int light) {
-		GuraMesh.v(vc, pose, a.x, a.y, a.z, col, u0, v0, n.x, n.y, n.z, light);
-		GuraMesh.v(vc, pose, b.x, b.y, b.z, col, u1, v0, n.x, n.y, n.z, light);
-		GuraMesh.v(vc, pose, c.x, c.y, c.z, col, u1, v1, n.x, n.y, n.z, light);
-		GuraMesh.v(vc, pose, d.x, d.y, d.z, col, u0, v1, n.x, n.y, n.z, light);
+	/** Droite horizontale d'une direction (repère local de GiraffeAnim : x = droite quand z = devant). */
+	private static Vector3f rightOf(Vector3f d) {
+		Vector3f r = new Vector3f(-d.z, 0.0F, d.x);
+		return r.lengthSquared() < 1.0E-6F ? new Vector3f(1, 0, 0) : r.normalize();
 	}
 
-	/** Bande de p0 à p1 étalée selon side (demi-largeurs w0, w1), u le long, v en travers. */
-	private static void strip(VertexConsumer vc, PoseStack.Pose pose, Vector3f p0, Vector3f p1, Vector3f side, float w0, float w1,
-			int c0, int c1, float u0, float u1) {
-		Vector3f n = nrm(new Vector3f(p1).sub(p0).cross(side));
-		GuraMesh.v(vc, pose, p0.x - side.x * w0, p0.y - side.y * w0, p0.z - side.z * w0, c0, u0, 0, n.x, n.y, n.z, FULL);
-		GuraMesh.v(vc, pose, p1.x - side.x * w1, p1.y - side.y * w1, p1.z - side.z * w1, c1, u1, 0, n.x, n.y, n.z, FULL);
-		GuraMesh.v(vc, pose, p1.x + side.x * w1, p1.y + side.y * w1, p1.z + side.z * w1, c1, u1, 1, n.x, n.y, n.z, FULL);
-		GuraMesh.v(vc, pose, p0.x + side.x * w0, p0.y + side.y * w0, p0.z + side.z * w0, c0, u0, 1, n.x, n.y, n.z, FULL);
-	}
-
-	/** Trait face caméra de p0 à p1 (coordonnées relatives à la caméra). */
-	private static void streak(VertexConsumer vc, PoseStack.Pose pose, Vector3f p0, Vector3f p1, float w0, float w1, int c0, int c1) {
-		Vector3f d = new Vector3f(p1).sub(p0);
-		Vector3f mid = new Vector3f(p0).add(p1).mul(0.5F);
-		Vector3f side = nrm(new Vector3f(d).cross(mid));
-		strip(vc, pose, p0, p1, side, w0, w1, c0, c1, 0, 1);
-	}
-
-	/** Carré (cadre) de demi-côté h dans le plan (a, b) centré en c. */
-	private static void squareFrame(VertexConsumer vc, PoseStack.Pose pose, Vector3f c, Vector3f a, Vector3f b, float h, int col, Vector3f n) {
-		Vector3f p0 = new Vector3f(c).add(new Vector3f(a).mul(-h)).add(new Vector3f(b).mul(-h));
-		Vector3f p1 = new Vector3f(c).add(new Vector3f(a).mul(h)).add(new Vector3f(b).mul(-h));
-		Vector3f p2 = new Vector3f(c).add(new Vector3f(a).mul(h)).add(new Vector3f(b).mul(h));
-		Vector3f p3 = new Vector3f(c).add(new Vector3f(a).mul(-h)).add(new Vector3f(b).mul(h));
-		quad(vc, pose, p0, p1, p2, p3, 0, 0, 1, 1, col, n, FULL);
-		quad(vc, pose, p3, p2, p1, p0, 0, 1, 1, 0, col, new Vector3f(n).negate(), FULL);
+	private static Vector3f add(Vector3f a, Vector3f b, float k) {
+		return new Vector3f(a).add(b.x * k, b.y * k, b.z * k);
 	}
 
 	// ================================================================== réception, boucle
@@ -246,7 +237,16 @@ public final class GiraffeFx {
 			}
 			case GiraffeFxPayload.RING -> {
 				add(new Ring(now, pos, p.a(), p.b(), haki));
-				shake(pos, 8.0, 10, 2);
+				shake(pos, 10.0, 10, 2);
+			}
+			case GiraffeFxPayload.AMANE_BLADE -> {
+				Minecraft mc = Minecraft.getInstance();
+				boolean mine = mc.player != null && p.owner() == mc.player.getId();
+				if (mine) {
+					localBlade = new LocalBlade((long) now, pos, v.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : v.normalize(), p.b());
+				}
+				add(new AmaneBlade(level, now, pos, v, p.a(), p.b(), haki, mine));
+				shake(pos, 40.0, 14, 3);
 			}
 			case GiraffeFxPayload.DUST -> add(new Dust(now, pos, p.a()));
 			case GiraffeFxPayload.POOF -> add(new Poof(now, pos, p.a()));
@@ -266,6 +266,7 @@ public final class GiraffeFx {
 	}
 
 	public static void clear() {
+		localBlade = null;
 		EFFECTS.clear();
 		PENDING.clear();
 	}
@@ -321,6 +322,8 @@ public final class GiraffeFx {
 				fx.render(c, age);
 			}
 		}
+		// tous les effets translucides : triés du plus loin au plus près, un seul rendu (atlas)
+		c.b.submit(c.ps, c.col);
 	}
 
 	// ================================================================== cou et tête des joueurs
@@ -399,29 +402,38 @@ public final class GiraffeFx {
 		float walkPos = pl.walkAnimation.position(partial);
 		float walkSpeed = Math.min(1.0F, pl.walkAnimation.speed(partial));
 		double sway = Math.sin(walkPos * 0.6662F) * walkSpeed;
+		// pendant une technique sans cou (Rankyaku « Sen »), le cou part du torse posé dans Blender (élan, frappe)
+		float t = vis.animTime();
 		if (full) {
 			float g = vis.growG();
-			Vec3 base = GiraffeAnim.giraffeBase(scale).scale(g);
+			Vec3[] sk = t >= 0.0F ? GiraffeAnim.socket(GiraffeAnim.GIRAFFE, vis.anim(), t, scale) : null;
+			Vec3 base = sk != null ? sk[0] : GiraffeAnim.giraffeBase(scale).scale(g);
+			Vec3 bdir = sk != null ? sk[1] : GiraffeAnim.GIRAFFE_DIR;
+			double tilt = sk != null ? Math.atan2(bdir.z, bdir.y) - Math.atan2(GiraffeAnim.GIRAFFE_DIR.z, GiraffeAnim.GIRAFFE_DIR.y) : 0.0;
 			double len = GiraffeAnim.idleNeck(GiraffeAnim.GIRAFFE, scale) * g;
-			double ang = Math.toRadians(64.0 - Mth.clamp(pitch * 0.45F, -18.0F, 30.0F) + sway * 5.0);
+			double ang = Math.toRadians(64.0 - Mth.clamp(pitch * 0.45F, -18.0F, 30.0F) + sway * 5.0) - tilt;
 			double r = Math.toRadians(relYaw * 0.4);
 			Vec3 dir = new Vec3(Math.sin(r) * Math.cos(ang), Math.sin(ang), Math.cos(r) * Math.cos(ang));
 			Vec3 head = base.add(dir.scale(len));
-			return new GiraffeAnim.Neck(base, GiraffeAnim.GIRAFFE_DIR, head, dir, null, 0.3, 0);
+			return new GiraffeAnim.Neck(base, bdir, head, dir, null, 0.3, 0);
 		}
 		float g = Math.max(0.03F, vis.growH());
 		float k4 = vis.k4();
-		Vec3 base = GiraffeAnim.hybridBase(scale, k4, 0.0);
-		if (pl.isCrouching() && k4 < 0.01F) {
+		Vec3[] sk = t >= 0.0F ? GiraffeAnim.socket(GiraffeAnim.HYBRID, vis.anim(), t, scale) : null;
+		Vec3 base = sk != null ? sk[0] : GiraffeAnim.hybridBase(scale, k4);
+		if (sk == null && pl.isCrouching() && k4 < 0.01F) {
 			base = base.add(0.0, -0.3 * scale, 0.05 * scale);
 		}
-		Vec3 bdir = GiraffeAnim.hybridBaseDir(k4, 0.0);
+		Vec3 bdir = sk != null ? sk[1] : GiraffeAnim.hybridBaseDir(k4);
 		double len = GiraffeAnim.idleNeck(GiraffeAnim.HYBRID, scale) * g;
 		Vec3 dir;
 		if (k4 > 0.01F) {
 			dir = new Vec3(0.0, 1.0, 0.3 + 0.6 * k4).normalize();
 		} else {
 			dir = new Vec3(Math.sin(Math.toRadians(relYaw)) * 0.22, 0.93, 0.2 + 0.22 * pitch / 90.0 + 0.05 * sway).normalize();
+			if (sk != null) {
+				dir = dir.add(bdir).subtract(0.0, 1.0, 0.0).normalize();   // le cou suit le torse qui se cambre puis plonge
+			}
 		}
 		Vec3 head = base.add(dir.scale(len));
 		Vec3 hd = head.subtract(base.add(bdir.scale(len * 0.55)));
@@ -557,44 +569,36 @@ public final class GiraffeFx {
 	private static void attackTrails(Ctx c, AbstractClientPlayer pl, GiraffeState gs, GiraffeAnim.Neck n, Vec3 feet, float yaw, float scale,
 			float t, float haki) {
 		int form = gs.form();
+		GiraffeBatch b = c.b;
+		int core = windCore(haki), glow = windGlow(haki);
 		switch (gs.anim()) {
 			case GiraffeAnim.ANIM_BIGAN -> {
-				// détente : lignes de vitesse le long du cou et pression d'air devant le museau
+				// détente : lignes de vitesse le long du cou, cône de vent (maillage Blender) devant le museau
 				float a = sm(GiraffeAnim.BIGAN_HODAI, GiraffeAnim.BIGAN_HODAI + 1, t)
 						* (1.0F - sm(GiraffeAnim.BIGAN_HODAI + GiraffeAnim.BIGAN_FLY, GiraffeAnim.BIGAN_HODAI + GiraffeAnim.BIGAN_FLY + 4, t));
 				if (a <= 0.01F) {
 					return;
 				}
-				Vector3f b = c.rel(GiraffeAnim.toWorld(feet, yaw, n.base()));
+				Vector3f base = c.rel(GiraffeAnim.toWorld(feet, yaw, n.base()));
 				Vector3f h = c.rel(GiraffeAnim.toWorld(feet, yaw, n.head()));
-				Vector3f d = nrm(new Vector3f(h).sub(b));
+				Vector3f d = nrm(new Vector3f(h).sub(base));
 				Vector3f[] ab = basis(d);
 				Random rnd = new Random(gs.animStart());
-				int core = windCore(haki), glow = windGlow(haki);
-				c.glow(STREAK, (pose, vc) -> {
-					for (int i = 0; i < 12; i++) {
-						double ang = rnd.nextDouble() * Math.PI * 2;
-						float rad = (float) (0.45 + rnd.nextDouble() * 0.6) * scale;
-						Vector3f off = new Vector3f(ab[0]).mul((float) Math.cos(ang) * rad).add(new Vector3f(ab[1]).mul((float) Math.sin(ang) * rad));
-						float s0 = (float) rnd.nextDouble() * 0.5F, s1 = s0 + 0.3F + (float) rnd.nextDouble() * 0.4F;
-						float len = h.distance(b);
-						Vector3f p0 = new Vector3f(b).add(new Vector3f(d).mul(len * s0)).add(off);
-						Vector3f p1 = new Vector3f(b).add(new Vector3f(d).mul(len * Math.min(1.05F, s1))).add(off);
-						streak(vc, pose, p0, p1, 0.02F, 0.05F, argb(0.0F, glow), argb(0.75F * a, i % 3 == 0 ? core : glow));
-					}
-					// cône de vent devant le museau
-					for (int i = 0; i < 8; i++) {
-						double ang = i * Math.PI / 4 + t * 0.4;
-						Vector3f off = new Vector3f(ab[0]).mul((float) Math.cos(ang)).add(new Vector3f(ab[1]).mul((float) Math.sin(ang)));
-						Vector3f p0 = new Vector3f(h).add(new Vector3f(d).mul(0.3F * scale));
-						Vector3f p1 = new Vector3f(h).add(new Vector3f(d).mul(-1.4F * scale)).add(new Vector3f(off).mul(0.9F * scale));
-						streak(vc, pose, p0, p1, 0.06F, 0.01F, argb(0.85F * a, core), argb(0.0F, glow));
-					}
-				});
+				float len = h.distance(base);
+				for (int i = 0; i < 14; i++) {
+					double ang = rnd.nextDouble() * Math.PI * 2;
+					float rad = (float) (0.45 + rnd.nextDouble() * 0.7) * scale;
+					Vector3f off = new Vector3f(ab[0]).mul((float) Math.cos(ang) * rad).add(new Vector3f(ab[1]).mul((float) Math.sin(ang) * rad));
+					float s0 = (float) rnd.nextDouble() * 0.5F, s1 = s0 + 0.3F + (float) rnd.nextDouble() * 0.4F;
+					Vector3f p0 = add(base, d, len * s0).add(off);
+					Vector3f p1 = add(base, d, len * Math.min(1.05F, s1)).add(off);
+					b.streak(p0, p1, 0.03F * scale, 0.07F * scale, argb(0.0F, glow), argb(0.8F * a, i % 3 == 0 ? core : glow), GiraffeBatch.STREAK);
+				}
+				b.mesh(GiraffeMesh.get("speed_cone"), add(h, d, 0.5F * scale), ab[0], ab[1], d, 1.2F * scale, 1.2F * scale, 2.6F * scale,
+						meshColors(haki), 0.95F * a);
 			}
 			case GiraffeAnim.ANIM_HENCHI -> {
 				// coups de tête en fouet : traînée floue de la tête sur ses dernières positions
-				int core = windCore(haki), glow = windGlow(haki);
 				Vector3f[] pts = new Vector3f[7];
 				for (int i = 0; i < pts.length; i++) {
 					float tt = Math.max(0.0F, t - i * 0.35F);
@@ -605,38 +609,40 @@ public final class GiraffeFx {
 					return;
 				}
 				float a = Math.min(1.0F, speed / 3.0F);
-				c.glow(STREAK, (pose, vc) -> {
-					for (int i = 0; i < pts.length - 1; i++) {
-						float k0 = 1.0F - i / (float) (pts.length - 1), k1 = 1.0F - (i + 1) / (float) (pts.length - 1);
-						streak(vc, pose, pts[i], pts[i + 1], 0.45F * scale * k0, 0.45F * scale * k1, argb(0.55F * a * k0, core), argb(0.55F * a * k1, glow));
-					}
-				});
+				for (int i = 0; i < pts.length - 1; i++) {
+					float k0 = 1.0F - i / (float) (pts.length - 1), k1 = 1.0F - (i + 1) / (float) (pts.length - 1);
+					b.streak(pts[i], pts[i + 1], 0.45F * scale * k0, 0.45F * scale * k1, argb(0.6F * a * k0, core), argb(0.6F * a * k1, glow),
+							GiraffeBatch.STREAK);
+				}
 			}
 			case GiraffeAnim.ANIM_AMANE -> {
-				// tourbillon de vent autour du corps qui tourne, de plus en plus serré et rapide
-				float build = sm(6, 26, t) * (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 2, GiraffeAnim.AMANE_RELEASE + 14, t));
+				// tourbillon de vent autour du corps qui tourne (maillage Blender), un peu plus rapide que le corps
+				float build = sm(6, 22, t) * (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 2, GiraffeAnim.AMANE_RELEASE + 12, t));
 				if (build <= 0.01F) {
 					return;
 				}
 				float spin = GiraffeAnim.amaneSpin(t);
-				int core = windCore(haki), glow = windGlow(haki);
 				Vector3f center = c.rel(feet);
-				float k = form == GiraffeAnim.GIRAFFE ? 1.6F : 1.0F;
-				c.glow(STREAK, (pose, vc) -> {
-					for (int h = 0; h < 7; h++) {
-						float y = (0.15F + h * 0.42F) * k;
-						float rad = (1.5F + 0.35F * (float) Math.sin(h * 1.7F)) * k * scale;
-						double a0 = Math.toRadians(spin * 1.15 + h * 51.0);
-						int segs = 10;
-						for (int s = 0; s < segs; s++) {
-							double aa = a0 + s * 0.16, ab2 = a0 + (s + 1) * 0.16;
-							Vector3f p0 = new Vector3f(center).add((float) Math.cos(aa) * rad, y + s * 0.02F, (float) Math.sin(aa) * rad);
-							Vector3f p1 = new Vector3f(center).add((float) Math.cos(ab2) * rad, y + (s + 1) * 0.02F, (float) Math.sin(ab2) * rad);
-							float al = build * 0.9F * (s / (float) segs);
-							streak(vc, pose, p0, p1, 0.16F * k, 0.16F * k, argb(al, s > segs - 3 ? core : glow), argb(al, s > segs - 3 ? core : glow));
-						}
-					}
-				});
+				float k = (form == GiraffeAnim.GIRAFFE ? 1.6F : 1.0F) * scale;
+				int[] rgb = meshColors(haki);
+				GiraffeMesh whirl = GiraffeMesh.get("whirl");
+				for (int layer = 0; layer < 2; layer++) {
+					float ya = gs.yaw() + spin * (1.15F + 0.2F * layer) + layer * 137.0F;
+					Vec3 r = GiraffeAnim.right(ya), f = GiraffeAnim.forward(ya);
+					float rad = (1.45F + 0.5F * layer) * k * (1.0F - 0.15F * sm(20, GiraffeAnim.AMANE_RELEASE, t));
+					b.mesh(whirl, center, v3(r), new Vector3f(0, 1, 0), v3(f), rad, (2.5F - 0.4F * layer) * k, rad, rgb,
+							(layer == 0 ? 0.9F : 0.5F) * build);
+				}
+				// poussière soulevée au sol tout autour
+				Random rnd = new Random(gs.animStart() * 7 + (long) (t / 3));
+				for (int i = 0; i < 6; i++) {
+					double ang = rnd.nextDouble() * Math.PI * 2 + Math.toRadians(spin);
+					float rr = (1.2F + (float) rnd.nextDouble() * 1.4F) * k;
+					Vector3f p = add(center, new Vector3f((float) Math.cos(ang), 0, (float) Math.sin(ang)), rr).add(0, 0.25F + 0.3F * (float) rnd.nextDouble(), 0);
+					int frame = Math.min(3, (int) ((t % 3) + rnd.nextInt(2)));
+					b.billboard(p, (0.35F + 0.25F * (float) rnd.nextDouble()) * k, (float) rnd.nextDouble() * 6.28F, argb(0.7F * build, 0xFFFFFF),
+							GiraffeBatch.DUST[frame]);
+				}
 			}
 			default -> {}
 		}
@@ -644,7 +650,7 @@ public final class GiraffeFx {
 
 	// ================================================================== W : lame de Rankyaku « Sen »
 
-	/** Fuseau d'air cyan à cœur blanc qui file droit devant, pointes de vent, longue traînée ; s'arrête au mur. */
+	/** Lame d'air en croissant (maillage Blender : nappe, tranchant, lueur) qui file droit devant ; s'arrête au mur. */
 	static final class Blade extends Fx {
 		final Vec3 start;
 		final Vec3 dir;
@@ -670,36 +676,25 @@ public final class GiraffeFx {
 			if (fade <= 0.01F) {
 				return;
 			}
+			GiraffeBatch b = c.b;
 			Vector3f d = v3(dir);
+			Vector3f right = rightOf(d);
+			Vector3f up = nrm(new Vector3f(right).cross(d));
 			Vector3f tip = c.rel(start.add(dir.scale(dist)));
-			Vector3f s1 = new Vector3f(d).cross(new Vector3f(0, 1, 0));
-			final Vector3f side1 = s1.lengthSquared() < 1.0E-4F ? basis(d)[0] : s1.normalize();
-			Vector3f side2 = nrm(new Vector3f(side1).cross(d));
-			float lb = 4.4F * size * (0.6F + 0.4F * grow), wb = 1.15F * size * grow;
-			Vector3f tail = new Vector3f(tip).sub(new Vector3f(d).mul(lb));
-			Vector3f head = new Vector3f(tip).add(new Vector3f(d).mul(0.4F * size));
+			float half = 1.35F * size * (0.55F + 0.45F * grow);
+			b.mesh(GiraffeMesh.get("crescent"), tip, right, up, d, half, half, half * 1.1F, meshColors(haki), 0.95F * fade);
+			// traînées de vent derrière la lame
 			int core = windCore(haki), glow = windGlow(haki);
-			// fuseau : deux plans croisés (lens.png : blanc au centre, cyan au bord)
-			c.glow(LENS, (pose, vc) -> {
-				strip(vc, pose, tail, head, side1, wb, wb, argb(0.95F * fade, core), argb(0.95F * fade, core), 0, 1);
-				strip(vc, pose, tail, head, side2, wb * 0.8F, wb * 0.8F, argb(0.95F * fade, core), argb(0.95F * fade, core), 0, 1);
-				// halo plus large et plus doux
-				strip(vc, pose, tail, head, side1, wb * 2.0F, wb * 2.0F, argb(0.35F * fade, glow), argb(0.35F * fade, glow), 0, 1);
-			});
-			// traînée et pointes de vent
-			float trail = Math.min(dist, 9.0F * size);
-			Vector3f back = new Vector3f(tip).sub(new Vector3f(d).mul(trail));
-			c.glow(STREAK, (pose, vc) -> {
-				strip(vc, pose, back, tail, side1, 0.05F * size, wb * 0.5F, argb(0.0F, glow), argb(0.55F * fade, glow), 0, 1);
-				strip(vc, pose, back, tail, side2, 0.05F * size, wb * 0.4F, argb(0.0F, glow), argb(0.45F * fade, glow), 0, 1);
-				for (int i = 0; i < 7; i++) {
-					double ang = i * Math.PI * 2 / 7 + age * 0.35;
-					Vector3f out = new Vector3f(side1).mul((float) Math.cos(ang)).add(new Vector3f(side2).mul((float) Math.sin(ang)));
-					Vector3f p0 = new Vector3f(tip).sub(new Vector3f(d).mul(lb * (0.15F + 0.08F * (i % 3))));
-					Vector3f p1 = new Vector3f(p0).sub(new Vector3f(d).mul(2.2F * size)).add(new Vector3f(out).mul(1.3F * size * grow));
-					streak(vc, pose, p0, p1, 0.1F * size, 0.0F, argb(0.95F * fade, core), argb(0.0F, glow));
-				}
-			});
+			float trail = Math.min(dist, 7.0F * size);
+			for (int i = -2; i <= 2; i++) {
+				float f = i / 2.0F;
+				Vector3f p0 = add(add(tip, right, f * half * 0.85F), d, -0.62F * half * f * f - 0.15F);
+				Vector3f p1 = add(p0, d, -trail * (1.0F - 0.3F * Math.abs(f)));
+				b.streak(p0, p1, 0.1F * size, 0.01F, argb(0.85F * fade, core), argb(0.0F, glow), GiraffeBatch.STREAK);
+			}
+			if (age < 3.0F) {
+				b.billboard(c.rel(start), 1.1F * size * (1.0F - age / 3.0F), age, argb(0.9F, bladeGlowTint(haki)), GiraffeBatch.SPARK);
+			}
 		}
 
 		@Override
@@ -712,7 +707,7 @@ public final class GiraffeFx {
 		}
 	}
 
-	/** Entaille : deux traits croisés face à la lame, petit anneau d'air (sur un mur : poussière en plus). */
+	/** Entaille : deux tranchants croisés face à la lame, onde d'air ; sur un mur, des fissures qui restent un moment. */
 	static final class Cut extends Fx {
 		final Vec3 pos;
 		final Vec3 dir;
@@ -722,7 +717,7 @@ public final class GiraffeFx {
 		final float roll;
 
 		Cut(double born, Vec3 pos, Vec3 dir, float size, boolean wall, float haki) {
-			super(born, 12.0F);
+			super(born, wall ? 40.0F : 12.0F);
 			this.pos = pos;
 			this.dir = dir.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : dir.normalize();
 			this.size = size;
@@ -733,26 +728,29 @@ public final class GiraffeFx {
 
 		@Override
 		void render(Ctx c, float age) {
+			GiraffeBatch b = c.b;
 			float k = sm(0, 3, age);
 			float fade = 1.0F - sm(4, 12, age);
 			Vector3f d = v3(dir);
 			Vector3f[] ab = basis(d);
 			Vector3f center = c.rel(pos.subtract(dir.scale(wall ? 0.06 : 0.0)));
-			int core = windCore(haki), glow = windGlow(haki);
+			if (wall) {
+				b.flat(add(center, d, -0.02F), ab[0], ab[1], 1.0F * size, argb(0.9F * (1.0F - sm(22, 40, age)), 0xFFFFFF), GiraffeBatch.CRACK);
+			}
+			if (fade <= 0.01F) {
+				return;
+			}
+			int tint = bladeTint(haki);
 			float len = (1.1F + 0.6F * k) * size;
-			c.glow(SLASH, (pose, vc) -> {
-				for (int i = 0; i < 2; i++) {
-					double a = roll + (i == 0 ? 0.6 : -0.6);
-					Vector3f along = new Vector3f(ab[0]).mul((float) Math.cos(a)).add(new Vector3f(ab[1]).mul((float) Math.sin(a)));
-					Vector3f across = new Vector3f(along).cross(d).normalize();
-					Vector3f p0 = new Vector3f(center).sub(new Vector3f(along).mul(len));
-					Vector3f p1 = new Vector3f(center).add(new Vector3f(along).mul(len));
-					strip(vc, pose, p0, p1, across, 0.16F * size, 0.16F * size, argb(fade, core), argb(fade, core), 0, 1);
-					strip(vc, pose, p0, p1, across, 0.4F * size, 0.4F * size, argb(0.4F * fade, glow), argb(0.4F * fade, glow), 0, 1);
-				}
-			});
-			c.glow(RING, (pose, vc) -> GuraMesh.ring(vc, pose, center, d, 0.2F * size + k * 0.9F * size, 0.5F * size + k * 1.5F * size,
-					argb(0.45F * fade, glow), 24, age * 0.2F, 0.05F, age));
+			for (int i = 0; i < 2; i++) {
+				double a = roll + (i == 0 ? 0.6 : -0.6);
+				Vector3f along = new Vector3f(ab[0]).mul((float) Math.cos(a)).add(new Vector3f(ab[1]).mul((float) Math.sin(a)));
+				Vector3f across = nrm(new Vector3f(along).cross(d));
+				b.strip(add(center, along, -len), add(center, along, len), across, 0.28F * size, 0.28F * size, argb(fade, tint), argb(fade, tint),
+						GiraffeBatch.BAND, 0, 1);
+			}
+			b.flat(center, ab[0], ab[1], (0.4F + 1.5F * k) * size, argb(0.7F * fade, bladeGlowTint(haki)), GiraffeBatch.SHOCKRING);
+			b.billboard(center, 0.9F * size * (1.0F - 0.5F * k), roll, argb(fade, bladeGlowTint(haki)), GiraffeBatch.SPARK);
 		}
 
 		@Override
@@ -769,6 +767,7 @@ public final class GiraffeFx {
 
 	// ================================================================== X : ondes de choc carrées du Kirimanjaro
 
+	/** Cadres carrés biseautés (maillage Blender) qui s'élargissent ; sur un mur, cratère carré fissuré. */
 	static final class SquareShock extends Fx {
 		final Vec3 pos;
 		final Vec3 dir;
@@ -778,7 +777,7 @@ public final class GiraffeFx {
 		final int frames;
 
 		SquareShock(double born, Vec3 pos, Vec3 dir, float size, boolean wall, float haki, int frames) {
-			super(born, 16.0F);
+			super(born, wall ? 50.0F : 16.0F);
 			this.pos = pos;
 			this.dir = dir.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : dir.normalize();
 			this.size = size;
@@ -789,42 +788,40 @@ public final class GiraffeFx {
 
 		@Override
 		void render(Ctx c, float age) {
+			GiraffeBatch b = c.b;
 			Vector3f d = v3(dir);
 			// carrés alignés sur l'horizontale (comme le museau de Kaku)
 			Vector3f a = nrm(new Vector3f(d).cross(new Vector3f(0, 1, 0)));
-			if (a.lengthSquared() < 0.5F) {
+			if (Math.abs(d.y) > 0.98F) {
 				a = new Vector3f(1, 0, 0);
 			}
-			Vector3f b = nrm(new Vector3f(a).cross(d));
+			Vector3f bb = nrm(new Vector3f(a).cross(d));
 			Vector3f center = c.rel(pos.subtract(dir.scale(wall ? 0.15 : 0.0)));
-			int light = mix(0xFFF6E2, 0xB89AFF, haki), dark = mix(0xE9D8B4, 0x5A2CC0, haki);
-			final Vector3f fa = a, fb = b;
-			c.glow(SQUARE, (pose, vc) -> {
-				for (int i = 0; i < frames; i++) {
-					float tt = age - i * 2.2F;
-					if (tt < 0) {
-						continue;
-					}
-					float k = 1.0F - (float) Math.pow(1.0F - Math.min(1.0F, tt / 10.0F), 3);
-					float half = (0.5F + 3.2F * k) * size * (1.0F - 0.15F * i);
-					float al = (1.0F - sm(4, 12, tt)) * (i == 0 ? 0.95F : 0.7F);
-					Vector3f cc = new Vector3f(center).sub(new Vector3f(d).mul(i * 0.35F * size * k));
-					squareFrame(vc, pose, cc, fa, fb, half, argb(al, i == 0 ? light : dark), d);
+			if (wall) {
+				b.flat(add(center, d, 0.12F), a, bb, 1.9F * size, argb(0.95F * (1.0F - sm(30, 50, age)), 0xFFFFFF), GiraffeBatch.SQUARECRACK);
+			}
+			int[] rgb = meshColors(haki);
+			GiraffeMesh sq = GiraffeMesh.get("square");
+			for (int i = 0; i < frames; i++) {
+				float tt = age - i * 2.2F;
+				if (tt < 0) {
+					continue;
 				}
-			});
+				float k = 1.0F - (float) Math.pow(1.0F - Math.min(1.0F, tt / 10.0F), 3);
+				float half = (0.5F + 3.2F * k) * size * (1.0F - 0.15F * i);
+				float al = (1.0F - sm(4, 12, tt)) * (i == 0 ? 1.0F : 0.75F);
+				b.mesh(sq, add(center, d, -i * 0.35F * size * k), a, bb, d, half, half, half * 0.8F, rgb, al);
+			}
 			// lignes de vitesse qui partent du centre dans le plan du carré
 			float fade = 1.0F - sm(3, 10, age);
 			if (fade > 0.01F) {
-				c.glow(STREAK, (pose, vc) -> {
-					for (int i = 0; i < 12; i++) {
-						double ang = i * Math.PI / 6 + 0.13;
-						Vector3f out = new Vector3f(fa).mul((float) Math.cos(ang)).add(new Vector3f(fb).mul((float) Math.sin(ang)));
-						float r0 = (0.6F + age * 0.35F) * size, r1 = r0 + (1.2F + 0.4F * (i % 3)) * size;
-						Vector3f p0 = new Vector3f(center).add(new Vector3f(out).mul(r0));
-						Vector3f p1 = new Vector3f(center).add(new Vector3f(out).mul(r1));
-						streak(vc, pose, p0, p1, 0.08F * size, 0.0F, argb(0.9F * fade, light), argb(0.0F, dark));
-					}
-				});
+				int lc = mix(0xFFF6E2, 0xB89AFF, haki), dc = mix(0xE9D8B4, 0x5A2CC0, haki);
+				for (int i = 0; i < 12; i++) {
+					double ang = i * Math.PI / 6 + 0.13;
+					Vector3f out = new Vector3f(a).mul((float) Math.cos(ang)).add(new Vector3f(bb).mul((float) Math.sin(ang)));
+					float r0 = (0.6F + age * 0.35F) * size, r1 = r0 + (1.2F + 0.4F * (i % 3)) * size;
+					b.streak(add(center, out, r0), add(center, out, r1), 0.09F * size, 0.0F, argb(0.9F * fade, lc), argb(0.0F, dc), GiraffeBatch.STREAK);
+				}
 			}
 		}
 
@@ -841,41 +838,57 @@ public final class GiraffeFx {
 
 	// ================================================================== C : impacts des coups de tête
 
+	/** La tête s'abat : fissures au sol (restent un moment), onde au ras du sol, bouffées de poussière en aplats. */
 	static final class Strike extends Fx {
 		final Vec3 pos;
 		final float size;
 		final float haki;
+		final float roll;
 
 		Strike(double born, Vec3 pos, float size, float haki) {
-			super(born, 14.0F);
+			super(born, 34.0F);
 			this.pos = pos;
 			this.size = size;
 			this.haki = haki;
+			this.roll = (float) (born * 1.3 % (Math.PI * 2));
 		}
 
 		@Override
 		void render(Ctx c, float age) {
+			GiraffeBatch b = c.b;
 			float k = 1.0F - (float) Math.pow(1.0F - Math.min(1.0F, age / 8.0F), 2);
 			float fade = 1.0F - sm(4, 14, age);
-			Vector3f center = c.rel(new Vec3(pos.x, Math.floor(pos.y - 0.3) + 1.04, pos.z));
-			int col = mix(0xFFF3DA, 0x8A5CFF, haki);
-			c.glow(RING, (pose, vc) -> GuraMesh.ring(vc, pose, center, new Vector3f(0, 1, 0), (0.3F + 1.4F * k) * size, (0.7F + 2.0F * k) * size,
-					argb(0.6F * fade, col), 28, 0.0F, 0.04F, age));
-			c.glow(STREAK, (pose, vc) -> {
-				for (int i = 0; i < 8; i++) {
-					double ang = i * Math.PI / 4 + 0.4;
-					Vector3f out = new Vector3f((float) Math.cos(ang), 0, (float) Math.sin(ang));
-					Vector3f p0 = new Vector3f(center).add(new Vector3f(out).mul(0.3F * size)).add(0, 0.05F, 0);
-					Vector3f p1 = new Vector3f(center).add(new Vector3f(out).mul((0.9F + 1.4F * k) * size)).add(0, 0.05F + 0.5F * k * size, 0);
-					streak(vc, pose, p0, p1, 0.1F * size, 0.0F, argb(0.8F * fade, col), argb(0.0F, col));
-				}
-			});
+			Vector3f g = c.rel(new Vec3(pos.x, Math.floor(pos.y - 0.3) + 1.02, pos.z));
+			Vector3f ex = new Vector3f((float) Math.cos(roll), 0, (float) Math.sin(roll));
+			Vector3f ez = new Vector3f(-ex.z, 0, ex.x);
+			b.flat(g, ex, ez, 1.35F * size, argb(0.9F * (1.0F - sm(20, 34, age)), 0xFFFFFF), GiraffeBatch.CRACK);
+			if (fade <= 0.01F) {
+				return;
+			}
+			int col = mix(0xFFFFFF, 0x8A5CFF, haki);
+			b.flat(add(g, new Vector3f(0, 1, 0), 0.03F), ex, ez, (0.4F + 2.3F * k) * size, argb(0.75F * fade, col), GiraffeBatch.SHOCKRING);
+			for (int i = 0; i < 8; i++) {
+				double ang = i * Math.PI / 4 + 0.4;
+				Vector3f out = new Vector3f((float) Math.cos(ang), 0, (float) Math.sin(ang));
+				Vector3f p0 = add(g, out, 0.3F * size).add(0, 0.05F, 0);
+				Vector3f p1 = add(g, out, (0.9F + 1.4F * k) * size).add(0, 0.05F + 0.5F * k * size, 0);
+				b.streak(p0, p1, 0.1F * size, 0.0F, argb(0.85F * fade, mix(0xFFF3DA, 0x8A5CFF, haki)), argb(0.0F, col), GiraffeBatch.STREAK);
+			}
+			// poussière en aplats (4 images de plus en plus dispersées)
+			int frame = Math.min(3, (int) (age / 3.5F));
+			float dfade = 1.0F - sm(8, 16, age);
+			for (int i = 0; i < 7; i++) {
+				double ang = i * Math.PI * 2 / 7 + roll;
+				float rr = (0.5F + 1.1F * k) * size;
+				Vector3f p = add(g, new Vector3f((float) Math.cos(ang), 0, (float) Math.sin(ang)), rr).add(0, 0.25F + 0.35F * k * size, 0);
+				b.billboard(p, (0.35F + 0.25F * k) * size, roll + i, argb(0.9F * dfade, 0xFFFFFF), GiraffeBatch.DUST[frame]);
+			}
 		}
 
 		@Override
 		void tick(ClientLevel level, float age) {
 			if (age < 0.5F) {
-				for (int i = 0; i < 9; i++) {
+				for (int i = 0; i < 6; i++) {
 					double a = level.getRandom().nextDouble() * Math.PI * 2;
 					level.addParticle(ParticleTypes.POOF, pos.x + Math.cos(a) * 0.5, pos.y + 0.1, pos.z + Math.sin(a) * 0.5,
 							Math.cos(a) * 0.12, 0.05, Math.sin(a) * 0.12);
@@ -886,6 +899,7 @@ public final class GiraffeFx {
 
 	// ================================================================== V : cercle de Rankyaku d'Amane Dachi
 
+	/** Anneau tranchant très fin qui s'élargit à l'horizontale, traînées de vent (maillage Blender), poussière au sol. */
 	static final class Ring extends Fx {
 		final Vec3 center;
 		final float max;
@@ -893,7 +907,7 @@ public final class GiraffeFx {
 		final float haki;
 
 		Ring(double born, Vec3 center, float max, float y, float haki) {
-			super(born, GiraffeAnim.AMANE_RING + 8.0F);
+			super(born, GiraffeAnim.AMANE_RING + 10.0F);
 			this.center = center;
 			this.max = max;
 			this.y = y;
@@ -907,42 +921,43 @@ public final class GiraffeFx {
 
 		@Override
 		void render(Ctx c, float age) {
+			GiraffeBatch b = c.b;
 			float r = radius(age);
-			float fade = 1.0F - sm(GiraffeAnim.AMANE_RING - 2, GiraffeAnim.AMANE_RING + 8, age);
-			float bright = 0.4F + 0.6F * (1.0F - sm(0, GiraffeAnim.AMANE_RING, age));
+			float fade = 1.0F - sm(GiraffeAnim.AMANE_RING - 2, GiraffeAnim.AMANE_RING + 10, age);
+			float bright = 0.55F + 0.45F * (1.0F - sm(0, GiraffeAnim.AMANE_RING, age));
 			Vector3f cc = c.rel(center.add(0, y, 0));
-			int core = windCore(haki), glow = windGlow(haki);
+			int tint = bladeTint(haki), gl = bladeGlowTint(haki);
 			int segs = 96;
-			// bande verticale fine (le tranchant) et halo plus haut
-			c.glow(LENS, (pose, vc) -> {
-				for (int s = 0; s < segs; s++) {
-					double a0 = s * Math.PI * 2 / segs, a1 = (s + 1) * Math.PI * 2 / segs;
-					Vector3f p0 = new Vector3f(cc).add((float) Math.cos(a0) * r, 0, (float) Math.sin(a0) * r);
-					Vector3f p1 = new Vector3f(cc).add((float) Math.cos(a1) * r, 0, (float) Math.sin(a1) * r);
-					Vector3f up = new Vector3f(0, 1, 0);
-					strip(vc, pose, p0, p1, up, 0.13F, 0.13F, argb(fade * bright, core), argb(fade * bright, core), 0, 1);
-					strip(vc, pose, p0, p1, up, 0.6F, 0.6F, argb(0.35F * fade, glow), argb(0.35F * fade, glow), 0, 1);
+			// la nappe tranchante vue de dessus (cœur blanc, halo cyan) et le tranchant vertical
+			b.annulus(cc, Math.max(0.1F, r - 0.7F), r + 0.5F, argb(fade * bright, tint), argb(fade * bright, tint), GiraffeBatch.RING, segs, 6, 0);
+			float hh = 0.32F;
+			for (int s = 0; s < segs; s++) {
+				double a0 = s * Math.PI * 2 / segs, a1 = (s + 1) * Math.PI * 2 / segs;
+				float x0 = cc.x + (float) Math.cos(a0) * r, z0 = cc.z + (float) Math.sin(a0) * r;
+				float x1 = cc.x + (float) Math.cos(a1) * r, z1 = cc.z + (float) Math.sin(a1) * r;
+				float u0 = (s % 16) / 16.0F, u1 = (s % 16 + 1) / 16.0F;
+				int col = argb(0.9F * fade * bright, tint);
+				b.quad(x0, cc.y - hh, z0, x1, cc.y - hh, z1, x1, cc.y + hh, z1, x0, cc.y + hh, z0, GiraffeBatch.BAND,
+						u0, 0, u1, 0, u1, 1, u0, 1, col, col, col, col);
+			}
+			// traînées de vent qui partent vers l'extérieur et le haut
+			b.mesh(GiraffeMesh.get("wind_arcs"), cc, new Vector3f(1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, 1),
+					r, 1.6F + 0.08F * r, r, meshColors(haki), 0.85F * fade);
+			// poussière au sol sous l'anneau
+			float dfade = 1.0F - sm(4, GiraffeAnim.AMANE_RING + 6, age);
+			if (dfade > 0.01F) {
+				Vector3f g = c.rel(center).add(0, 0.35F, 0);
+				int frame = Math.min(3, (int) (age / 4.0F));
+				for (int i = 0; i < 28; i++) {
+					double ang = i * Math.PI * 2 / 28 + 0.11 * i;
+					float rr = r * (0.92F + 0.05F * (i % 3));
+					b.billboard(add(g, new Vector3f((float) Math.cos(ang), 0, (float) Math.sin(ang)), rr), 0.55F + 0.03F * r, i * 1.7F,
+							argb(0.85F * dfade, 0xFFFFFF), GiraffeBatch.DUST[frame]);
 				}
-			});
-			// lame plate vue de dessus : couronne horizontale qui s'efface vers l'intérieur
-			c.glow(RING, (pose, vc) -> GuraMesh.ring(vc, pose, cc, new Vector3f(0, 1, 0), Math.max(0.2F, r - 1.6F), r + 0.25F,
-					argb(0.55F * fade, glow), 96, age * 0.1F, 0.0F, age));
-			// arcs de vent au-dessus et au-dessous du tranchant
-			c.glow(STREAK, (pose, vc) -> {
-				for (int i = 0; i < 9; i++) {
-					double a0 = i * 0.7 + age * 0.08 * (i % 2 == 0 ? 1 : -1);
-					float hy = ((i % 5) - 2) * 0.35F;
-					float rr = r * (0.9F + 0.03F * (i % 4));
-					int n = 12;
-					for (int s = 0; s < n; s++) {
-						double aa = a0 + s * 0.06, ab = a0 + (s + 1) * 0.06;
-						Vector3f p0 = new Vector3f(cc).add((float) Math.cos(aa) * rr, hy, (float) Math.sin(aa) * rr);
-						Vector3f p1 = new Vector3f(cc).add((float) Math.cos(ab) * rr, hy, (float) Math.sin(ab) * rr);
-						float al = 0.6F * fade * (float) Math.sin(Math.PI * s / n);
-						streak(vc, pose, p0, p1, 0.08F, 0.08F, argb(al, core), argb(al, core));
-					}
-				}
-			});
+			}
+			if (age < 3.0F) {
+				b.billboard(cc, 2.5F * (1.0F - age / 3.0F) + 0.5F, age, argb(0.9F, gl), GiraffeBatch.SPARK);
+			}
 		}
 
 		@Override
@@ -951,11 +966,122 @@ public final class GiraffeFx {
 				return;
 			}
 			float r = radius(age);
-			for (int i = 0; i < 2; i++) {
+			for (int i = 0; i < 3; i++) {
 				double a = level.getRandom().nextDouble() * Math.PI * 2;
 				double x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r;
 				level.addParticle(ParticleTypes.CLOUD, x, center.y + y + (level.getRandom().nextDouble() - 0.5) * 0.4, z,
 						Math.cos(a) * 0.15, 0.0, Math.sin(a) * 0.15);
+			}
+		}
+	}
+
+	/**
+	 * V : la grande lame envoyée droit devant après la rotation (comme contre Zoro) : croissant géant (maillage Blender), masse
+	 * de Rankyaku plus pâle derrière, cône de vitesse, longues traînées ; elle laisse une entaille au sol le long du trajet.
+	 */
+	static final class AmaneBlade extends Fx {
+		final Vec3 start;
+		final Vec3 dir;
+		final float half;
+		final float len;
+		final float haki;
+		/** Lame du joueur local : pendant sa cinématique, la caméra la suit de près (au ras du sol, sur le côté droit). */
+		final boolean mine;
+		/** Hauteur du sol sous le trajet, tous les 2 blocs (NaN : pas de sol proche). */
+		final float[] ground;
+
+		AmaneBlade(ClientLevel level, double born, Vec3 start, Vec3 dir, float half, float len, float haki, boolean mine) {
+			super(born, (float) (len / GiraffeAnim.AMANE_BLADE_SPEED) + 60.0F);
+			this.start = start;
+			Vec3 h = new Vec3(dir.x, 0.0, dir.z);
+			this.dir = h.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : h.normalize();
+			this.half = half;
+			this.len = len;
+			this.haki = haki;
+			this.mine = mine;
+			int n = (int) Math.ceil(len / 2.0) + 1;
+			ground = new float[n];
+			for (int i = 0; i < n; i++) {
+				Vec3 p = start.add(this.dir.scale(i * 2.0));
+				ground[i] = Float.NaN;
+				BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+				for (int dy = 0; dy <= 4; dy++) {
+					q.set(Mth.floor(p.x), Mth.floor(p.y) - dy, Mth.floor(p.z));
+					if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) {
+						ground[i] = (float) level.getBlockState(q).getCollisionShape(level, q).max(net.minecraft.core.Direction.Axis.Y) + q.getY();
+						break;
+					}
+				}
+			}
+		}
+
+		float flight() {
+			return (float) (len / GiraffeAnim.AMANE_BLADE_SPEED);
+		}
+
+		@Override
+		void render(Ctx c, float age) {
+			GiraffeBatch b = c.b;
+			float flight = flight();
+			float dist = Math.min(len, (float) GiraffeAnim.AMANE_BLADE_SPEED * age);
+			float fade = 1.0F - sm(flight, flight + 8.0F, age);
+			float grow = sm(0.0F, 3.0F, age);
+			Vector3f d = v3(dir);
+			Vector3f right = rightOf(d);
+			Vector3f up = new Vector3f(0, 1, 0);
+			// entaille au sol (reste après le passage de la lame)
+			float gfade = 1.0F - sm(flight + 30.0F, flight + 60.0F, age);
+			for (int i = 0; i + 1 < ground.length && i * 2.0F < dist; i++) {
+				if (Float.isNaN(ground[i]) || Float.isNaN(ground[i + 1])) {
+					continue;
+				}
+				float s0 = i * 2.0F, s1 = Math.min(dist, (i + 1) * 2.0F);
+				Vec3 w0 = start.add(dir.scale(s0)), w1 = start.add(dir.scale(s1));
+				Vector3f p0 = c.rel(new Vec3(w0.x, ground[i] + 0.02, w0.z));
+				Vector3f p1 = c.rel(new Vec3(w1.x, ground[i + 1] + 0.02, w1.z));
+				float wd = 0.5F + 0.25F * half / (float) GiraffeAnim.AMANE_BLADE_HALF;
+				b.strip(p0, p1, right, wd, wd, argb(0.95F * gfade, 0xFFFFFF), argb(0.95F * gfade, 0xFFFFFF), GiraffeBatch.CUT, s0 / len, s1 / len);
+			}
+			if (fade <= 0.01F) {
+				return;
+			}
+			Vector3f tip = c.rel(start.add(dir.scale(dist)));
+			float h = half * (0.45F + 0.55F * grow);
+			int[] rgb = meshColors(haki);
+			GiraffeMesh crescent = GiraffeMesh.get("crescent");
+			b.mesh(crescent, tip, right, up, d, h, h * 0.9F, h * 0.9F, rgb, 0.97F * fade);
+			b.mesh(crescent, add(tip, d, -0.3F * h), right, up, d, h * 0.82F, h * 0.55F, h * 0.75F, rgb, 0.45F * fade);
+			b.mesh(GiraffeMesh.get("speed_cone"), add(tip, d, -0.45F * h), right, up, d, h * 1.05F, h * 0.3F, Math.min(dist, 3.0F * h), rgb,
+					0.75F * fade);
+			int core = windCore(haki), glow = windGlow(haki);
+			float trail = Math.min(dist, 16.0F);
+			for (int i = -3; i <= 3; i++) {
+				float f = i / 3.0F;
+				Vector3f p0 = add(add(tip, right, f * h * 0.9F), d, -0.62F * h * f * f * 0.9F - 0.3F);
+				Vector3f p1 = add(p0, d, -trail * (1.0F - 0.35F * Math.abs(f)));
+				b.streak(p0, p1, 0.22F, 0.02F, argb(0.8F * fade, i % 2 == 0 ? core : glow), argb(0.0F, glow), GiraffeBatch.STREAK);
+			}
+			if (age < 4.0F) {
+				b.billboard(c.rel(start), 3.5F * (1.0F - age / 4.0F) + 0.5F, age * 0.5F, argb(0.95F, bladeGlowTint(haki)), GiraffeBatch.SPARK);
+			}
+		}
+
+		@Override
+		void tick(ClientLevel level, float age) {
+			float dist = Math.min(len, (float) GiraffeAnim.AMANE_BLADE_SPEED * age);
+			if (age > flight() + 1.0F) {
+				return;
+			}
+			Vec3 right = new Vec3(-dir.z, 0.0, dir.x);
+			for (int i = 0; i < 4; i++) {
+				double f = (level.getRandom().nextDouble() * 2.0 - 1.0) * half;
+				// cinématique du lanceur : les nuages restent sur les bords, hors du couloir que traverse la caméra
+				if (mine && minepiece.noah.client.cinematic.CinematicCamera.active() && Math.abs(f) < 0.55 * half) {
+					f = Math.copySign(0.55 * half + level.getRandom().nextDouble() * 0.45 * half, f);
+				}
+				Vec3 p = start.add(dir.scale(dist - 0.62 * half * (f / half) * (f / half))).add(right.scale(f));
+				level.addParticle(ParticleTypes.CLOUD, p.x, p.y + (level.getRandom().nextDouble() - 0.5) * 0.6, p.z,
+						dir.x * 0.3, 0.02, dir.z * 0.3);
 			}
 		}
 	}
@@ -977,17 +1103,16 @@ public final class GiraffeFx {
 		@Override
 		void render(Ctx c, float age) {
 			Random rnd = new Random(seed);
-			float fade = 1.0F - sm(8, 24, age);
+			float fade = 1.0F - sm(10, 24, age);
 			float k = 1.0F - (float) Math.pow(1.0F - Math.min(1.0F, age / 14.0F), 2);
-			c.glow(PUFF, (pose, vc) -> {
-				for (int i = 0; i < 16; i++) {
-					double a = rnd.nextDouble() * Math.PI * 2 + age * 0.05;
-					float r = (0.3F + (float) rnd.nextDouble() * 0.4F + k) * radius;
-					Vector3f p = c.rel(pos.add(Math.cos(a) * r, 0.15 + k * 0.4 * rnd.nextDouble(), Math.sin(a) * r));
-					float s = (0.35F + 0.4F * (float) rnd.nextDouble()) * (0.6F + 0.4F * k) * Math.max(0.6F, radius * 0.6F);
-					GuraMesh.billboard(vc, pose, p, s, argb(0.45F * fade, 0xD9C8A8), c.camRot, (float) rnd.nextDouble() * 6.28F);
-				}
-			});
+			int frame = Math.min(3, (int) (age / 6.0F));
+			for (int i = 0; i < 14; i++) {
+				double a = rnd.nextDouble() * Math.PI * 2 + age * 0.05;
+				float r = (0.3F + (float) rnd.nextDouble() * 0.4F + k) * radius;
+				Vector3f p = c.rel(pos.add(Math.cos(a) * r, 0.2 + k * 0.4 * rnd.nextDouble(), Math.sin(a) * r));
+				float s = (0.3F + 0.3F * (float) rnd.nextDouble()) * (0.6F + 0.4F * k) * Math.max(0.6F, radius * 0.6F);
+				c.b.billboard(p, s, (float) rnd.nextDouble() * 6.28F, argb(0.8F * fade, 0xFFFFFF), GiraffeBatch.DUST[(frame + i) % 4 == 3 ? 3 : frame]);
+			}
 		}
 	}
 
@@ -1007,17 +1132,15 @@ public final class GiraffeFx {
 		void render(Ctx c, float age) {
 			Random rnd = new Random(seed);
 			float k = 1.0F - (float) Math.pow(1.0F - Math.min(1.0F, age / 9.0F), 3);
-			float fade = 1.0F - sm(6, 16, age);
-			c.glow(PUFF, (pose, vc) -> {
-				for (int i = 0; i < 22; i++) {
-					Vector3f dir = nrm(new Vector3f((float) rnd.nextGaussian(), (float) rnd.nextGaussian() * 0.8F, (float) rnd.nextGaussian()));
-					float r = (0.25F + 0.75F * k) * size * (0.6F + 0.4F * (float) rnd.nextDouble());
-					Vector3f p = c.rel(pos.add(dir.x * r, dir.y * r, dir.z * r));
-					float s = (0.45F + 0.45F * (float) rnd.nextDouble()) * size * (0.5F + 0.5F * k);
-					int col = i % 3 == 0 ? 0xF2E3C2 : 0xFFFFFF;
-					GuraMesh.billboard(vc, pose, p, s, argb(0.85F * fade, col), c.camRot, (float) rnd.nextDouble() * 6.28F);
-				}
-			});
+			float fade = 1.0F - sm(8, 16, age);
+			int frame = Math.min(3, (int) (age / 4.0F));
+			for (int i = 0; i < 20; i++) {
+				Vector3f dir = nrm(new Vector3f((float) rnd.nextGaussian(), (float) rnd.nextGaussian() * 0.8F, (float) rnd.nextGaussian()));
+				float r = (0.25F + 0.75F * k) * size * (0.6F + 0.4F * (float) rnd.nextDouble());
+				Vector3f p = c.rel(pos.add(dir.x * r, dir.y * r, dir.z * r));
+				float s = (0.4F + 0.4F * (float) rnd.nextDouble()) * size * (0.5F + 0.5F * k);
+				c.b.billboard(p, s, (float) rnd.nextDouble() * 6.28F, argb(0.95F * fade, i % 3 == 0 ? 0xF2E3C2 : 0xFFFFFF), GiraffeBatch.DUST[frame]);
+			}
 		}
 	}
 }

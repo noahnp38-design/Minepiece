@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/yakuza_kasen_lame",
+  "display": {
+    "gui": {"rotation": [-180, 0, -47.5], "translation": [-2.8763, -3.506, 0], "scale": [0.6209, 0.6209, 0.6209]},
+    "ground": {"rotation": [-180, 0, -47.5], "translation": [-1.4381, -1.753, 0], "scale": [0.3105, 0.3105, 0.3105]},
+    "fixed": {"rotation": [-180, 0, -47.5], "translation": [-2.5886, -3.1554, 0], "scale": [0.5588, 0.5588, 0.5588]}
+  }
+}

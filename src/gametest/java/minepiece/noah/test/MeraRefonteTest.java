@@ -215,9 +215,49 @@ public class MeraRefonteTest implements FabricClientGameTest {
 				ctx.getInput().releaseKey(InputConstants.KEY_V);
 				ctx.waitTicks(6);
 				ctx.takeScreenshot("mr_v_entei_lancer");
-				ctx.waitTicks(10);
+				// fluidité du vol : position affichée échantillonnée 10 fois par tick (comme des images à 200 i/s)
+				java.util.List<net.minecraft.world.phys.Vec3> track = new java.util.ArrayList<>();
+				for (int t = 0; t < 10; t++) {
+					ctx.waitTicks(1);
+					ctx.runOnClient(mc -> {
+						long g = mc.level.getGameTime();
+						for (int j = 0; j < 10; j++) {
+							net.minecraft.world.phys.Vec3 p = minepiece.noah.client.mera.MeraFx.enteiSunAt(g + j / 10.0);
+							if (p != null) {
+								track.add(p);
+							}
+						}
+					});
+				}
+				if (track.size() > 2) {
+					double min = Double.MAX_VALUE, max = 0.0, sum = 0.0, jerk = 0.0;
+					for (int i = 1; i < track.size(); i++) {
+						double d = track.get(i).distanceTo(track.get(i - 1));
+						min = Math.min(min, d);
+						max = Math.max(max, d);
+						sum += d;
+						if (i > 1) {
+							jerk = Math.max(jerk, Math.abs(d - track.get(i - 1).distanceTo(track.get(i - 2))));
+						}
+					}
+					double avg = sum / (track.size() - 1);
+					StringBuilder steps = new StringBuilder();
+					for (int i = 1; i < track.size(); i++) {
+						steps.append(i % 10 == 0 ? " | " : " ").append(String.format(java.util.Locale.ROOT, "%.3f", track.get(i).distanceTo(track.get(i - 1))));
+					}
+					System.out.println("[MeraRefonte] Entei pas :" + steps);
+					System.out.printf(java.util.Locale.ROOT, "[MeraRefonte] Entei vol : %d positions, pas moyen %.3f, min %.3f, max %.3f, plus grand écart entre deux pas %.3f (%.0f %%)%n",
+							track.size(), avg, min, max, jerk, 100.0 * jerk / Math.max(avg, 1.0E-6));
+				} else {
+					System.out.println("[MeraRefonte] Entei vol : soleil introuvable (" + track.size() + ")");
+				}
 				ctx.takeScreenshot("mr_v_entei_vol");
-				int waited = 0;
+				// quatre images consécutives (un tick d'écart) : le soleil avance sans à-coups et son plasma change en douceur
+				for (int k = 1; k <= 4; k++) {
+					ctx.waitTicks(1);
+					ctx.takeScreenshot("mr_v_entei_vol_suite_" + k);
+				}
+				int waited = 4;
 				while (minepiece.noah.client.mera.MeraFx.enteiExplosions == before && waited < 120) {
 					ctx.waitTicks(1);
 					waited++;
@@ -267,7 +307,10 @@ public class MeraRefonteTest implements FabricClientGameTest {
 				ctx.waitTicks(60);
 				ctx.takeScreenshot("mr_f_touche_v_entei");
 				ctx.getInput().releaseKey(InputConstants.KEY_V);
-				ctx.waitTicks(10);
+				// vu de derrière : la traînée vient vers la caméra (elle doit rester devant le soleil)
+				ctx.waitTicks(6);
+				ctx.takeScreenshot("mr_f_entei_vol_1re");
+				ctx.waitTicks(4);
 				ctx.takeScreenshot("mr_f_recharges");
 				ctx.waitTicks(80);
 			}

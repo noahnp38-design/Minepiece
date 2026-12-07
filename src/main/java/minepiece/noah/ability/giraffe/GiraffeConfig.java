@@ -32,10 +32,19 @@ public final class GiraffeConfig {
 	public double mochikirinDamage = 10.0;
 	/** V Rankyaku « Amane Dachi » : dégâts du cercle de Rankyaku. */
 	public double amaneDamage = 18.0;
+	/** V : dégâts de la grande lame envoyée droit devant après la rotation (chaque ennemi traversé). */
+	public double amaneBladeDamage = 28.0;
+	/** V : la grande lame tranche les blocs tendres sur son passage (une fine bande : troncs, feuilles, terre, bois, plantes),
+	 * jamais dans le village de départ ni les zones protégées, jamais les coffres. */
+	public boolean amaneCutBlocks = true;
+	/** V : dureté maximale des blocs tranchés (feuilles 0.2, terre 0.5, bûche 2, planches 2). */
+	public double amaneCutMaxHardness = 3.0;
+	/** V : nombre maximal de blocs tranchés par lame. */
+	public int amaneCutMaxBlocks = 600;
 	/** Multiplicateur des dégâts avec le Haki de l'Armement actif. */
 	public double hakiMultiplier = 1.25;
 
-	public int configVersion = 1;
+	public int configVersion = 2;
 
 	private static GiraffeConfig instance;
 
@@ -80,6 +89,10 @@ public final class GiraffeConfig {
 		henchikirinDamage = clamp(henchikirinDamage, 0, 200);
 		mochikirinDamage = clamp(mochikirinDamage, 0, 500);
 		amaneDamage = clamp(amaneDamage, 0, 500);
+		amaneBladeDamage = clamp(amaneBladeDamage, 0, 500);
+		amaneCutMaxHardness = clamp(amaneCutMaxHardness, 0, 50);
+		amaneCutMaxBlocks = (int) clamp(amaneCutMaxBlocks, 0, 5000);
+		configVersion = 2;
 		hakiMultiplier = clamp(hakiMultiplier, 1, 5);
 	}
 

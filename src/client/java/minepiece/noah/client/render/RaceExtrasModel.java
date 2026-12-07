@@ -18,22 +18,27 @@ public class RaceExtrasModel extends Model<RaceExtrasModel.State> {
 	private final ModelPart flame;
 	private final ModelPart[] flameLayers = new ModelPart[3];
 	private final ModelPart[] embers = new ModelPart[RaceModels.EMBERS];
-	/** Taille des ailes à plumes (Skypiéen et Lunarien) : 0.75 = 25 % plus petites que le modèle de base. */
-	private static final float SKYPIEAN_SCALE = 0.75F;
+	/** Taille des ailes à plumes par rapport au modèle de base (RaceLayer : petites pour le Skypiéen, grandes pour le Lunarien). */
+	private final float wingScale;
+	/** Taille de la flamme dorsale (x1,5 : elle dépasse au-dessus de la tête, entre les ailes, comme celle de King). */
+	private static final float FLAME_SIZE = 1.5F;
+	/** Profondeur de la flamme : ses plans croisés sont aplatis d'avant en arrière pour ne pas traverser la tête. */
+	private static final float FLAME_DEPTH = 0.3F;
 	/** true : les ailes battent d'avant en arrière (Skypiéen) au lieu de haut en bas. */
 	private final boolean sweepFlap;
 
 	public RaceExtrasModel(ModelPart root) {
-		this(root, false);
+		this(root, false, 1.0F);
 	}
 
-	public RaceExtrasModel(ModelPart root, boolean sweepFlap) {
+	public RaceExtrasModel(ModelPart root, boolean sweepFlap, float wingScale) {
 		super(root, id -> RenderTypes.armorCutoutNoCull(id));
 		this.sweepFlap = sweepFlap;
+		this.wingScale = wingScale;
 		ModelPart body = root.getChild("body");
 		this.wingLeft = body.hasChild("wing_l") ? body.getChild("wing_l") : null;
 		this.wingRight = body.hasChild("wing_r") ? body.getChild("wing_r") : null;
-		this.flame = findFlame(body);
+		this.flame = body.hasChild("flame") ? body.getChild("flame") : null;
 		if (this.flame != null) {
 			String[] names = {"outer", "mid", "core"};
 			for (int i = 0; i < names.length; i++) {
@@ -43,17 +48,6 @@ public class RaceExtrasModel extends Model<RaceExtrasModel.State> {
 				this.embers[i] = this.flame.hasChild("ember" + i) ? this.flame.getChild("ember" + i) : null;
 			}
 		}
-	}
-
-	private static ModelPart findFlame(ModelPart body) {
-		if (!body.hasChild("tail1")) return null;
-		ModelPart cur = body.getChild("tail1");
-		for (int i = 2; i <= RaceModels.TAIL_SEGMENTS; i++) {
-			String name = "tail" + i;
-			if (!cur.hasChild(name)) return null;
-			cur = cur.getChild(name);
-		}
-		return cur.hasChild("flame") ? cur.getChild("flame") : null;
 	}
 
 	@Override
@@ -82,12 +76,12 @@ public class RaceExtrasModel extends Model<RaceExtrasModel.State> {
 			float liftRight = (float) Math.cos(wing.phase() + wing.stagger()) * wing.amp() * 0.15F;
 			float idleSweep = (float) Math.sin(state.ageInTicks() * 0.07F) * 0.05F * (1.0F - wing.open());
 			if (wingLeft != null) {
-				wingLeft.xScale = wingLeft.yScale = wingLeft.zScale = SKYPIEAN_SCALE;
+				wingLeft.xScale = wingLeft.yScale = wingLeft.zScale = wingScale;
 				wingLeft.zRot = RaceModels.WING_TILT_LEFT - raise - liftLeft;
 				wingLeft.yRot = -sweep + swingLeft + idleSweep;
 			}
 			if (wingRight != null) {
-				wingRight.xScale = wingRight.yScale = wingRight.zScale = SKYPIEAN_SCALE;
+				wingRight.xScale = wingRight.yScale = wingRight.zScale = wingScale;
 				wingRight.zRot = RaceModels.WING_TILT_RIGHT + raise + liftRight;
 				wingRight.yRot = sweep - swingRight - idleSweep;
 			}
@@ -112,7 +106,8 @@ public class RaceExtrasModel extends Model<RaceExtrasModel.State> {
 	 */
 	private void animateFlame(float t) {
 		flame.zRot = (float) Math.sin(t * 0.45F) * 0.12F;
-		flame.xScale = flame.yScale = flame.zScale = 1.0F;
+		flame.xScale = flame.yScale = FLAME_SIZE;
+		flame.zScale = FLAME_SIZE * FLAME_DEPTH;
 		for (int i = 0; i < flameLayers.length; i++) {
 			ModelPart layer = flameLayers[i];
 			if (layer == null) {

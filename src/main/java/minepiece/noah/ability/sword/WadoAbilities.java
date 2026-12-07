@@ -35,13 +35,15 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Pouvoirs de la Wado Ichimonji. Tout est décidé et calculé côté serveur : le client n'envoie que "touche pressée".
- *  - Attaque 1 (R par défaut) : Shishi Sonson, un dash de 6 blocs avec coupe horizontale ; les ennemis traversés sont
- *    tranchés à la fin du dash (ils n'ont pas le temps de réagir). 30 dégâts, 8 s de recharge.
- *  - Attaque 3 (V par défaut) : 90 Cleasher Slash, charge d'1 s puis onde de choc blanche de 20 blocs qui traverse
- *    les ennemis. 55 dégâts, 20 s de recharge.
- * Utilisables uniquement avec la Wado Ichimonji dans la main principale. Les touches se règlent dans les options de
- * Minecraft (catégorie MinePiece) : ce sont les mêmes que les attaques de fruit, qui reprennent la main sans le sabre.
- * Une seule attaque à la fois par joueur ; chaque attaque a sa propre recharge, affichée dans la barre d'action.
+ *  - Attaque 1 (W par défaut) : Shishi Sonson (Iai), un dash de 6 blocs avec coupe horizontale ; les ennemis traversés
+ *    sont tranchés à la fin du dash (ils n'ont pas le temps de réagir). 2,5 × les dégâts du sabre (30 avec la Wado),
+ *    8 s de recharge.
+ *  - Attaque 3 (C par défaut) : 90 Cleasher Slash, charge d'1 s puis onde de choc blanche de 20 blocs qui traverse
+ *    les ennemis. 4,6 × les dégâts du sabre (55 avec la Wado), 20 s de recharge.
+ * Utilisables uniquement avec la Wado Ichimonji ÉQUIPÉE (emplacements de sabre, minepiece.noah.sword) et dégainée en
+ * main droite : SwordTechniques décide des touches (dégainage automatique, éclair pour Shishi Sonson) et appelle
+ * {@link #use}. Pendant une attaque l'épéiste est en état ATTACKING (équipement verrouillé).
+ * Une seule attaque à la fois par joueur ; chaque attaque a sa propre recharge, affichée par WadoHud.
  */
 public final class WadoAbilities {
 	/** Numéros d'attaque (touches "Attaque 1" et "Attaque 3"). */
@@ -49,14 +51,15 @@ public final class WadoAbilities {
 	public static final int SLOT_CLEASHER = 2;
 
 	// ---------------------------------------------------------------- réglages
-	private static final float SHISHI_DAMAGE = 30.0F;
+	/** Coefficients appliqués aux dégâts du sabre tenu (SwordTechniques.damage) : 30 et 55 avec la Wado (12). */
+	private static final float SHISHI_COEF = 2.5F;
+	private static final float CLEASHER_COEF = 4.6F;
 	private static final int SHISHI_COOLDOWN = 160; // 8 s
 	private static final int SHISHI_WINDUP = 10; // 0,5 s
 	private static final double SHISHI_DISTANCE = 6.0;
 	private static final double SHISHI_SPEED = 1.5; // blocs par tick : 6 blocs en 4 ticks
 	private static final int SHISHI_MAX_DASH_TICKS = 8;
 
-	private static final float CLEASHER_DAMAGE = 55.0F;
 	private static final int CLEASHER_COOLDOWN = 400; // 20 s
 	private static final int CLEASHER_WINDUP = 20; // 1 s
 	private static final double CLEASHER_RANGE = 20.0;
@@ -77,10 +80,13 @@ public final class WadoAbilities {
 		double traveled = 0.0;
 		int dashTicks = 0;
 		final Set<UUID> hit = new LinkedHashSet<>();
+		/** Dégâts calculés au lancement à partir des vrais sabres tenus. */
+		final float damage;
 
-		Cast(Skill skill, long start) {
+		Cast(Skill skill, long start, float damage) {
 			this.skill = skill;
 			this.start = start;
+			this.damage = damage;
 		}
 	}
 
@@ -110,8 +116,9 @@ public final class WadoAbilities {
 		});
 	}
 
+	/** La Wado Ichimonji équipée est dégainée en main droite (jamais un sabre de la barre rapide). */
 	public static boolean holdsWado(ServerPlayer player) {
-		return player.getMainHandItem().getItem() == ModItems.WADO_ICHIMONJI;
+		return minepiece.noah.sword.SwordGear.drawnPrimary(player).is(ModItems.WADO_ICHIMONJI);
 	}
 
 	// ---------------------------------------------------------------- touche pressée
@@ -145,7 +152,10 @@ public final class WadoAbilities {
 			return true;
 		}
 
-		CASTS.put(player.getUUID(), new Cast(skill, now));
+		float damage = minepiece.noah.sword.SwordTechniques.damage(minepiece.noah.sword.SwordGear.drawnSwords(player),
+				skill == Skill.SHISHI ? SHISHI_COEF : CLEASHER_COEF);
+		CASTS.put(player.getUUID(), new Cast(skill, now, damage));
+		minepiece.noah.sword.SwordGear.beginAttack(player);
 		Vec3 p = player.position();
 		// Dégainage.
 		level.playSound(null, p.x, p.y, p.z, SoundEvents.ARMOR_EQUIP_IRON, SoundSource.PLAYERS, 1.0F, 1.7F);
@@ -172,11 +182,13 @@ public final class WadoAbilities {
 					|| (!cast.dashing && !holdsWado(player))
 					|| !(player.level() instanceof ServerLevel level)) {
 				it.remove();
+				if (player != null) minepiece.noah.sword.SwordGear.endAttack(player);
 				continue;
 			}
 			boolean keep = cast.skill == Skill.SHISHI ? tickShishi(player, level, cast) : tickCleasher(player, level, cast);
 			if (!keep) {
 				it.remove();
+				minepiece.noah.sword.SwordGear.endAttack(player);
 			}
 		}
 
@@ -244,7 +256,7 @@ public final class WadoAbilities {
 		for (UUID id : cast.hit) {
 			Entity entity = level.getEntity(id);
 			if (entity instanceof LivingEntity target && target.isAlive() && !target.isSpectator()) {
-				hurt(level, player, target, SHISHI_DAMAGE);
+				hurt(level, player, target, cast.damage);
 				Vec3 center = target.position().add(0, target.getBbHeight() * 0.5, 0);
 				WadoFx.cut(level, center, cast.dir);
 				level.playSound(null, center.x, center.y, center.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.2F, 1.1F);
@@ -266,7 +278,7 @@ public final class WadoAbilities {
 		Vec3 dir = player.getLookAngle().normalize();
 		Vec3 start = player.getEyePosition().add(0, -0.4, 0).add(dir.scale(1.0));
 		startCooldown(player, 1, CLEASHER_COOLDOWN, level);
-		WAVES.add(new Wave(player.getUUID(), start, dir));
+		WAVES.add(new Wave(player.getUUID(), start, dir, cast.damage));
 		WadoFx.release(level, start, dir);
 		level.playSound(null, start.x, start.y, start.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.9F, 1.5F);
 		level.playSound(null, start.x, start.y, start.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.6F, 0.6F);
@@ -281,11 +293,13 @@ public final class WadoAbilities {
 		private final Set<UUID> hit = new HashSet<>();
 		private Vec3 pos;
 		private double traveled = 0.0;
+		private final float damage;
 
-		Wave(UUID owner, Vec3 pos, Vec3 dir) {
+		Wave(UUID owner, Vec3 pos, Vec3 dir, float damage) {
 			this.owner = owner;
 			this.pos = pos;
 			this.dir = dir;
+			this.damage = damage;
 		}
 
 		boolean tick(MinecraftServer server) {
@@ -313,7 +327,7 @@ public final class WadoAbilities {
 				for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box,
 						e -> e != player && e.isAlive() && !e.isSpectator() && !hit.contains(e.getUUID()))) {
 					hit.add(target.getUUID());
-					hurt(level, player, target, CLEASHER_DAMAGE);
+					hurt(level, player, target, damage);
 					Vec3 center = target.position().add(0, target.getBbHeight() * 0.5, 0);
 					WadoFx.cut(level, center, dir);
 					level.playSound(null, center.x, center.y, center.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.2F, 0.9F);

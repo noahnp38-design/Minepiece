@@ -627,7 +627,7 @@ public final class SoruAbilities {
 	// ---- W Nuage de Zeus : monture
 
 	/** Durée maximale d'un vol (ticks), recharge après la descente, rythme des décharges sur ce que touche le nuage. */
-	static final int RIDE_MAX = 600, RIDE_COOLDOWN = 160, RIDE_ZAP = 10;
+	public static final int RIDE_MAX = 600, RIDE_COOLDOWN = 160, RIDE_ZAP = 10;
 
 	/** Vol en cours : début (temps de jeu), et si le joueur pouvait déjà voler avant (rendu à la descente). */
 	record Ride(long start, boolean hadMayfly) {}

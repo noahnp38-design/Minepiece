@@ -1,0 +1,18 @@
+{
+  "_doc": "Ittoryu : armé bas derrière la hanche droite, coupe montante en diagonale qui lance un croissant d'air fin et très rapide (tick 10), perçant.",
+  "name": "Yakkodori", "style": "ittoryu", "swords": 1, "level": 12,
+  "damage": 1.7, "cooldown": 140, "stamina": 14, "range": 26, "duration": 18,
+  "shots": [{"tick": 10, "kind": "crescent", "speed": 2.6, "range": 26, "size": 0.9, "coef": 1.0, "pierce": 4, "roll": 50, "knock": 0.5, "up": 0.1}],
+  "sounds": [
+    {"tick": 9, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.25},
+    {"tick": 10, "id": "minepiece:sword_tech.air_blade", "volume": 1.0, "pitch": 1.15}
+  ],
+  "impacts": [10],
+  "fx": [
+    {"type": "trail", "from": 8, "to": 12, "length": 3, "width": 0.9},
+    {"type": "slash", "tick": 9, "at": "chest", "forward": 0.4, "height": -0.1, "roll": 130, "radius": 2.2, "from_deg": -85, "to_deg": 80, "width": 0.45, "sweep": 1, "hold": 2, "life": 8},
+    {"type": "flash", "tick": 10, "at": "blade", "size": 0.8, "life": 3},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 10, "haki": "king", "at": "chest", "forward": 1.5, "count": 2}
+  ]
+}

@@ -161,7 +161,7 @@ public final class StatSystem {
 			return (float) (amount * (1.0 + stats.gun() * GUN_PER_POINT));
 		}
 
-		boolean sword = isSword(attacker.getMainHandItem());
+		boolean sword = isSword(attacker.getWeaponItem());   // sabre équipé dégainé compris (minepiece.noah.sword)
 		Long meleeTick = MELEE_TICK.get(attacker.getUUID());
 		boolean melee = source.getDirectEntity() == attacker && meleeTick != null && meleeTick == level.getGameTime();
 		boolean hasFruit = attacker.hasAttached(ModAttachments.FRUIT);

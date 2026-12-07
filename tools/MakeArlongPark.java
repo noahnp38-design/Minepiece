@@ -177,6 +177,23 @@ public class MakeArlongPark {
 				int i = z * N + x;
 				if (ground[i] > W + 1 && Math.hypot(x - 212, z - 80) > 30) ground[i] = Math.max(W + 3, Math.min(ground[i], W + 4));
 			}
+		// Arlong Park et ses abords : la cour et les murs exactement au niveau G (rien du terrain d'origine au-dessus des
+		// murs) ; dehors, une bande de 8 blocs au niveau de la cour au pied des murs (portail, porte d'eau et canaux de
+		// plain-pied, pas de talus de terre juste derrière les murs), puis pente douce vers les collines ; devant la façade,
+		// descente régulière jusqu'à la plage.
+		for (int z = 0; z < N; z++)
+			for (int x = 0; x < N; x++) {
+				int i = z * N + x;
+				int d = Math.max(Math.max(0, Math.max(46 - x, x - 130)), Math.max(0, Math.max(112 - z, z - 216)));
+				if (d == 0) {
+					ground[i] = G;
+					continue;
+				}
+				if (ground[i] <= W) continue;
+				int cap = G + Math.max(0, (d - 7) / 2);
+				if (z > 216 && x >= 40 && x <= 136) cap = Math.min(cap, G - (z - 216) / 3);
+				ground[i] = Math.min(ground[i], Math.max(W + 1, cap));
+			}
 		for (int z = 0; z < N; z++)
 			for (int x = 0; x < N; x++) {
 				int top = ground[z * N + x];
@@ -294,7 +311,7 @@ public class MakeArlongPark {
 		int z0 = 211, z1 = 214, top = y + 8;
 		for (int z = z0; z <= z1; z++)
 			for (int x = 46; x <= 130; x++) {
-				int base = Math.max(0, Math.min(top(x, z), y) - 1);
+				int base = Math.max(0, Math.min(Math.min(top(x, z), y) - 1, W - 3));   // fondation de pierre jusqu'au fond des canaux
 				for (int yy = base; yy <= top; yy++) {
 					String b = yy <= y - 2 ? WALL : (hash(x, yy, z) < 0.1 ? "mud_bricks" : "bricks");
 					set(x, yy, z, b);
@@ -372,8 +389,10 @@ public class MakeArlongPark {
 					fill(x, W - 2, z, x, W, z, "water");
 					fill(x, W + 1, z, x, W + 8, z, "air");
 				} else {
-					fill(x, Math.max(0, top(x, z) - 2), z, x, W + 2, z, x == x0 - 2 || x == x1 + 2 ? WALL : "prismarine_bricks");
-					set(x, W + 3, z, x == x0 - 1 || x == x1 + 1 ? slab("smooth_stone", false) : "air");
+					// murs du canal jusqu'au niveau des berges (pas de terre à nu au-dessus)
+					int wallTop = Math.max(W + 2, top(x, z));
+					fill(x, Math.max(0, Math.min(top(x, z) - 2, W - 3)), z, x, wallTop, z, x == x0 - 2 || x == x1 + 2 ? WALL : "prismarine_bricks");
+					set(x, wallTop + 1, z, x == x0 - 1 || x == x1 + 1 ? slab("smooth_stone", false) : "air");
 				}
 			}
 		}

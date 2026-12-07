@@ -10,6 +10,9 @@ public final class RaceRenderData {
 	/** Pose des ailes (battement, ouverture) : calculée par WingAnimator pour les races à ailes. */
 	public static final RenderStateDataKey<WingPose> WING = RenderStateDataKey.create(() -> "minepiece wing");
 
+	/** Lunarien : vrai si sa flamme dorsale est allumée (dessinée), faux si elle est éteinte. */
+	public static final RenderStateDataKey<Boolean> FLAME_LIT = RenderStateDataKey.create(() -> "minepiece lunarian flame");
+
 	/** Vrai si le joueur charge le Dai Enkai : Entei (bras droit levé). */
 	public static final RenderStateDataKey<Boolean> RAISE_HAND = RenderStateDataKey.create(() -> "minepiece raise hand");
 

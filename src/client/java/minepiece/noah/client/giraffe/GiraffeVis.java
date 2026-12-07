@@ -16,7 +16,8 @@ import minepiece.noah.ability.giraffe.GiraffeState;
  * @param showPlayer  le corps du joueur est dessiné (faux pendant la girafe complète)
  * @param playerHead  taille de la tête du joueur (0 = cachée, remplacée par la tête de girafe)
  * @param k4          hybride à quatre pattes (0..1)
- * @param kh          hybride en équilibre sur une main (Amane Dachi, 0..1)
+ * @param kh          mains au sol pendant une technique (Amane Dachi : en équilibre sur une main ; Kirin Hōdai : à quatre
+ *                    pattes), 0..1 : l'objet tenu disparaît
  * @param anim        attaque en cours (GiraffeAnim.ANIM_*), animTime son temps (ticks) ou -1
  */
 public record GiraffeVis(float growH, float growG, boolean showPlayer, float playerHead, float k4, float kh, int anim, float animTime) {
@@ -42,11 +43,22 @@ public record GiraffeVis(float growH, float growG, boolean showPlayer, float pla
 		return (float) (Math.pow(2.0, -9.0 * x) * Math.sin((x * 9.0 - 0.75) * (2.0 * Math.PI / 3.0)) + 1.0);
 	}
 
+	/** Mains au sol (poses des tables Blender) : Kirin Hōdai à quatre pattes, Amane Dachi en équilibre sur la main droite. */
+	private static float hands(int anim, float t) {
+		if (anim == GiraffeAnim.ANIM_BIGAN) {
+			return sm(3, 6, t) * (1.0F - sm(GiraffeAnim.BIGAN_TICKS - 6, GiraffeAnim.BIGAN_TICKS - 3, t));
+		}
+		if (anim == GiraffeAnim.ANIM_AMANE) {
+			return sm(3, 6, t) * (1.0F - sm(GiraffeAnim.AMANE_SPIN_END + 4, GiraffeAnim.AMANE_TICKS - 4, t));
+		}
+		return 0.0F;
+	}
+
 	public static GiraffeVis of(GiraffeState s, float now) {
 		float animTime = GiraffeAnim.animTime(s, now);
 		int anim = animTime < 0.0F ? GiraffeAnim.ANIM_NONE : s.anim();
 		float k4 = s.form() == GiraffeAnim.HYBRID || s.prev() == GiraffeAnim.HYBRID ? GiraffeAnim.allFours(s, now) : 0.0F;
-		float kh = anim == GiraffeAnim.ANIM_AMANE && s.form() == GiraffeAnim.HYBRID ? GiraffeAnim.handstand(animTime) : 0.0F;
+		float kh = s.form() == GiraffeAnim.HYBRID ? hands(anim, animTime) : 0.0F;
 		if (!GiraffeAnim.transitioning(s, now)) {
 			return switch (s.form()) {
 				case GiraffeAnim.HYBRID -> new GiraffeVis(1, 0, true, 0, k4, kh, anim, animTime);

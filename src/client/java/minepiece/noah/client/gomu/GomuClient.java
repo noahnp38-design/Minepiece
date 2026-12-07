@@ -23,6 +23,7 @@ public final class GomuClient {
 			}
 		});
 		LevelRenderEvents.COLLECT_SUBMITS.register(GomuFx::render);
+		GomuDebug.init();
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GomuFx.clear());
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof AvatarRenderer avatarRenderer) {

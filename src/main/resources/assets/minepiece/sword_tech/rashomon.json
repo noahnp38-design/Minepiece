@@ -1,0 +1,42 @@
+{
+  "_doc": "Nitoryu ULTIME (cinématique) : Iai à deux sabres. Posture très basse, concentration (12-26), dégainage éclair des deux sabres en traversant sur 10 blocs (tick 28) : deux coupes verticales géantes (la porte) ; pause dos tourné ; la coupe apparaît aux claquements des rengainages (sabre droit tick 51, gauche tick 57).",
+  "name": "Rashomon", "style": "nitoryu", "swords": 2, "level": 85,
+  "damage": 2.4, "cooldown": 600, "stamina": 45, "range": 10, "duration": 60,
+  "iai": true, "ends_sheathed": true, "iai_from": 6, "cutscene": "rashomon",
+  "moves": [{"tick": 28, "type": "dash", "distance": 10, "ticks": 3}, {"tick": 31, "type": "stop"}],
+  "hits": [{"tick": 30, "shape": "path", "width": 2.4, "coef": 0.5, "delay": 21, "knock": 0.6, "up": 0.3},
+           {"tick": 30, "shape": "path", "width": 2.4, "coef": 0.8, "delay": 27, "knock": 1.4, "up": 0.6}],
+  "sounds": [
+    {"tick": 12, "id": "minepiece:sword_tech.charge", "volume": 1.0, "pitch": 0.7},
+    {"tick": 28, "id": "minepiece:sword_tech.draw", "volume": 1.2, "pitch": 0.9},
+    {"tick": 28, "id": "minepiece:sword_tech.draw", "volume": 1.0, "pitch": 1.05},
+    {"tick": 29, "id": "minepiece:sword_tech.ultimate", "volume": 1.4, "pitch": 0.9},
+    {"tick": 51, "id": "minepiece:sword_tech.sheathe", "volume": 1.1, "pitch": 1.0},
+    {"tick": 51, "id": "minepiece:sword_tech.cut", "volume": 1.1, "pitch": 1.0},
+    {"tick": 57, "id": "minepiece:sword_tech.sheathe", "volume": 1.2, "pitch": 0.85},
+    {"tick": 57, "id": "minepiece:sword_tech.gate", "volume": 1.4, "pitch": 1.0}
+  ],
+  "impacts": [30, 51, 57],
+  "fx": [
+    {"type": "ring", "tick": 10, "radius": 2.5, "wall": 0.4, "life": 18, "style": "wind"},
+    {"type": "compress", "tick": 12, "repeat": 2, "every": 7, "at": "chest", "radius": 2.2, "life": 12},
+    {"type": "dust", "tick": 27, "radius": 1.6, "count": 18, "speed": 0.25},
+    {"type": "dash", "from": 28, "to": 31, "count": 12},
+    {"type": "afterimage", "from": 28, "to": 31, "every": 1, "life": 14},
+    {"type": "trail", "from": 28, "to": 33, "length": 6, "width": 2.0},
+    {"type": "spirit", "tick": 29, "animal": "oni", "size": 5.5, "life": 22, "forward": -4.5, "height": 1.2, "drift": 0.1},
+    {"type": "slash", "tick": 30, "at": "chest", "forward": -4.5, "side": 0.9, "height": 0.6, "roll": -90, "radius": 5, "from_deg": -75, "to_deg": 80, "width": 1.2, "sweep": 1, "hold": 6, "life": 18},
+    {"type": "slash", "tick": 30, "at": "chest", "forward": -4.5, "side": -0.9, "height": 0.6, "roll": -90, "radius": 5, "from_deg": -75, "to_deg": 80, "width": 1.2, "sweep": 1, "hold": 6, "life": 18},
+    {"type": "flash", "tick": 30, "at": "chest", "size": 3, "life": 5},
+    {"type": "impact_frame", "tick": 30, "strength": 0.9, "lines": true},
+    {"type": "shake", "tick": 30, "strength": 2.0, "ticks": 6},
+    {"type": "bolts", "tick": 30, "haki": "king", "at": "chest", "count": 6, "length": 3.5},
+    {"type": "flash", "tick": 51, "at": "chest", "size": 1.6, "life": 4},
+    {"type": "shake", "tick": 51, "strength": 1.2, "ticks": 4},
+    {"type": "slash", "tick": 57, "at": "chest", "forward": -5, "side": 1.0, "height": 1.0, "roll": -90, "radius": 6, "from_deg": -80, "to_deg": 85, "width": 1.5, "sweep": 1, "hold": 5, "life": 16},
+    {"type": "slash", "tick": 57, "at": "chest", "forward": -5, "side": -1.0, "height": 1.0, "roll": -90, "radius": 6, "from_deg": -80, "to_deg": 85, "width": 1.5, "sweep": 1, "hold": 5, "life": 16},
+    {"type": "flash", "tick": 57, "at": "chest", "size": 2.2, "life": 5},
+    {"type": "impact_frame", "tick": 57, "strength": 0.8, "lines": true},
+    {"type": "shake", "tick": 57, "strength": 2.5, "ticks": 8}
+  ]
+}

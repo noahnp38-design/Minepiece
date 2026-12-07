@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/ame_no_habakiri_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -8.8475, -31.7033], "scale": [3.8075, 3.8075, 3.8075]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -4.4238, -15.8517], "scale": [1.9038, 1.9038, 1.9038]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -7.9628, -28.533], "scale": [3.4268, 3.4268, 3.4268]}
+  }
+}

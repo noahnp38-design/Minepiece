@@ -1,0 +1,10 @@
+{
+  "_doc": "Ceinture des épéistes : places des fourreaux sur la hanche gauche (pixels du modèle de joueur, repère du bassin = torse au repos : x vers la gauche du perso, y vers le bas, z vers l'arrière, origine au cou). anchor = bouche du fourreau (koiguchi), sous la main qui pend (y > 12) et devant elle. pitch = inclinaison vers le bas et l'arrière, yaw = écart vers l'extérieur, roll = rotation autour du fourreau (degrés). La 1re place sert au 1er sabre équipé, etc. ring = anneau de la ceinture d'où part l'attache du fourreau. Lu par le jeu (SwordProfiles) ET par tools/blender/make_sword_gear.py / make_sword_anims.py : à régler ici seulement.",
+  "belt": {"y0": 10.25, "y1": 12.0, "armor_grow": 1.05},
+  "hip_slots": [
+    {"anchor": [4.85, 12.6, -2.3], "pitch": 22, "yaw": 8, "roll": 0, "ring": [4.75, 13.5, -0.75]},
+    {"anchor": [5.45, 13.35, -1.85], "pitch": 25, "yaw": 10, "roll": 0, "ring": [4.75, 13.5, -0.25]},
+    {"anchor": [6.05, 14.1, -1.4], "pitch": 28, "yaw": 12, "roll": 0, "ring": [4.75, 13.5, 0.25]}
+  ],
+  "mouth": {"anchor": [0.0, -1.6, -4.55]}
+}

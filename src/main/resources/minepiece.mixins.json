@@ -4,6 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"LivingEntityMixin",
+		"RaceSwimMixin",
+		"RaceAirMixin",
 		"LevelProtectionMixin",
 		"ExplosionProtectionMixin",
 		"PhoenixKickMixin",
@@ -17,6 +19,7 @@
 		"FruitSwimMixin",
 		"FruitSwimPlayerMixin",
 		"ProjectileLogiaMixin",
+		"GomuRubberMixin",
 		"DokuImmunityMixin"
 	],
 	"injectors": {

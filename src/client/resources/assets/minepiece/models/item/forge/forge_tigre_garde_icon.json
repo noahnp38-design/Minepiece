@@ -1,7 +1,7 @@
 {
   "parent": "minepiece:item/forge/forge_tigre_garde",
   "display": {
-    "gui": {"rotation": [-20, 90, 0], "translation": [0, -11.3892, -36.4367], "scale": [4, 4, 4]},
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.3556, -33.1298], "scale": [4, 4, 4]},
     "ground": {"rotation": [-20, 90, 0], "translation": [0, -5.6946, -18.2184], "scale": [2.1996, 2.1996, 2.1996]},
     "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.2503, -32.7931], "scale": [3.9593, 3.9593, 3.9593]}
   }

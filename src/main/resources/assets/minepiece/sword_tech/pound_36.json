@@ -1,0 +1,21 @@
+{
+  "_doc": "Ittoryu : sabre à l'horizontale au-dessus de l'épaule droite (deux mains), swing circulaire qui lance une spirale d'air comprimé (tick 12).",
+  "name": "36 Pound Ho", "style": "ittoryu", "swords": 1, "level": 5,
+  "damage": 1.8, "cooldown": 160, "stamina": 16, "range": 22, "duration": 24,
+  "shots": [{"tick": 12, "kind": "spiral", "speed": 1.5, "range": 22, "size": 1.1, "coef": 1.0, "pierce": 2, "knock": 0.8, "up": 0.15}],
+  "sounds": [
+    {"tick": 6, "id": "minepiece:sword_tech.charge", "volume": 0.8, "pitch": 1.2},
+    {"tick": 11, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 0.9},
+    {"tick": 12, "id": "minepiece:sword_tech.air_spiral", "volume": 1.1, "pitch": 1.0}
+  ],
+  "impacts": [12],
+  "fx": [
+    {"type": "compress", "tick": 6, "at": "blade", "radius": 1.3, "life": 6},
+    {"type": "trail", "from": 10, "to": 14, "length": 4, "width": 1.0},
+    {"type": "slash", "tick": 11, "at": "chest", "forward": 0.3, "height": 0.2, "roll": 0, "radius": 2.4, "from_deg": 110, "to_deg": -80, "width": 0.6, "sweep": 2, "hold": 2, "life": 9},
+    {"type": "ring", "tick": 12, "radius": 2.2, "wall": 0.5, "life": 10},
+    {"type": "dust", "tick": 12, "radius": 1.4, "count": 10},
+    {"type": "blade", "shot": 0, "style": "wind"},
+    {"type": "bolts", "tick": 12, "haki": "king", "at": "chest", "forward": 1.2, "count": 3}
+  ]
+}

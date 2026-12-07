@@ -103,6 +103,7 @@ public final class HakiData {
 		if (amount <= 0 || m >= MAX[type] || m == 0) {   // un Haki non éveillé ne progresse pas
 			return;
 		}
+		amount = minepiece.noah.data.RaceEffects.masteryXp(p, type, amount);   // Humain : +5 % d'expérience de maîtrise
 		Long v = p.getAttached(ModAttachments.HAKI_XP);
 		long packed = v == null ? 0L : v;
 		int xp = Math.min(0xFFFFF, xp(p, type) + amount);

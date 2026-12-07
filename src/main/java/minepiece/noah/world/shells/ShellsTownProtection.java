@@ -28,8 +28,8 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
  * (voir {@link #blocks}). Appelé par mixin/LevelProtectionMixin et mixin/ExplosionProtectionMixin.
  */
 public final class ShellsTownProtection {
-	/** Hauteur protégée au-dessus du niveau de la mer (le haut du phare est sous sea + 78). */
-	private static final int TOP_ABOVE_SEA = 90;
+	/** Hauteur protégée au-dessus du niveau de la mer (jusqu'en haut du drapeau de la grande tour). */
+	private static final int TOP_ABOVE_SEA = ShellsTown.TOP_ABOVE_SEA + 4;
 
 	/** Cache par chunk : dans l'emprise d'une île ou non (le résultat ne change jamais pour une graine donnée). */
 	private static final Map<Long, Boolean> CHUNKS = new ConcurrentHashMap<>();

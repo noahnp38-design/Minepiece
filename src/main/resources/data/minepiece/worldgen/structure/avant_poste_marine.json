@@ -1,0 +1,8 @@
+{
+  "type": "minepiece:annexe",
+  "kind": "avant_poste_marine",
+  "biomes": "#minepiece:has_structure/avant_poste_marine",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

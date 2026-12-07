@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 import minepiece.noah.network.MeraFxPayload;
-import minepiece.noah.sound.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -69,11 +68,8 @@ final class Higan {
 		Bullet b = new Bullet(level, p.getUUID(), MeraNet.newId(), finger, vel, life);
 		BULLETS.add(b);
 		MeraNet.send(level, 1.0, MeraFxPayload.HIGAN_SHOT, b.id, finger, vel, cfg.higanRadius, shot, p.getId(), life);
-		// son : la détonation sèche à chaque balle, le souffle du feu toutes les 4
+		// son : la détonation sèche à chaque balle (plus de voix d'Ace « Fire Gun » : retirée à la demande de l'utilisateur)
 		level.playSound(null, finger.x, finger.y, finger.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.55F, 1.5F + r.nextFloat() * 0.3F);
-		if (shot % 4 == 0) {
-			level.playSound(null, finger.x, finger.y, finger.z, ModSounds.FIRE_GUN, SoundSource.PLAYERS, 0.5F, 1.1F);
-		}
 	}
 
 	static void tick(MinecraftServer server) {

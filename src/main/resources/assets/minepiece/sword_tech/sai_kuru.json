@@ -1,0 +1,21 @@
+{
+  "_doc": "Nitoryu : sabres pointés vers le haut devant le visage comme des cornes de rhinocéros (4-8), tour complet bras ouverts (8-14) : coupe circulaire instantanée autour de soi (tick 11).",
+  "name": "Sai Kuru", "style": "nitoryu", "swords": 2, "level": 5,
+  "damage": 1.1, "cooldown": 120, "stamina": 12, "range": 3.5, "duration": 20,
+  "hits": [{"tick": 11, "shape": "ring", "range": 3.5, "height": 2.5, "coef": 1.2, "knock": 0.9, "up": 0.25}],
+  "sounds": [
+    {"tick": 5, "id": "minepiece:sword_tech.charge", "volume": 0.7, "pitch": 1.4},
+    {"tick": 10, "id": "minepiece:sword_tech.slash", "volume": 1.0, "pitch": 1.1},
+    {"tick": 11, "id": "minepiece:sword_tech.slash_heavy", "volume": 1.0, "pitch": 1.2}
+  ],
+  "impacts": [11],
+  "fx": [
+    {"type": "spirit", "tick": 6, "animal": "rhino", "size": 3.0, "life": 11, "forward": 1.4, "height": 1.0, "drift": 0.12},
+    {"type": "trail", "from": 8, "to": 14, "length": 3.5, "width": 1.1},
+    {"type": "slash", "tick": 9, "at": "chest", "forward": 0, "height": 0.1, "roll": 0, "radius": 3.0, "from_deg": 180, "to_deg": -180, "width": 0.6, "sweep": 3, "hold": 2, "life": 10},
+    {"type": "slash", "tick": 10, "at": "chest", "forward": 0, "height": -0.3, "roll": 6, "radius": 3.3, "from_deg": 180, "to_deg": -180, "width": 0.4, "sweep": 3, "hold": 1, "life": 9},
+    {"type": "ring", "tick": 11, "radius": 3.8, "wall": 0.5, "life": 11},
+    {"type": "dust", "tick": 11, "radius": 2.6, "count": 16, "speed": 0.2},
+    {"type": "bolts", "tick": 11, "haki": "king", "at": "chest", "count": 3}
+  ]
+}

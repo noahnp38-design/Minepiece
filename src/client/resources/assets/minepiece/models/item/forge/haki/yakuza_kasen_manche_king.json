@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/yakuza_kasen_manche",
+ "textures": {
+  "0": "minepiece:item/haki/yakuza_kasen_king",
+  "particle": "minepiece:item/haki/yakuza_kasen_king"
+ }
+}

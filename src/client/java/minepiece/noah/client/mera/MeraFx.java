@@ -223,6 +223,16 @@ public final class MeraFx {
 		}
 	}
 
+	/** Tests en jeu : position affichée du soleil d'Entei à l'instant donné (null s'il n'y en a pas). */
+	public static Vec3 enteiSunAt(double now) {
+		for (Fx f : TRACKED.values()) {
+			if (f instanceof EnteiSun s && !s.dead) {
+				return s.at(now);
+			}
+		}
+		return null;
+	}
+
 	public static void clear() {
 		EFFECTS.clear();
 		PENDING.clear();
@@ -357,8 +367,9 @@ public final class MeraFx {
 			}
 			Quaternionf q = new Quaternionf().rotationTo(0, 0, 1, dir.x, dir.y, dir.z);
 			float R = 0.24F * grow;
-			c.solid((pose, vc) -> MeraToon.blob(vc, pose, head, R, R, R * 1.25F, q, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, 0.012F, age * 2.0F,
-					0.1F, c.far ? 6 : 10, c.far ? 4 : 7));
+			// boule de feu simulée dans Blender (premières images de la planche d'explosion : la boule incandescente)
+			c.toon.explosion(new Vector3f(head).add(new Vector3f(dir).mul(R * 0.2F)), R * 2.3F, MeraToon.argb(1.0F, 0xFFFFFF), age * 0.5F + id,
+					3.0F + (age * 1.5F + id) % 5.0F);
 			// flammes qui filent vers l'arrière (une grande au centre, deux sur les côtés qui tournent)
 			c.toon.flame(new Vector3f(head).add(new Vector3f(dir).mul(R * 0.6F)), back, 1.25F * grow, 0.62F * grow, MeraToon.argb(1.0F, 0xFFFFFF),
 					frame(age * 2.0F, id), (id & 1) == 0);
@@ -382,8 +393,9 @@ public final class MeraFx {
 				}
 				float k = (j + 1.0F) / (n + 1.0F);
 				Vector3f p = new Vector3f(head).add(new Vector3f(back).mul(s)).add(0, k * 0.15F, 0);
-				c.toon.puff(p, 0.28F * (1.0F - 0.55F * k) * grow, MeraToon.argb(0.95F * (1.0F - 0.6F * k), MeraToon.fire(0.18F + k * 0.62F)),
-						MeraToon.hash(id, j) * 6.0F + age * 0.2F, id + j);
+				// traînée : feu simulé qui rougit puis devient fumée (images de plus en plus avancées de l'explosion)
+				c.toon.explosion(p, 0.42F * (1.0F - 0.4F * k) * grow, MeraToon.argb(0.95F * (1.0F - 0.45F * k), 0xFFFFFF),
+						MeraToon.hash(id, j) * 6.0F + age * 0.2F, 9 + j * 3);
 			}
 			c.toon.glow(head, 1.5F, 0xFFA040, 0.55F);
 		}
@@ -420,14 +432,18 @@ public final class MeraFx {
 				c.toon.star(new Vector3f(p).add(new Vector3f(normal).mul(0.2F)), size * (0.55F + 0.35F * sm(age / 1.5F)), MeraToon.argb(k, 0xFFFFFF),
 						MeraToon.hash(seed, 2) * 6.28F);
 			}
-			int n = c.far ? 4 : 7;
+			// explosion simulée dans Blender : une boule principale et deux plus petites, décalées dans le temps
+			int n = c.far ? 1 : 3;
 			for (int i = 0; i < n; i++) {
 				Vector3f d = MeraToon.dir(seed, i * 3, 0.4F).add(new Vector3f(normal).mul(0.7F)).normalize();
 				float h = MeraToon.hash(seed, i * 5 + 1);
-				Vector3f q = new Vector3f(p).add(new Vector3f(d).mul(size * (0.2F + 0.4F * h) * out(age / 8.0F))).add(0, age * 0.03F, 0);
-				float s = size * (0.3F + 0.2F * h) * (0.55F + 0.6F * sm(age / 6.0F));
-				float a = 1.0F - sm((age - 12.0F) / 12.0F);
-				c.toon.puff(q, s, MeraToon.argb(a, MeraToon.fire(age / 20.0F + h * 0.12F)), h * 6.0F + age * 0.05F, seed + i);
+				float tt = age - i * 1.5F;
+				if (tt < 0) {
+					continue;
+				}
+				Vector3f q = new Vector3f(p).add(new Vector3f(normal).mul(size * 0.25F)).add(new Vector3f(d).mul(i == 0 ? 0 : size * 0.35F * out(tt / 8.0F)));
+				float s = size * (i == 0 ? 0.85F : 0.5F + 0.2F * h) * (0.5F + 0.6F * out(tt / 7.0F));
+				c.toon.explosion(q, s, MeraToon.argb(1.0F, 0xFFFFFF), h * 6.28F, tt * 1.3F);
 			}
 			if (!c.far && age < 12) {
 				for (int i = 0; i < 8; i++) {
@@ -556,9 +572,24 @@ public final class MeraFx {
 				t.glow(new Vector3f(lifted).add(0, y, 0), rf(y, fade) * 1.6F, 0xFFA030, 0.4F * fade);
 			}
 			t.glow(new Vector3f(lifted).add(0, R * 0.6F, 0), R * 4.0F, 0xFF5A18, 0.3F * fade);
+			// ---- l'entonnoir modelé dans Blender (tornado.mesh : rainures en spirale) : trois couches de feu qui tournent à
+			//      des vitesses différentes, la texture de feu défile vers le haut ; bords estompés (volume, pas une coque)
+			MeraMesh funnel = MeraMesh.get("tornado");
+			final float hf = h, a0 = sm(fade * 2.0F) * gone, sp = spin;
+			// le maillage va de 0,42 (sol) à 1 (haut) : à l'échelle de l'entonnoir rf(h) au sommet
+			final float sxz = rf(h, fade) / 1.0F;
+			c.col.submitCustomGeometry(c.ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(MeraMesh.FIRE_SCROLL),
+					(pose, vc) -> {
+						funnel.drawFire(vc, pose, lifted, new Quaternionf().rotationY(-sp), sxz * 1.06F, hf, sxz * 1.06F, sp * 0.05F, -age * 0.05F, 1.0F,
+								1.0F, MeraToon.argb(0.85F * a0, 0xFFFFFF), MeraToon.argb(0.0F, 0xFF8030));
+						funnel.drawFire(vc, pose, lifted, new Quaternionf().rotationY(-sp * 1.6F + 1.3F), sxz * 0.72F, hf * 0.98F, sxz * 0.72F,
+								0.33F - sp * 0.04F, -age * 0.08F, 1.0F, 1.0F, MeraToon.argb(0.9F * a0, 0xFFFFFF), MeraToon.argb(0.05F * a0, 0xFFA040));
+						funnel.drawFire(vc, pose, lifted, new Quaternionf().rotationY(-sp * 2.2F + 2.6F), sxz * 0.38F, hf * 0.96F, sxz * 0.38F,
+								0.66F, -age * 0.11F, 1.0F, 1.0F, MeraToon.argb(a0, 0xFFF8E0), MeraToon.argb(0.2F * a0, 0xFFD070));
+					});
 			// ---- paroi de l'entonnoir : cinq bras de flammes couchées dans le sens de la rotation, qui montent en spirale
 			int arms = 5;
-			int per = c.far ? 10 : 22;
+			int per = c.far ? 6 : 12;
 			for (int arm = 0; arm < arms; arm++) {
 				for (int j = 0; j < per; j++) {
 					float u = (j + (age * 0.09F + arm * 0.37F) % 1.0F) / per;   // défile vers le haut
@@ -576,7 +607,7 @@ public final class MeraFx {
 				}
 			}
 			// ---- cœur : flammes blanches qui filent droit vers le ciel au centre
-			int nc = c.far ? 14 : 34;
+			int nc = c.far ? 8 : 16;
 			for (int i = 0; i < nc; i++) {
 				float h1 = MeraToon.hash(seed, 2000 + i), h2 = MeraToon.hash(seed, 2100 + i);
 				float k = (age * (0.1F + 0.04F * h1) + h2) % 1.0F;
@@ -745,15 +776,17 @@ public final class MeraFx {
 			Vector3f back = new Vector3f(dir).negate();
 			Quaternionf q = new Quaternionf().rotationTo(0, 0, 1, dir.x, dir.y, dir.z);
 			MeraToon.Batch t = c.toon;
-			// ---- le poing modelé : volumes cel opaques cernés
-			int sl = c.far ? 8 : 12, st = c.far ? 6 : 9;
-			c.solid((pose, vc) -> {
-				for (Part p : PARTS) {
-					Vector3f center = new Vector3f(p.x() * R, p.y() * R, p.z() * R).rotate(q).add(head);
-					MeraToon.blob(vc, pose, center, p.hx() * R, p.hy() * R, p.hz() * R, q, MeraToon.RAMP_FIRE, MeraToon.RAMP_OUTLINE, R * 0.012F,
-							age * 2.0F + p.x() * 5.0F, 0.1F, sl, st);
-				}
-			});
+			// ---- le poing modelé dans Blender (fist.mesh : paume, doigts repliés, pouce, poignet) : cœur de feu éclatant et
+			//      enveloppe plus large et diffuse ; la texture de feu défile vers l'arrière (le poing file à toute vitesse)
+			MeraMesh fist = MeraMesh.get("fist");
+			final float FR = R * 1.15F, nr = near;
+			c.col.submitCustomGeometry(c.ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucentEmissive(MeraMesh.FIRE_SCROLL),
+					(pose, vc) -> {
+						fist.drawFire(vc, pose, head, q, FR, FR, FR, age * 0.02F, age * 0.16F, 1.0F, 1.0F, MeraToon.argb(nr, 0xFFFFFF),
+								MeraToon.argb(0.55F * nr, 0xFFA050));
+						fist.drawFire(vc, pose, head, q, FR * 1.14F, FR * 1.14F, FR * 1.18F, 0.4F + age * 0.03F, age * 0.22F, 1.0F, 1.0F,
+								MeraToon.argb(0.3F * nr, 0xFFD080), MeraToon.argb(0.0F, 0xFF6020));
+					});
 			// ---- flammes qui s'arrachent du poing vers l'arrière
 			int n = c.far ? 14 : 34;
 			float life = 7.0F;
@@ -784,8 +817,9 @@ public final class MeraFx {
 				Vector3f wob = new Vector3f(MeraToon.signed(id, 120 + j), MeraToon.signed(id, 140 + j) * 0.6F + k * 0.4F, MeraToon.signed(id, 160 + j))
 						.mul(R * 0.35F * k);
 				Vector3f p = new Vector3f(head).add(new Vector3f(back).mul(s)).add(wob);
-				t.puff(p, R * (0.75F - 0.35F * k) * (0.9F + 0.2F * hh) * near * sm((p.length() - 3.0F) / 8.0F), MeraToon.argb(1.0F, MeraToon.fire(0.1F + k * 0.72F)),
-						hh * 6.0F + age * 0.05F, id + j);
+				// feu simulé qui rougit puis devient fumée le long de la traînée
+				t.explosion(p, R * (1.0F - 0.35F * k) * (0.9F + 0.2F * hh) * near * sm((p.length() - 3.0F) / 8.0F), MeraToon.argb(1.0F, 0xFFFFFF),
+						hh * 6.0F + age * 0.05F, 6 + (int) (k * 22.0F));
 			}
 			// ---- étincelles projetées vers l'arrière
 			if (!c.far) {
@@ -838,18 +872,13 @@ public final class MeraFx {
 			MeraToon.Batch t = c.toon;
 			Vector3f g = Double.isNaN(ground) ? null : c.rel(new Vec3(pos.x, ground, pos.z));
 			// 0) trace brûlée (dure plus longtemps que le feu)
-			if (g != null) {
+			if (g != null && !grand) {   // Entei : pas de cercle au sol (le cratère suffit)
 				float f = 1.0F - sm((age - (life - 40.0F)) / 40.0F);
 				t.decal(new Vector3f(g).add(0, 0.04F, 0), R * 1.25F * out(age / 4.0F), MeraToon.hash(seed, 9) * 6.28F, MeraToon.argb(0.95F * f, 0xFFFFFF),
 						MeraToon.SCORCH);
 			}
-			// 0 bis) Entei : le sol se fend en fissures rougeoyantes, des rochers sont arrachés et projetés
-			if (grand && g != null) {
-				float f = 1.0F - sm((age - 30.0F) / 70.0F);
-				t.decal(new Vector3f(g).add(0, 0.06F, 0), R * 1.2F * out(age / 6.0F), MeraToon.hash(seed, 10) * 6.28F,
-						MeraToon.argb(f * (0.6F + 0.25F * Mth.sin(age * 0.3F)), 0xFFC0A0), MeraToon.CRACKS);
-			}
-			if (age < 34 && !c.far && g != null) {
+			// 0 bis) rochers arrachés et projetés (Hiken ; l'Entei n'a ni fissures ni rochers dessinés au sol)
+			if (age < 34 && !c.far && g != null && !grand) {
 				int nr = grand ? 18 : 8;
 				Vector3f gg = new Vector3f(g);
 				c.solid((pose, vc) -> {
@@ -869,25 +898,33 @@ public final class MeraFx {
 			if (age < 7) {
 				float f = 1.0F - sm(age / 7.0F);
 				t.star(p, R * (1.0F + 0.7F * sm(age / 2.0F)), MeraToon.argb(f, 0xFFFFFF), MeraToon.hash(seed, 1) * 6.28F);
-				t.glow(p, R * 3.6F, 0xFFF4D0, f);
+				t.glow(p, grand ? R * 2.0F : R * 3.6F, 0xFFF4D0, grand ? f * 0.7F : f);
 			}
-			// 2) boule de bouffées qui gonfle, rougit, monte et devient fumée
-			int n = c.far ? 14 : (grand ? 46 : 26);
-			float growT = grand ? 12.0F : 8.0F;
+			// 2) explosion SIMULÉE dans Blender (planche explosion_flip) : une grande boule au centre et des boules plus petites
+			//    tout autour, décalées dans le temps ; chacune joue la planche (éclosion -> feu -> fumée) à son rythme
+			int n = c.far ? 3 : (grand ? 11 : 7);
+			float span = grand ? 2.2F : 1.6F;   // ticks par image de la planche
+			int tint = grand ? 0xFFD8C0 : 0xFFFFFF;
 			for (int i = 0; i < n; i++) {
-				float h1 = MeraToon.hash(seed, i * 4 + 1), h2 = MeraToon.hash(seed, i * 4 + 2), h3 = MeraToon.hash(seed, i * 4 + 3);
-				Vector3f d = MeraToon.dir(seed, i * 7 + 20, 0.35F);
-				float dist = R * (0.12F + 0.55F * h1) * out(age / growT);
-				float rise = age * R * (0.006F + 0.01F * h2) * (grand ? 1.3F : 1.0F);
-				Vector3f q = new Vector3f(p).add(new Vector3f(d).mul(dist)).add(0, rise, 0);
-				float s = R * (0.26F + 0.2F * h2) * (0.45F + 0.75F * sm(age / 6.0F)) * (1.0F + age / (fireLife * 2.0F));
-				float k = age / (fireLife * 1.3F) + h3 * 0.15F;
-				float a = 1.0F - sm((age - fireLife * 1.1F) / (fireLife * 0.3F));
-				s *= 1.0F - 0.6F * sm((age - fireLife * 0.9F) / (fireLife * 0.5F));
-				t.puff(q, s, MeraToon.argb(a, grand ? MeraToon.fireDark(k) : MeraToon.fire(k)), h1 * 6.28F + age * 0.02F * (h2 - 0.5F), seed + i);
+				float h1 = MeraToon.hash(seed, i * 4 + 1), h2 = MeraToon.hash(seed, i * 4 + 2);
+				float delay = i == 0 ? 0.0F : 1.0F + 4.0F * h2;
+				float tt = age - delay;
+				if (tt < 0) {
+					continue;
+				}
+				Vector3f d = MeraToon.dir(seed, i * 7 + 20, 0.4F);
+				float dist = i == 0 ? 0.0F : R * (0.35F + 0.45F * h1) * out(tt / 10.0F);
+				float rise = tt * R * (grand ? 0.012F : 0.009F);
+				Vector3f q = new Vector3f(p).add(new Vector3f(d).mul(dist)).add(0, R * 0.2F + rise, 0);
+				float s = R * (i == 0 ? 1.05F : 0.45F + 0.3F * h2) * (0.35F + 0.75F * out(tt / 8.0F)) * (1.0F + tt / 120.0F);
+				float fr = tt / span;
+				if (fr > 31.0F) {
+					continue;
+				}
+				t.explosion(q, s, MeraToon.argb(1.0F, tint), h1 * 6.28F + tt * 0.01F * (h2 - 0.5F), fr);
 			}
 			// 3) ondes de choc au sol
-			if (age < 26) {
+			if (age < 26 && !grand) {   // Entei : pas d'ondes rondes au sol
 				float k1 = out(age / 12.0F), k2 = out((age - 4.0F) / 14.0F);
 				float f1 = 1.0F - sm((age - 6.0F) / 12.0F), f2 = 1.0F - sm((age - 10.0F) / 14.0F);
 				Vector3f rc = g != null ? new Vector3f(g).add(0, 0.25F, 0) : new Vector3f(p);
@@ -932,7 +969,7 @@ public final class MeraFx {
 					float y = R * (0.5F + i * (grand ? 0.42F : 0.35F)) * (0.35F + 0.65F * sk);
 					float sz = R * (0.45F + 0.05F * i) * (0.6F + 0.5F * sk);
 					Vector3f q = new Vector3f(p).add(Mth.sin(i * 1.7F + age * 0.02F) * R * 0.18F, y, Mth.cos(i * 2.3F) * R * 0.12F);
-					t.puff(q, sz, MeraToon.argb(0.92F * sf, grand ? MeraToon.lerpRgb(0x3E3430, 0x221C1C, hh) : MeraToon.lerpRgb(0x6A5A50, 0x3E3632, hh)), hh * 6.28F + age * 0.01F, seed + 50 + i);
+					t.explosion(q, sz * 1.5F, MeraToon.argb(0.95F * sf, grand ? 0x9A8A80 : 0xFFFFFF), hh * 6.28F + age * 0.01F, 20 + (int) (hh * 4.0F));
 				}
 				if (grand) {
 					// chapeau du champignon
@@ -940,7 +977,7 @@ public final class MeraFx {
 						float a = i * Mth.TWO_PI / 9 + age * 0.006F;
 						float hh = MeraToon.hash(seed, 450 + i);
 						Vector3f q = new Vector3f(p).add(Mth.cos(a) * R * 1.0F * sk, R * (0.5F + 14 * 0.42F) * (0.35F + 0.65F * sk), Mth.sin(a) * R * 1.0F * sk);
-						t.puff(q, R * (0.8F + 0.3F * hh) * sk, MeraToon.argb(0.9F * sf, MeraToon.lerpRgb(0x3A302C, 0x201A1A, hh)), hh * 6.28F, seed + 80 + i);
+						t.explosion(q, R * (1.2F + 0.4F * hh) * sk, MeraToon.argb(0.92F * sf, 0x8A7A70), hh * 6.28F, 21 + (int) (hh * 3.0F));
 					}
 				}
 			}

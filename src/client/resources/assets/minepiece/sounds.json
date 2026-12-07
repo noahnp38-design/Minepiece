@@ -7,5 +7,539 @@
       }
     ],
     "subtitle": "subtitles.minepiece.fire_gun"
+  },
+  "galaxy.prep_rumble": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/prep_rumble",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.prep_rumble"
+  },
+  "galaxy.haki_crackle": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/haki_crackle1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:galaxy/haki_crackle2",
+        "stream": false
+      },
+      {
+        "name": "minepiece:galaxy/haki_crackle3",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.haki_crackle"
+  },
+  "galaxy.launch_burst": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/launch_burst",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.launch_burst"
+  },
+  "galaxy.rise_wind": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/rise_wind",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.rise_wind"
+  },
+  "galaxy.concentrate": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/concentrate",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.concentrate"
+  },
+  "galaxy.tension": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/tension",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.tension"
+  },
+  "galaxy.haki_snap": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/haki_snap1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:galaxy/haki_snap2",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.haki_snap"
+  },
+  "galaxy.release": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/release",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.release"
+  },
+  "galaxy.wave": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/wave",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.wave"
+  },
+  "galaxy.impact": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/impact",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.impact"
+  },
+  "galaxy.rock_fracture": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/rock_fracture",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.rock_fracture"
+  },
+  "galaxy.debris": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/debris",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.debris"
+  },
+  "galaxy.land": {
+    "sounds": [
+      {
+        "name": "minepiece:galaxy/land",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.galaxy.land"
+  },
+  "magu.volcano_rumble": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/volcano_rumble",
+        "stream": false
+      }
+    ]
+  },
+  "magu.magma_crackle": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/magma_crackle1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:magu/magma_crackle2",
+        "stream": false
+      },
+      {
+        "name": "minepiece:magu/magma_crackle3",
+        "stream": false
+      }
+    ]
+  },
+  "magu.magma_surge": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/magma_surge",
+        "stream": false
+      }
+    ]
+  },
+  "magu.eruption_launch": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/eruption_launch",
+        "stream": false
+      }
+    ]
+  },
+  "magu.hound_growl": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/hound_growl",
+        "stream": false
+      }
+    ]
+  },
+  "magu.jaw_snap": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/jaw_snap",
+        "stream": false
+      }
+    ]
+  },
+  "magu.meigo_thrust": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/meigo_thrust",
+        "stream": false
+      }
+    ]
+  },
+  "magu.meigo_impact": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/meigo_impact",
+        "stream": false
+      }
+    ]
+  },
+  "magu.volcanic_explosion": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/volcanic_explosion",
+        "stream": true
+      }
+    ]
+  },
+  "magu.rock_fracture": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/rock_fracture",
+        "stream": false
+      }
+    ]
+  },
+  "magu.debris_fall": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/debris_fall",
+        "stream": false
+      }
+    ]
+  },
+  "magu.meteor_whistle": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/meteor_whistle",
+        "stream": false
+      }
+    ]
+  },
+  "magu.meteor_impact": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/meteor_impact",
+        "stream": false
+      }
+    ]
+  },
+  "magu.sky_launch": {
+    "sounds": [
+      {
+        "name": "minepiece:magu/sky_launch",
+        "stream": false
+      }
+    ]
+  },
+  "sword_tech.draw": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/draw",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.draw"
+  },
+  "sword_tech.sheathe": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sheathe",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sheathe"
+  },
+  "sword_tech.slash": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/slash",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.slash"
+  },
+  "sword_tech.slash_heavy": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/slash_heavy",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.slash_heavy"
+  },
+  "sword_tech.air_blade": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/air_blade",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.air_blade"
+  },
+  "sword_tech.air_spiral": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/air_spiral",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.air_spiral"
+  },
+  "sword_tech.charge": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/charge",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.charge"
+  },
+  "sword_tech.ground_split": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/ground_split",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.ground_split"
+  },
+  "sword_tech.flame": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/flame",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.flame"
+  },
+  "sword_tech.clang": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/clang",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.clang"
+  },
+  "sword_tech.dash": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/dash",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.dash"
+  },
+  "sword_tech.cut": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/cut",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.cut"
+  },
+  "sword_tech.tornado": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/tornado",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.tornado"
+  },
+  "sword_tech.growl": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/growl",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.growl"
+  },
+  "sword_tech.ultimate": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/ultimate",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.ultimate"
+  },
+  "sword_tech.gate": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/gate",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.gate"
+  },
+  "blackleg.whoosh": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/whoosh1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/whoosh2",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/whoosh3",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.whoosh"
+  },
+  "blackleg.hit": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/hit1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/hit2",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.hit"
+  },
+  "blackleg.fire_hit": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/fire_hit1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/fire_hit2",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.fire_hit"
+  },
+  "blackleg.dash": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/dash",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.dash"
+  },
+  "blackleg.barrage": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/barrage",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.barrage"
+  },
+  "blackleg.spin": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/spin",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.spin"
+  },
+  "blackleg.heat": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/heat",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.heat"
+  },
+  "blackleg.ignite": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/ignite",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.ignite"
+  },
+  "blackleg.crackle": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/crackle1",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/crackle2",
+        "stream": false
+      },
+      {
+        "name": "minepiece:blackleg/crackle3",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.crackle"
+  },
+  "blackleg.explosion": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/explosion",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.explosion"
+  },
+  "blackleg.slam": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/slam",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.slam"
+  },
+  "blackleg.extinguish": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/extinguish",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.extinguish"
+  },
+  "blackleg.land": {
+    "sounds": [
+      {
+        "name": "minepiece:blackleg/land",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.blackleg.land"
   }
 }

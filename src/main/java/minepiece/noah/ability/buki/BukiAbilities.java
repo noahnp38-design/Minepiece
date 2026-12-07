@@ -82,7 +82,7 @@ public final class BukiAbilities {
 	public static final double MISSILE_SPEED = 1.6, MISSILE_RADIUS = 6.0;
 
 	/** Recharges réelles (ticks) : W, X (au relâchement), C, V (une fois reformé). */
-	static final int[] COOLDOWN = {100, 260, 300, 900};
+	public static final int[] COOLDOWN = {100, 260, 300, 900};
 	private static final double FX_RANGE = 160.0;
 	private static final double POWER_PER_LEVEL = 0.02, MAX_POWER_BONUS = 1.0;
 	private static final double HAKI_MULTIPLIER = 1.25;

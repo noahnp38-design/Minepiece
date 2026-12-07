@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/yakuza_kasen_garde",
+ "textures": {
+  "0": "minepiece:item/haki/yakuza_kasen_koka_9",
+  "particle": "minepiece:item/haki/yakuza_kasen_koka_9"
+ }
+}

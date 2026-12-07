@@ -1,13 +1,15 @@
 package minepiece.noah.client.render;
 
 import minepiece.noah.ability.giraffe.GiraffeAnim;
+import minepiece.noah.ability.giraffe.GiraffeMoves;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /**
  * Corps de la girafe complète (le cou et la tête sont dessinés à part, GiraffeFx). Amble de girafe (les deux pattes d'un
- * même côté avancent ensemble), poses des attaques. Deux passes : 0 = corps, 1 = sabots seuls (Haki de l'Armement).
+ * même côté avancent ensemble), poses des techniques tirées des
+ * tables posées dans Blender (GiraffeMoves). Deux passes : 0 = corps, 1 = sabots seuls (Haki de l'Armement).
  * Tout vient de State : le rendu est identique pour tous les clients.
  */
 public class GiraffeBodyModel extends Model<GiraffeBodyModel.State> {
@@ -85,53 +87,33 @@ public class GiraffeBodyModel extends Model<GiraffeBodyModel.State> {
 		tailPivot.zRot = (float) Math.sin(s.age() * 0.14F) * 0.22F;
 		tailPivot.xRot = 0.6F + (float) Math.sin(s.age() * 0.08F) * 0.1F + amp * 0.3F;
 
+		// Techniques : tronc, pattes et genoux tirés des tables posées dans Blender (GiraffeMoves), mêlés à la marche sur 3 ticks
+		// au début et à la fin ; le corps entier (dressé sur les pattes avant d'Amane Dachi...) est placé par AvatarRendererMixin.
 		float t = s.t();
-		if (t < 0.0F) {
+		float[][] table = t >= 0.0F ? GiraffeAnim.moves(GiraffeAnim.GIRAFFE, s.anim()) : null;
+		float w = table != null ? GiraffeAnim.movesWeight(s.anim(), t) : 0.0F;
+		if (w <= 0.0F) {
 			return;
 		}
-		switch (s.anim()) {
-			case GiraffeAnim.ANIM_SEN -> {
-				// la patte avant droite se lève très haut puis frappe le sol
-				float up = sm(0, GiraffeAnim.SEN_FIRE - 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t));
-				float stomp = sm(GiraffeAnim.SEN_FIRE - 1, GiraffeAnim.SEN_FIRE + 1, t) * (1.0F - sm(GiraffeAnim.SEN_FIRE + 3, GiraffeAnim.SEN_TICKS, t));
-				legs[0].xRot = -1.9F * up - 0.35F * stomp;
-				shins[0].xRot = 1.4F * up;
-				torso.xRot = 0.12F * up - 0.06F * stomp;
-				torso.y -= 1.2F * up;
-			}
-			case GiraffeAnim.ANIM_BIGAN -> {
-				// Kirin Hōdai : la girafe se ramasse (pattes écartées, corps bas qui tremble), puis se fend vers l'avant
-				float crouch = sm(0, 8, t) * (1.0F - sm(GiraffeAnim.BIGAN_TICKS - 8, GiraffeAnim.BIGAN_TICKS, t));
-				float lunge = sm(GiraffeAnim.BIGAN_HODAI, GiraffeAnim.BIGAN_HODAI + 2, t) * (1.0F - sm(GiraffeAnim.BIGAN_TICKS - 10, GiraffeAnim.BIGAN_TICKS, t));
-				float shake = t < GiraffeAnim.BIGAN_HODAI ? (float) Math.sin(t * 2.7F) * 0.35F * sm(4, 10, t) : 0.0F;
-				torso.y += 2.0F * crouch + shake;
-				torso.z -= 1.8F * lunge;
-				for (int i = 0; i < 4; i++) {
-					legs[i].zRot = (i % 2 == 0 ? 0.16F : -0.16F) * crouch;
-					legs[i].xRot += (i < 2 ? -0.25F : 0.35F) * lunge;
-				}
-			}
-			case GiraffeAnim.ANIM_HENCHI -> {
-				float brace = sm(0, 5, t) * (1.0F - sm(GiraffeAnim.HENCHI_TICKS - 6, GiraffeAnim.HENCHI_TICKS, t));
-				for (int i = 0; i < 4; i++) {
-					legs[i].zRot = (i % 2 == 0 ? 0.2F : -0.2F) * brace;
-				}
-				legs[0].xRot -= 0.3F * brace;
-				legs[1].xRot -= 0.3F * brace;
-				torso.xRot = 0.08F * (float) Math.sin(t * 1.6F) * brace;
-			}
-			case GiraffeAnim.ANIM_AMANE -> {
-				// la girafe tourne sur elle-même, pattes écartées ; les pattes arrière ruent au lâcher du cercle
-				float splay = sm(4, 12, t) * (1.0F - sm(GiraffeAnim.AMANE_TICKS - 10, GiraffeAnim.AMANE_TICKS, t));
-				float kick = sm(GiraffeAnim.AMANE_RELEASE - 2, GiraffeAnim.AMANE_RELEASE, t) * (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 4, GiraffeAnim.AMANE_RELEASE + 12, t));
-				for (int i = 0; i < 4; i++) {
-					legs[i].zRot = (i % 2 == 0 ? 0.32F : -0.32F) * splay;
-				}
-				legs[2].xRot = 1.3F * kick;
-				legs[3].xRot = 1.3F * kick;
-				torso.xRot = -0.18F * kick;
-			}
-			default -> {}
+		float[] r = GiraffeAnim.sample(table, t, null);
+		int o = GiraffeMoves.G_TORSO;
+		torso.x += (r[o] - torso.x) * w;
+		torso.y += (r[o + 1] - torso.y) * w;
+		torso.z += (r[o + 2] - torso.z) * w;
+		torso.xRot += (r[o + 3] - torso.xRot) * w;
+		torso.yRot += (r[o + 4] - torso.yRot) * w;
+		torso.zRot += (r[o + 5] - torso.zRot) * w;
+		for (int i = 0; i < 4; i++) {
+			int l = GiraffeMoves.G_LEGS + 3 * i;
+			legs[i].xRot += (r[l] - legs[i].xRot) * w;
+			legs[i].yRot += (r[l + 1] - legs[i].yRot) * w;
+			legs[i].zRot += (r[l + 2] - legs[i].zRot) * w;
+			shins[i].xRot += (r[GiraffeMoves.G_SHINS + i] - shins[i].xRot) * w;
+		}
+		// les pattes arrière ruent : la queue fouette
+		if (s.anim() == GiraffeAnim.ANIM_AMANE) {
+			tailPivot.xRot += 0.9F * w * sm(GiraffeAnim.AMANE_RELEASE - 2, GiraffeAnim.AMANE_RELEASE, t)
+					* (1.0F - sm(GiraffeAnim.AMANE_RELEASE + 4, GiraffeAnim.AMANE_RELEASE + 14, t));
 		}
 	}
 }

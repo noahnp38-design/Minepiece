@@ -3,12 +3,14 @@ package minepiece.noah.world.shells;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -19,8 +21,9 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
  * Pose Shells Town, chunk par chunk (dernière étape de décoration), aux emplacements choisis par la structure
  * minepiece:shells_town (même placement, même test d'océan) : jamais d'écriture hors du chunk en cours.
  * - colonnes de pleine mer du fichier (que de l'eau) : ignorées (la vraie mer et son fond restent) ;
- * - colonnes de l'île : posées entièrement (terrain, bâtiments, eau du port, air au-dessus pour dégager la mer), puis la
- *   roche est prolongée jusqu'au vrai fond marin pour que l'île ne flotte jamais.
+ * - colonnes de l'île : posées entièrement (terrain, bâtiments, air au-dessus pour dégager la mer), puis la roche est
+ *   prolongée jusqu'au vrai fond marin pour que l'île ne flotte jamais (pilotis : le même bois) ; les pontons et les
+ *   barques restent sur l'eau.
  */
 public record ShellsTownFeature() implements Feature {
 	public static final MapCodec<ShellsTownFeature> CODEC = MapCodec.unit(new ShellsTownFeature());
@@ -92,6 +95,7 @@ public record ShellsTownFeature() implements Feature {
 					continue;
 				}
 				int lowest = Integer.MAX_VALUE;
+				BlockState lowestState = stone;
 				for (int y = 0; y < data.height; y++) {
 					int wy = y + dy;
 					if (wy < minY || wy > maxY) {
@@ -105,18 +109,22 @@ public record ShellsTownFeature() implements Feature {
 						continue;
 					}
 					level.setBlock(pos.set(x0 + x, wy, z0 + z), s, Block.UPDATE_CLIENTS);
-					if (!s.isAir() && !s.is(Blocks.WATER)) {
-						lowest = Math.min(lowest, wy);
+					if (!s.isAir() && !s.is(Blocks.WATER) && wy < lowest) {
+						lowest = wy;
+						lowestState = s;
 					}
 				}
-				// socle : la roche descend jusqu'au vrai fond (l'île ne flotte pas au-dessus d'un océan profond)
-				if (lowest != Integer.MAX_VALUE) {
+				// socle jusqu'au vrai fond (roche ; pilotis : le même bois) pour que l'île ne flotte pas au-dessus d'un océan
+				// profond ; rien sous les tabliers des pontons et les coques des barques, qui restent sur l'eau
+				boolean deck = lowestState.is(BlockTags.PLANKS) || lowestState.getBlock() instanceof SlabBlock;
+				if (lowest != Integer.MAX_VALUE && !deck) {
+					BlockState fillState = lowestState.is(BlockTags.LOGS) ? lowestState : stone;
 					for (int wy = lowest - 1, n = 0; wy > minY && n < 96; wy--, n++) {
 						BlockState cur = level.getBlockState(pos.set(x0 + x, wy, z0 + z));
 						if (!cur.isAir() && cur.getFluidState().isEmpty() && !cur.canBeReplaced()) {
 							break;
 						}
-						level.setBlock(pos, stone, Block.UPDATE_CLIENTS);
+						level.setBlock(pos, fillState, Block.UPDATE_CLIENTS);
 					}
 				}
 			}

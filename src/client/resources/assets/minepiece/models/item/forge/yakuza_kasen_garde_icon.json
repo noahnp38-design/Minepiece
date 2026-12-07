@@ -1,0 +1,8 @@
+{
+  "parent": "minepiece:item/forge/yakuza_kasen_garde",
+  "display": {
+    "gui": {"rotation": [-20, 90, 0], "translation": [0, -10.5914, -33.7777], "scale": [4, 4, 4]},
+    "ground": {"rotation": [-20, 90, 0], "translation": [0, -10.5914, -33.7777], "scale": [4, 4, 4]},
+    "fixed": {"rotation": [-20, 90, 0], "translation": [0, -10.5914, -33.7777], "scale": [4, 4, 4]}
+  }
+}

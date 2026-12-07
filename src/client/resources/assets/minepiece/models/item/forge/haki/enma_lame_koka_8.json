@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/forge/enma_lame",
+ "textures": {
+  "0": "minepiece:item/haki/enma_koka_8",
+  "particle": "minepiece:item/haki/enma_koka_8"
+ }
+}

@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "minepiece.noah.client.sword.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AvatarRendererSwordMixin",
+		"HumanoidModelSwordMixin",
+		"FirstPersonSwordMixin",
+		"ContainerScreenAccess"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
