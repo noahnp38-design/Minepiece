@@ -776,8 +776,8 @@ public final class DialEffects {
 		sp.connection.send(new ClientboundSetEntityMotionPacket(sp));
 	}
 
-	/** Les créatures et blocs touchés par les Dials ne retiennent rien entre deux parties : rien à sauver. */
-	static Map<String, Integer> debugState() {
+	/** État en cours (tests) : utilisations maintenues, lames d'air, rejeux du Tone Dial, lumières du Lamp Dial. */
+	public static Map<String, Integer> debugState() {
 		Map<String, Integer> m = new HashMap<>();
 		m.put("holds", HOLDS.size());
 		m.put("blades", BLADES.size());

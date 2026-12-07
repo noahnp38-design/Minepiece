@@ -25,6 +25,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -92,7 +93,8 @@ public final class Dials {
 	static {
 		for (DialType t : DialType.values()) {
 			ITEMS.put(t, item(t.id, p -> new DialItem(t, p), new Item.Properties().stacksTo(1).rarity(t.rarity)
-					.component(DataComponents.LORE, lore("item.minepiece." + t.id + ".desc"))));
+					.component(DataComponents.LORE, lore("item.minepiece." + t.id + ".desc"))
+					.component(DataComponents.USE_EFFECTS, useEffects(t))));
 		}
 		DIAL_VIDE = item("dial_vide", Item::new, new Item.Properties().stacksTo(16).rarity(Rarity.COMMON)
 				.component(DataComponents.LORE, lore("item.minepiece.dial_vide.desc")));
@@ -164,6 +166,19 @@ public final class Dials {
 		out.add(DIAL_VIDE);
 		out.add(SKY_SHELL_ITEM);
 		return out;
+	}
+
+	/**
+	 * Vitesse de marche pendant l'utilisation : on court sur la route du Milky Dial, on avance d'un bon pas avec les
+	 * Dials qu'on tient devant soi, on reste presque sur place en garde avec l'Impact et le Reject (comme un bouclier).
+	 */
+	private static UseEffects useEffects(DialType t) {
+		return switch (t) {
+			case MILKY -> new UseEffects(true, true, 1.0F);
+			case IMPACT, REJECT -> UseEffects.DEFAULT;
+			case FLAME -> new UseEffects(false, true, 0.4F);
+			default -> new UseEffects(false, true, 0.6F);
+		};
 	}
 
 	private static ItemLore lore(String key) {

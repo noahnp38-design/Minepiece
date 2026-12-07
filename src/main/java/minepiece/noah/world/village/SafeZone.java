@@ -61,7 +61,8 @@ import net.minecraft.world.phys.AABB;
  * - aucune explosion (TNT, creeper, fruits) : celles qui partent de la zone sont annulées, celles d'à côté épargnent
  *   ses blocs ;
  * - un bloc du village ne peut être détruit ou remplacé par rien d'autre (feu, fruits du démon, piétinement...), sauf
- *   les changements naturels inoffensifs (cultures, feuilles, herbe, neige, glace, chaudrons, gâteaux, sable).
+ *   les changements naturels inoffensifs (cultures, feuilles, herbe, neige, glace, chaudrons, gâteaux, sable) et la
+ *   dissipation des nuages des Dials.
  * Les commandes (/fill, /setblock...) et les joueurs opérateurs / en Créatif ne sont pas bloqués.
  *
  * Branchements : mixin/SafeZone*Mixin (Level, ServerLevel, ServerExplosion, NaturalSpawner, BlockItem, Commands),
@@ -225,6 +226,9 @@ public final class SafeZone {
 	private static boolean harmless(BlockState old, BlockState next) {
 		if (old.isAir() || old.canBeReplaced()) {
 			return true;   // air, herbes, neige fine, eau, feu...
+		}
+		if (old.getBlock() instanceof minepiece.noah.dial.DialCloudBlock) {
+			return true;   // nuages des Milky et Eisen Dials : temporaires, ils doivent pouvoir se dissiper
 		}
 		if (old.is(BlockTags.LEAVES) || old.is(BlockTags.CROPS) || old.is(BlockTags.SAPLINGS) || old.is(BlockTags.CAULDRONS)
 				|| old.is(BlockTags.ICE) || old.is(BlockTags.FIRE) || old.is(BlockTags.CANDLE_CAKES) || old.is(Blocks.CAKE)
