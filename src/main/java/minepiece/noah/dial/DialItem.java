@@ -85,6 +85,10 @@ public class DialItem extends Item {
 		if (level.isClientSide() || !(entity instanceof ServerPlayer sp)) {
 			return;
 		}
+		// monde figé (/tick freeze) : le Dial ne charge ni ne crache rien (les joueurs, eux, ne sont jamais figés)
+		if (!level.tickRateManager().runsNormally()) {
+			return;
+		}
 		int used = getUseDuration(stack, entity) - remaining;
 		if (ABSORBING.contains(sp.getUUID())) {
 			DialCharge.absorbTick(this.type, sp, stack, used);
