@@ -13,7 +13,8 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 /**
  * Capitaine Morgan « Main-Hache » d'après sa tenue de combat dans l'anime : skin Minecraft 64 x 64 standard (SkinMesh)
  * + accessoires 3D (morgan_extras.png, 128 x 128), sans manteau ni cape : visage à double résolution (rides, sourcils
- * froncés), prothèse de mâchoire en métal crénelée (bouche en mouette gravée, « MÖWE », charnières et boulons),
+ * froncés), prothèse de mâchoire en métal crénelée (bouche en mouette gravée, « MÖWE », charnières, et de chaque côté
+ * une attache qui remonte le long de la joue jusqu'à un boulon vissé devant l'oreille),
  * main-hache (manchon noir riveté, manche en bois qui dépasse, lame noire puis acier strié, tranchant festonné), bouts
  * des bottes, bras musclés. Textures : tools/MakeSkins.java.
  */
@@ -48,13 +49,24 @@ public final class MorganModels {
 		// prothèse de mâchoire en métal (comme dans l'anime) : une fine plaque plaquée sur le bas du visage, bord
 		// supérieur crénelé, bouche gravée ; charnières et boulons sur les côtés, vers les oreilles. La pièce est
 		// réduite de moitié (cubes en demi-unités) pour avoir deux fois plus de pixels sur cette petite surface.
-		head.addOrReplaceChild("jaw", CubeListBuilder.create()
+		PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
 				.texOffs(0, 60).addBox(-8.5F, 0.0F, -1.0F, 17.0F, 9.0F, 1.0F)
 				.texOffs(40, 60).addBox(-9.6F, -1.0F, -0.6F, 1.0F, 10.0F, 2.0F)
 				.texOffs(40, 60).addBox(8.6F, -1.0F, -0.6F, 1.0F, 10.0F, 2.0F)
 				.texOffs(48, 60).addBox(-10.0F, -0.2F, -0.2F, 2.0F, 2.0F, 2.0F)
 				.texOffs(48, 60).addBox(8.0F, -0.2F, -0.2F, 2.0F, 2.0F, 2.0F),
 				PartPose.offset(0.0F, -3.4F, -4.02F).withScale(0.5F));
+		// attaches de la prothèse (comme dans l'anime) : de chaque côté, une barre d'acier part du flanc de la mâchoire,
+		// remonte en biais le long de la joue et se visse devant l'oreille par un gros boulon rond
+		for (int side = -1; side <= 1; side += 2) {
+			boolean right = side < 0;
+			PartDefinition bracket = jaw.addOrReplaceChild(right ? "bracket_right" : "bracket_left", CubeListBuilder.create()
+					.texOffs(0, 12).addBox(right ? -1.0F : 0.0F, -6.0F, -1.0F, 1.0F, 6.0F, 2.0F),
+					PartPose.offsetAndRotation(side * 8.1F, 4.0F, 0.8F, -0.56F, 0.0F, 0.0F));
+			bracket.addOrReplaceChild("pivot", CubeListBuilder.create()
+					.texOffs(8, 12).addBox(right ? -1.8F : -0.2F, -1.5F, -1.5F, 2.0F, 3.0F, 3.0F),
+					PartPose.offset(0.0F, -5.5F, 0.0F));
+		}
 		// main-hache, centrée sur l'axe de l'avant-bras pour pouvoir tourner autour (lame vers l'extérieur au repos,
 		// vers l'avant pour frapper) : manchon riveté, manche en bois qui dépasse en pointe, collet, lame (colonnes de
 		// hauteur croissante jusqu'au tranchant)

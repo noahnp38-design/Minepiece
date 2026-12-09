@@ -69,6 +69,8 @@ public class MorganVisualTest implements FabricClientGameTest {
 			shot(ctx, server, 140.0F, h, d, 4.0F, "morgan_4_trois_quarts_dos");
 			shot(ctx, server, 180.0F, h, d, 4.0F, "morgan_5_dos");
 			shot(ctx, server, -35.0F, 2.0, 1.6, 6.0F, "morgan_6_visage");
+			shot(ctx, server, 50.0F, 2.0, 1.6, 6.0F, "morgan_6_visage_cote");
+			shot(ctx, server, -70.0F, 2.0, 1.4, 4.0F, "morgan_6_visage_profil");
 			shot(ctx, server, 25.0F, 1.6, 6.5, 12.0F, "morgan_7_large");
 			// attaques vues de trois-quarts, côté hache : coup (armé, impact) et frappe au sol (hache levée, impact)
 			attack(ctx, server, MorganEntity.ACTION_SWING, 6, 4, "morgan_8_coup_arme", "morgan_9_coup_impact");

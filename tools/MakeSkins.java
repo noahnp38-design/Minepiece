@@ -843,6 +843,12 @@ public class MakeSkins {
 		ex.face(plate, 'L', (x, y) -> 'j');
 		ex.all(hinge, (x, y) -> y == 0 || y == 9 ? 'j' : (x == 0 ? 'i' : 'J'));
 		ex.all(bolt, (x, y) -> x == y ? 'i' : 'J');
+		// attaches latérales : barre d'acier bordée de sombre (liseré clair sur un bord), boulon rond à fente
+		Part bracket = new Part(0, 12, 1, 6, 2), pivot = new Part(8, 12, 2, 3, 3);
+		ex.all(bracket, (x, y) -> y == 0 || y == 5 ? 'j' : (x == 0 ? 'i' : 'J'));
+		ex.all(pivot, (x, y) -> 'j');
+		ex.face(pivot, 'R', "jJj", "JoJ", "jJj");
+		ex.face(pivot, 'L', "jJj", "JoJ", "jJj");
 		// main-hache : manchon noir riveté, collet noir, manche en bois qui dépasse en pointe, lame noire près du
 		// manchon puis acier strié, tranchant blanc festonné
 		Part socket = new Part(0, 72, 5, 6, 5), neck = new Part(24, 72, 2, 4, 4);
