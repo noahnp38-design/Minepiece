@@ -1,11 +1,20 @@
 package minepiece.noah.client.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import minepiece.noah.MinePiece;
 import minepiece.noah.entity.MorganEntity;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -15,20 +24,24 @@ import net.minecraft.util.Mth;
  * levé devant, avant-bras posé en travers de l'épaule, lame couchée en arrière), coup de hache (levée depuis l'épaule
  * puis abattue, il revient la poser), frappe sismique (hache levée très haut, buste cambré, puis abattue au sol en se
  * penchant), ruée (ramassé, bras-hache tendu sur le côté, lame vers l'avant, puis dérapage) et sonné (bras ballant,
- * tête qui dodeline).
+ * tête qui dodeline). Pendant la ruée, images rémanentes translucides laissées derrière lui (voir {@link MorganFx}).
  */
 public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.State, MorganRenderer.Model> {
 	private static final Identifier TEXTURE = MinePiece.id("textures/entity/morgan.png");
+	private static final Identifier EXTRAS = MinePiece.id("textures/entity/morgan_extras.png");
+	private static final float SCALE = 1.1F;
+	private final Model extrasModel;
 
 	public MorganRenderer(EntityRendererProvider.Context context) {
 		super(context, new Model(context.bakeLayer(MorganModels.MORGAN)), 0.6F);
-		this.addLayer(new SkinExtrasLayer<>(this, new Model(context.bakeLayer(MorganModels.MORGAN_EXTRAS)), MinePiece.id("textures/entity/morgan_extras.png")));
+		this.extrasModel = new Model(context.bakeLayer(MorganModels.MORGAN_EXTRAS));
+		this.addLayer(new SkinExtrasLayer<>(this, this.extrasModel, EXTRAS));
 	}
 
 	/** Un peu plus grand qu'un joueur, comme sa boîte de collision (2 blocs de haut). */
 	@Override
-	protected void scale(State state, com.mojang.blaze3d.vertex.PoseStack poseStack) {
-		poseStack.scale(1.1F, 1.1F, 1.1F);
+	protected void scale(State state, PoseStack poseStack) {
+		poseStack.scale(SCALE, SCALE, SCALE);
 	}
 
 	@Override
@@ -41,6 +54,41 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 		super.extractRenderState(entity, state, partialTick);
 		state.action = entity.actionType(partialTick);
 		state.actionTime = entity.actionTime(partialTick);
+		state.ghosts.clear();
+		float now = entity.tickCount + partialTick;
+		for (MorganEntity.Ghost g : entity.ghosts) {
+			float age = now - g.born();
+			if (age < 0 || age > MorganFx.GHOST_LIFE) continue;
+			State p = new State();
+			p.action = MorganEntity.ACTION_CHARGE;
+			p.actionTime = g.actionTime();
+			p.walkAnimationPos = g.walkPos();
+			p.walkAnimationSpeed = g.walkSpeed();
+			p.yRot = g.headYaw();
+			p.xRot = g.headPitch();
+			p.ageInTicks = g.born();
+			float k = age / MorganFx.GHOST_LIFE;
+			state.ghosts.add(new GhostDraw(g.x() - state.x, g.y() - state.y, g.z() - state.z, g.bodyRot(), 0.42F * (1.0F - k) * (1.0F - k), p));
+		}
+	}
+
+	/** Images rémanentes : même modèle, translucides et bleutées, aux positions laissées derrière lui. */
+	@Override
+	public void submit(State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		super.submit(s, poseStack, collector, camera);
+		for (GhostDraw g : s.ghosts) {
+			poseStack.pushPose();
+			poseStack.translate(g.dx(), g.dy(), g.dz());
+			poseStack.rotateDegrees(Axis.YP, 180.0F - g.bodyRot());
+			poseStack.scale(-1.0F, -1.0F, 1.0F);
+			poseStack.scale(SCALE, SCALE, SCALE);
+			poseStack.translate(0.0F, -1.501F, 0.0F);
+			int a = Math.max(0, Math.min(255, (int) (g.alpha() * 255)));
+			int color = (a << 24) | 0xB4C6E6;
+			collector.submitModel(this.model, g.pose(), poseStack, RenderTypes.entityTranslucent(TEXTURE), s.lightCoords, OverlayTexture.NO_OVERLAY, color);
+			collector.submitModel(this.extrasModel, g.pose(), poseStack, RenderTypes.entityTranslucent(EXTRAS), s.lightCoords, OverlayTexture.NO_OVERLAY, color);
+			poseStack.popPose();
+		}
 	}
 
 	@Override
@@ -51,7 +99,11 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 	public static class State extends LivingEntityRenderState {
 		public int action;
 		public float actionTime;
+		public final List<GhostDraw> ghosts = new ArrayList<>();
 	}
+
+	/** Une image rémanente à dessiner : décalage depuis Morgan, orientation, transparence et pose figée. */
+	public record GhostDraw(double dx, double dy, double dz, float bodyRot, float alpha, State pose) {}
 
 	public static class Model extends SkinMesh.Model<State> {
 		/**

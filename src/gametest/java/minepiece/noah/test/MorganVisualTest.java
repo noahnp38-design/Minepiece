@@ -90,7 +90,10 @@ public class MorganVisualTest implements FabricClientGameTest {
 			attack(ctx, server, MorganEntity.ACTION_SLAM, 14, 7, "morgan_10_frappe_levee", "morgan_11_frappe_sol");
 			ctx.waitTicks(40);
 			attack(ctx, server, MorganEntity.ACTION_CHARGE, 8, 10, "morgan_12_ruee_prepa", "morgan_13_ruee");
-			attack(ctx, server, MorganEntity.ACTION_DAZED, 8, 12, "morgan_14_sonne", "morgan_15_sonne_bis");
+			// contre un mur (pilier devant lui), vu de dos : fissures dans le mur, puis étoiles
+			wall(server, 0, 0.0, true);
+			attack(ctx, server, MorganEntity.ACTION_DAZED, 3, 9, "morgan_14_sonne", "morgan_15_sonne_bis", 150.0);
+			wall(server, 0, 0.0, false);
 			ctx.waitTicks(50);
 
 			// plans filmés : travelling de côté (côté hache) pendant qu'il marche, la caméra avance avec lui
@@ -101,7 +104,7 @@ public class MorganVisualTest implements FabricClientGameTest {
 			teleportMorgan(server, cx, cz);
 			ctx.waitTicks(30);
 			fixedCamera(55.0, 5.0, 1.4, cz);
-			ctx.waitTicks(5);
+			clearFx(ctx);
 			freeze(ctx, server);
 			film(ctx, server, "03_coup_de_hache", 4);
 			startAction(server, MorganEntity.ACTION_SWING);
@@ -113,7 +116,7 @@ public class MorganVisualTest implements FabricClientGameTest {
 			teleportMorgan(server, cx, cz + 4.0);
 			ctx.waitTicks(30);
 			fixedCamera(80.0, 7.5, 1.4, cz + 0.5);
-			ctx.waitTicks(5);
+			clearFx(ctx);
 			freeze(ctx, server);
 			film(ctx, server, "04_ruee", 4);
 			startAction(server, MorganEntity.ACTION_CHARGE);
@@ -122,13 +125,25 @@ public class MorganVisualTest implements FabricClientGameTest {
 			startAction(server, MorganEntity.ACTION_CHARGE_END);
 			filmMove(ctx, server, "04_ruee", 6, 0.33, 0.02);
 			film(ctx, server, "04_ruee", MorganEntity.CHARGE_END_LENGTH + 4);
-			startAction(server, MorganEntity.ACTION_CHARGE);
-			film(ctx, server, "04_ruee", MorganEntity.CHARGE_RUN);
-			filmMove(ctx, server, "04_ruee", 4, 0.6, 0.6);
-			startAction(server, MorganEntity.ACTION_DAZED);
-			filmMove(ctx, server, "04_ruee", 3, -0.18, -0.02);
-			film(ctx, server, "04_ruee", MorganEntity.DAZED_LENGTH + 6);
 			unfreeze(ctx, server);
+			// ruée contre un mur, vue de trois-quarts dos : il le percute et reste sonné
+			teleportMorgan(server, cx, cz + 4.0);
+			ctx.waitTicks(30);
+			fixedCamera(140.0, 6.5, 1.8, cz + 2.5);
+			clearFx(ctx);
+			freeze(ctx, server);
+			// le mur est là avant la ruée, à l'endroit où il s'arrêtera (4 ticks de course à 0,6 bloc par tick)
+			wall(server, 2, 2.4, true);
+			film(ctx, server, "05_mur", 4);
+			startAction(server, MorganEntity.ACTION_CHARGE);
+			film(ctx, server, "05_mur", MorganEntity.CHARGE_RUN);
+			filmMove(ctx, server, "05_mur", 4, 0.6, 0.6);
+			startAction(server, MorganEntity.ACTION_DAZED);
+			filmMove(ctx, server, "05_mur", 3, -0.18, -0.02);
+			film(ctx, server, "05_mur", MorganEntity.DAZED_LENGTH + 6);
+			unfreeze(ctx, server);
+			teleportMorgan(server, cx, cz + 1.6);
+			wall(server, 2, 0.0, false);
 			combat(ctx, server);
 		} finally {
 			TestCamera.hideHud = false;
@@ -137,9 +152,15 @@ public class MorganVisualTest implements FabricClientGameTest {
 		}
 	}
 
-	/** Lance une animation d'attaque (sans dégâts : seule la donnée synchronisée change) et la photographie deux fois. */
 	private static void attack(ClientGameTestContext ctx, TestServerContext server, int type, int wait1, int wait2, String name1, String name2) {
-		look(server, cx + Math.sin(Math.toRadians(55)) * 5.0, cy + 1.5 - 1.62, cz - Math.cos(Math.toRadians(55)) * 5.0, 55.0F, 2.0F);
+		attack(ctx, server, type, wait1, wait2, name1, name2, 55.0);
+	}
+
+	/** Lance une animation d'attaque (sans dégâts : seule la donnée synchronisée change) et la photographie deux fois. */
+	private static void attack(ClientGameTestContext ctx, TestServerContext server, int type, int wait1, int wait2, String name1, String name2,
+			double angle) {
+		double a = Math.toRadians(angle);
+		look(server, cx + Math.sin(a) * 5.0, cy + 1.5 - 1.62, cz - Math.cos(a) * 5.0, (float) angle, 2.0F);
 		ctx.waitTicks(25);
 		startAction(server, type);
 		ctx.waitTicks(wait1);
@@ -253,6 +274,22 @@ public class MorganVisualTest implements FabricClientGameTest {
 				+ (kinds >= 2 && minRest >= 24 ? " -> OK" : " -> PROBLÈME"));
 	}
 
+	/**
+	 * Mur de pierre devant Morgan (il regarde vers -z) : face à ~0,5-1,4 bloc du point situé ahead blocs devant lui, de
+	 * 2 * halfWidth + 1 blocs de large et 3 de haut (ou l'enlève).
+	 */
+	private static void wall(TestServerContext server, int halfWidth, double ahead, boolean place) {
+		server.runOnServer(s -> {
+			MorganEntity m = morgan(s);
+			ServerLevel level = (ServerLevel) m.level();
+			int bz = net.minecraft.util.Mth.floor(m.getZ() - ahead - 0.45) - 1;
+			int bx = net.minecraft.util.Mth.floor(m.getX()), by = net.minecraft.util.Mth.floor(m.getY());
+			for (int dx = -halfWidth; dx <= halfWidth; dx++) for (int dy = 0; dy < 3; dy++) {
+				level.setBlock(new BlockPos(bx + dx, by + dy, bz), place ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+			}
+		});
+	}
+
 	/** Comme film, en déplaçant Morgan vers l'avant (-z) d'une vitesse qui passe de v0 à v1 blocs par tick. */
 	private static void filmMove(ClientGameTestContext ctx, TestServerContext server, String clip, int ticks, double v0, double v1) {
 		for (int t = 0; t < ticks; t++) {
@@ -276,6 +313,12 @@ public class MorganVisualTest implements FabricClientGameTest {
 			m.setYHeadRot(180.0F);
 			m.setYBodyRot(180.0F);
 		});
+	}
+
+	/** Efface les effets 3D encore au sol (débris du plan précédent) avant un nouveau plan. */
+	private static void clearFx(ClientGameTestContext ctx) {
+		ctx.runOnClient(mc -> minepiece.noah.client.render.MorganFx.clear());
+		ctx.waitTicks(5);
 	}
 
 	private static void freeze(ClientGameTestContext ctx, TestServerContext server) {

@@ -52,6 +52,7 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.BossBars.init();
 		minepiece.noah.client.bara.BaraClientFx.init();
 		minepiece.noah.client.gura.GuraClient.init();
+		minepiece.noah.client.render.MorganFx.init();
 		minepiece.noah.client.mera.MeraClient.init();
 		minepiece.noah.client.magu.MaguClient.init();
 		minepiece.noah.client.ComfortConfig.init();   // options de confort (/confort) : cinématiques, flashs, secousses
