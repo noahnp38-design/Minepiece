@@ -189,6 +189,57 @@ public class BlackLegVisualTest implements FabricClientGameTest {
 				TestCamera.active = false;
 			}
 
+			if (SCENES.contains("h")) {
+				// Haki de l'Armement avec le style affiché : il recouvre les jambes (pas les poings)
+				reset(ctx, 16.0F);
+				haki(true);
+				ctx.waitTicks(60);
+				TestCamera.lookAt(cx - 1.9, cy + 1.1, cz + 2.2, cx, cy + 0.7, cz);
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+				ctx.waitTicks(3);
+				shot(ctx, "h1_haki_jambes_garde");
+				targets(2.0);
+				ctx.waitTicks(20);
+				TestCamera.lookAt(cx - 3.3, cy + 1.3, cz + 1.0, cx, cy + 0.9, cz + 1.0);
+				ctx.waitTicks(2);
+				kicks(ctx, "h2_haki_coup_de_pied", 2, 8);
+				logTargets("coups de pied durcis");
+				// page du style quittée : le Haki revient sur les poings
+				server.runOnServer(s -> BlackLegStyle.key(player(s), BlackLegStyle.SLOT_GUARD_OFF, true));
+				ctx.waitTicks(6);
+				TestCamera.lookAt(cx - 1.9, cy + 1.3, cz + 2.2, cx, cy + 0.9, cz);
+				ctx.waitTicks(2);
+				shot(ctx, "h3_haki_poings_hors_style");
+				server.runOnServer(s -> BlackLegStyle.key(player(s), BlackLegStyle.SLOT_GUARD_ON, true));
+				haki(false);
+				ctx.waitTicks(40);
+				TestCamera.active = false;
+			}
+
+			if (SCENES.contains("b")) {
+				// coups de pied simples en Diable Jambe : la cible brûle
+				ensureDiable(ctx);
+				place(ctx, 16.0F);
+				targets(2.0);
+				ctx.waitTicks(20);
+				TestCamera.lookAt(cx - 3.3, cy + 1.3, cz + 1.0, cx, cy + 0.9, cz + 1.0);
+				ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+				ctx.waitTicks(3);
+				kicks(ctx, "b1_diable_coup_de_pied", 2, 10);
+				logTargets("coups de pied en Diable Jambe");
+				ctx.waitTicks(10);
+				shot(ctx, "b2_cible_en_feu");
+				// Diable Jambe + Haki sur les jambes ensemble
+				haki(true);
+				ctx.waitTicks(60);
+				TestCamera.lookAt(cx - 1.9, cy + 1.1, cz + 2.2, cx, cy + 0.7, cz);
+				ctx.waitTicks(2);
+				shot(ctx, "b3_diable_et_haki");
+				haki(false);
+				ctx.waitTicks(40);
+				TestCamera.active = false;
+			}
+
 			attack(ctx, "p", "p_premier_hachis", InputConstants.KEY_Z, 7.0, 30, false);
 			attack(ctx, "e", "e_extra_hachis", InputConstants.KEY_X, 3.5, 62, false);
 			attack(ctx, "f", "f_flambage_shot", InputConstants.KEY_C, 5.5, 68, false);
@@ -316,6 +367,35 @@ public class BlackLegVisualTest implements FabricClientGameTest {
 		server.runCommand("tick unfreeze");
 		TestCamera.freezeWithWorld = false;
 		ctx.waitTicks(3);
+	}
+
+	/** Clics gauches (coups de pied simples), une image par tick après chaque clic. */
+	private static void kicks(ClientGameTestContext ctx, String name, int count, int frames) {
+		for (int k = 0; k < count; k++) {
+			ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			final int kk = k;
+			ctx.runOnClient(mc -> {
+				BlackLegAnimator.Action a = BlackLegAnimator.action(mc.player);
+				log(name + " clic " + kk + " : animation " + (a == null ? "aucune" : a.name) + ", visée " + mc.hitResult.getType());
+			});
+			for (int t = 0; t < frames; t++) {
+				shot(ctx, String.format(Locale.ROOT, "%s_%d_%02d", name, k + 1, t));
+				ctx.waitTick();
+			}
+			ctx.waitTicks(8);
+		}
+	}
+
+	/** Haki de l'Armement allumé / éteint (drapeau + temps de bascule, comme le fait la touche). */
+	private static void haki(boolean on) {
+		server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			if (on && !minepiece.noah.haki.HakiData.unlocked(p, minepiece.noah.haki.HakiData.ARM)) {
+				minepiece.noah.haki.HakiData.setMastery(p, minepiece.noah.haki.HakiData.ARM, 3);
+			}
+			minepiece.noah.haki.HakiData.setFlag(p, minepiece.noah.haki.HakiData.F_ARM, on);
+			p.setAttached(minepiece.noah.data.ModAttachments.HAKI_ARM_TIME, p.level().getGameTime());
+		});
 	}
 
 	private static void shot(ClientGameTestContext ctx, String name) {

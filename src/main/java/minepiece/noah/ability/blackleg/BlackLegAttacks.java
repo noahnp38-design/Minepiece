@@ -183,6 +183,30 @@ public final class BlackLegAttacks {
 		sound(level, p.position().add(0, 0.8, 0), BlackLegSounds.WHOOSH, 0.45F, 1.25F + level.getRandom().nextFloat() * 0.2F);
 	}
 
+	/**
+	 * Dégâts reçus (AFTER_DAMAGE) : un coup de pied simple (vrai coup au corps à corps, mains vides, page du style affichée)
+	 * porté en Diable Jambe embrase la cible quelques secondes (diableBurnSeconds), avec un éclat de flammes au point
+	 * d'impact. Le terrain ne brûle jamais.
+	 */
+	public static void basicKickLanded(LivingEntity e, net.minecraft.world.damagesource.DamageSource source, boolean blocked) {
+		if (blocked || !(source.getDirectEntity() instanceof ServerPlayer p) || !source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+				|| !minepiece.noah.haki.Busoshoku.isMeleeInProgress(p) || !BlackLegStyle.diable(p)
+				|| !Boolean.TRUE.equals(p.getAttached(BlackLegStyle.GUARD)) || !p.getMainHandItem().isEmpty() || active(p)
+				|| !(p.level() instanceof ServerLevel level)) {
+			return;
+		}
+		BlackLegConfig cfg = BlackLegConfig.get();
+		if (cfg.diableBurnSeconds > 0 && e.isAlive()) {
+			e.igniteForSeconds(cfg.diableBurnSeconds);
+		}
+		Vec3 eye = p.getEyePosition();
+		Vec3 at = e.getBoundingBox().inflate(0.05).clip(eye, eye.add(p.getLookAngle().scale(6.0)))
+				.orElse(e.position().add(0, e.getBbHeight() * 0.5, 0));
+		broadcast(level, at, new BlackLegFxPayload(BlackLegFxPayload.IMPACT, p.getId(), at.x, at.y, at.z, 2.0F, p.getYRot(),
+				BlackLegFxPayload.HIT_EXTRA));
+		sound(level, at, BlackLegSounds.FIRE_HIT, 0.6F, 1.15F + level.getRandom().nextFloat() * 0.2F);
+	}
+
 	/** Mort, déconnexion, changement de dimension : contrôles et gravité rendus, l'animation s'arrête chez tous. */
 	public static void cancel(ServerPlayer p) {
 		Cast c = CASTS.remove(p.getUUID());
