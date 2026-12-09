@@ -11,10 +11,11 @@ import net.minecraft.util.Mth;
 
 /**
  * Rendu du boss Capitaine Morgan : skin Minecraft 64 x 64 (géométrie SkinMesh, texture générée par tools/MakeSkins.java) et animations :
- * marche lourde, respiration, tête qui suit la cible, main-hache portée sur l'épaule en marchant et au repos (bras levé
- * devant, coude plié, avant-bras posé sur l'épaule, lame vers le haut), coup de hache (bras levé depuis l'épaule puis
- * abattu, il revient la poser) et frappe sismique (hache levée très haut, buste cambré, puis abattue au sol en se
- * penchant).
+ * marche lourde, respiration, tête qui suit la cible, main-hache portée sur l'épaule en marchant et au repos (coude
+ * levé devant, avant-bras posé en travers de l'épaule, lame couchée en arrière), coup de hache (levée depuis l'épaule
+ * puis abattue, il revient la poser), frappe sismique (hache levée très haut, buste cambré, puis abattue au sol en se
+ * penchant), ruée (ramassé, bras-hache tendu sur le côté, lame vers l'avant, puis dérapage) et sonné (bras ballant,
+ * tête qui dodeline).
  */
 public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.State, MorganRenderer.Model> {
 	private static final Identifier TEXTURE = MinePiece.id("textures/entity/morgan.png");
@@ -54,11 +55,13 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 
 	public static class Model extends SkinMesh.Model<State> {
 		/**
-		 * Hache portée sur l'épaule (comme dans l'anime) : bras levé devant et un peu écarté, coude plié à fond,
-		 * l'avant-bras repose sur l'épaule et le manche dépasse derrière ; la lame se dresse à côté de la tête, à peine
-		 * penchée vers l'extérieur.
+		 * Hache portée sur l'épaule (comme dans l'anime) : coude levé devant, à hauteur du menton, avant-bras posé en
+		 * travers de l'épaule et qui redescend derrière (le manche dépasse dans le dos) ; la lame se couche en arrière,
+		 * un peu écartée de la tête.
 		 */
-		private static final float CARRY_X = -1.9F, CARRY_Z = -0.25F, CARRY_ELBOW = -2.6F, CARRY_TURN = -0.15F;
+		private static final float CARRY_X = -2.75F, CARRY_Z = -0.3F, CARRY_ELBOW = -2.6F, CARRY_TURN = -0.5F;
+		/** Ruée : bras-hache tendu sur le côté, à l'horizontale, lame tournée vers l'avant. */
+		private static final float LARIAT_X = -0.3F, LARIAT_Z = 1.35F, LARIAT_ELBOW = -0.15F, LARIAT_TURN = -Mth.PI;
 		/** Avant-bras droit (articulé au coude) et main-hache (modèle des accessoires seulement, tourne autour de l'avant-bras). */
 		private final ModelPart forearm;
 		private final ModelPart axe;
@@ -104,6 +107,7 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 
 			float t = s.actionTime;
 			float axeTurn = CARRY_TURN;
+			float drop = 0.0F;
 			if (s.action == MorganEntity.ACTION_SWING) {
 				// 0 -> 8 : hache levée de l'épaule au-dessus de la tête (le coude se déplie) ; 8 -> 11 : abattue devant ;
 				// 11 -> 18 : il la repose sur l'épaule
@@ -172,12 +176,56 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 				float bend = Math.max(0.0F, l) * 0.6F;
 				this.rightLeg.xRot -= bend;
 				this.leftLeg.xRot -= bend;
+			} else if (s.action == MorganEntity.ACTION_CHARGE) {
+				// 0 -> 14 : il se ramasse, bras-hache tendu sur le côté ; puis il fonce, penché en avant
+				float k = t / (MorganEntity.CHARGE_RUN - 2);
+				this.rightArm.xRot = ease(this.rightArm.xRot, LARIAT_X, k);
+				this.rightArm.zRot = ease(this.rightArm.zRot, LARIAT_Z, k);
+				elbow = ease(elbow, LARIAT_ELBOW, k);
+				axeTurn = ease(CARRY_TURN, LARIAT_TURN, k);
+				float l = ease(0.0F, 0.38F, k);
+				lean += l;
+				drop = ease(0.0F, 1.2F, k);
+				this.head.xRot -= l * 0.8F;
+				if (t < MorganEntity.CHARGE_RUN) {
+					this.leftArm.xRot = ease(this.leftArm.xRot, 0.6F, k);
+				} else {
+					// course : le bras gauche pompe, les jambes suivent la vitesse réelle
+					this.leftArm.xRot = Mth.cos(s.ageInTicks * 0.9F) * 1.1F;
+				}
+			} else if (s.action == MorganEntity.ACTION_CHARGE_END) {
+				// il dérape (pose tenue), puis repose la hache sur l'épaule
+				float k = (t - 4.0F) / (MorganEntity.CHARGE_END_LENGTH - 4.0F);
+				this.rightArm.xRot = ease(LARIAT_X, this.rightArm.xRot, k);
+				this.rightArm.zRot = ease(LARIAT_Z, this.rightArm.zRot, k);
+				elbow = ease(LARIAT_ELBOW, elbow, k);
+				axeTurn = ease(LARIAT_TURN, CARRY_TURN, k);
+				float l = ease(0.38F, 0.0F, k);
+				lean += l;
+				drop = ease(1.2F, 0.0F, k);
+				this.head.xRot -= l * 0.8F;
+			} else if (s.action == MorganEntity.ACTION_DAZED) {
+				// sonné : le bras-hache retombe, la tête dodeline ; il se reprend à la fin
+				float in = t / 6.0F;
+				float out = (t - (MorganEntity.DAZED_LENGTH - 12)) / 12.0F;
+				float wob = 1.0F - Mth.clamp(out, 0.0F, 1.0F);
+				this.rightArm.xRot = ease(ease(LARIAT_X, 0.15F, in), this.rightArm.xRot, out);
+				this.rightArm.zRot = ease(ease(LARIAT_Z, 0.25F, in), this.rightArm.zRot, out);
+				elbow = ease(ease(LARIAT_ELBOW, -0.35F, in), elbow, out);
+				axeTurn = ease(ease(LARIAT_TURN, -Mth.HALF_PI, in), CARRY_TURN, out);
+				this.head.zRot = Mth.sin(t * 0.45F) * 0.3F * wob;
+				this.head.yRot += Mth.sin(t * 0.3F) * 0.35F * wob;
+				this.head.xRot += 0.25F * wob;
+				lean += (0.12F + Mth.sin(t * 0.35F) * 0.06F) * wob;
+				this.leftArm.xRot = ease(0.1F, this.leftArm.xRot, out);
+				this.leftArm.zRot = ease(-0.25F, this.leftArm.zRot, out);
+				this.twist(Mth.sin(t * 0.3F) * 0.15F * wob);
 			}
 
 			if (this.forearm != null) this.forearm.xRot = elbow;
 			if (this.axe != null) this.axe.yRot = axeTurn;
 			// Le buste pivote aux hanches : la tête et les épaules suivent son inclinaison.
-			this.lean(lean, 0.0F);
+			this.lean(lean, drop);
 		}
 	}
 }

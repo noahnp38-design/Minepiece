@@ -17,6 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -31,31 +32,57 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Boss : le Capitaine Morgan « Main-Hache » (taille d'un joueur, cape et hache en plus). Mêmes ennemis que les Marines (Pirates, Révolutionnaires,
- * monstres, et quiconque le frappe), barre de boss, ne disparaît jamais tout seul.
+ * Boss : le Capitaine Morgan « Main-Hache », deuxième boss d'East Blue (après Alvida, bien avant Kuro) : lent et
+ * lourd, il frappe fort mais chaque attaque s'annonce longtemps à l'avance et il souffle entre deux. Mêmes ennemis que
+ * les Marines (Pirates, Révolutionnaires, monstres, et quiconque le frappe), barre de boss, ne disparaît jamais tout seul.
  *
- * Attaques (synchronisées avec l'animation du client par DATA_ACTION) :
- *  - Coup de hache : bras levé puis abattu devant lui (arc de 4 blocs), {@link #SWING_HIT} ticks après le début.
- *  - Frappe sismique : hache levée très haut puis abattue au sol : onde de choc de
- *    {@link #SLAM_RADIUS} blocs qui projette tout le monde, {@link #SLAM_HIT} ticks après le début.
- *  - Sous 50 % de vie : rugissement, il devient plus rapide et frappe plus souvent.
+ * Trois attaques (synchronisées avec l'animation du client par DATA_ACTION), chacune avec son temps de recharge, et
+ * {@link #REST} ticks de pause obligatoire après chaque attaque (il ne peut pas les enchaîner) :
+ *  - Coup de hache : hache levée de l'épaule puis abattue devant lui (arc de 4 blocs), {@link #SWING_HIT} ticks après
+ *    le début.
+ *  - Frappe sismique : hache levée très haut puis abattue au sol : onde de choc de {@link #SLAM_RADIUS} blocs (on
+ *    l'esquive en sautant), {@link #SLAM_HIT} ticks après le début ; il reste ensuite courbé un moment.
+ *  - Ruée : contre une cible à distance, il se ramasse ({@link #CHARGE_RUN} ticks, bras-hache tendu sur le côté), puis
+ *    fonce tout droit et fauche le premier ennemi touché. S'il percute un mur, il reste sonné {@link #DAZED_LENGTH}
+ *    ticks et encaisse alors 50 % de dégâts en plus.
+ *  - Sous 50 % de vie : rugissement, un peu plus rapide, temps de recharge 20 % plus courts.
  */
 public class MorganEntity extends MarineEntity {
-	/** Action en cours : type (0 aucune, 1 coup de hache, 2 frappe sismique) + 4 * numéro (pour relancer la même). */
+	/** Action en cours : type (0 aucune, sinon ACTION_…) + 8 * numéro (pour relancer la même). */
 	private static final EntityDataAccessor<Integer> DATA_ACTION = SynchedEntityData.defineId(MorganEntity.class, EntityDataSerializers.INT);
 
 	public static final int ACTION_SWING = 1;
 	public static final int ACTION_SLAM = 2;
+	/** Ruée : préparation puis course (interrompue dès qu'il touche quelqu'un ou un mur). */
+	public static final int ACTION_CHARGE = 3;
+	/** Fin de ruée : il dérape, puis repose la hache sur l'épaule. */
+	public static final int ACTION_CHARGE_END = 4;
+	/** Sonné après avoir percuté un mur. */
+	public static final int ACTION_DAZED = 5;
 	public static final int SWING_HIT = 10;
 	public static final int SWING_LENGTH = 18;
 	public static final int SLAM_HIT = 20;
 	public static final int SLAM_LENGTH = 34;
+	public static final int CHARGE_RUN = 14;
+	public static final int CHARGE_LENGTH = CHARGE_RUN + 18;
+	public static final int CHARGE_END_LENGTH = 16;
+	public static final int DAZED_LENGTH = 50;
 	private static final double SWING_RANGE = 4.2;
-	private static final double SLAM_RADIUS = 5.5;
+	private static final double SLAM_RADIUS = 4.5;
+	/** Vitesse de la ruée (blocs par tick) et distances de la cible où il la tente. */
+	private static final double CHARGE_SPEED = 0.6, CHARGE_MIN = 5.0, CHARGE_MAX = 14.0;
+	/** Pause obligatoire après chaque attaque, temps de recharge (ticks ; x 0,8 quand il est enragé). */
+	private static final int REST = 30, SWING_COOLDOWN = 50, SLAM_COOLDOWN = 240, CHARGE_COOLDOWN = 180;
+	/** Dégâts (multiples de ATTACK_DAMAGE) : frappe au sol (au centre de l'onde) et ruée. */
+	private static final float SLAM_DAMAGE = 0.85F, CHARGE_DAMAGE = 1.2F;
+	/** Dégâts reçus quand il est sonné. */
+	private static final float DAZED_DAMAGE_TAKEN = 1.5F;
 
 	private final ServerBossEvent bossBar = new ServerBossEvent(java.util.UUID.randomUUID(),
 			Component.literal("Capitaine Morgan, la Main-Hache"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
 	private boolean enraged;
+	/** Ticks restants pendant lesquels il est sonné (serveur). */
+	private int dazedTicks;
 
 	// Côté client : dernière action reçue et tick de son début.
 	private int clientActionType;
@@ -66,19 +93,27 @@ public class MorganEntity extends MarineEntity {
 		// Pas de sabre : sa hache fait partie de son bras (modèle).
 		this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
 		this.setPersistenceRequired();
-		this.xpReward = 50;
+		this.xpReward = 30;
 	}
 
+	/**
+	 * Entre Alvida (160 PV, armure 6) et Kuro (180 PV, armure 4, mais rapide, esquives et seconde phase) : un peu plus
+	 * de vie qu'Alvida, plus lent que tout le monde, des coups lourds mais rares.
+	 */
 	public static AttributeSupplier.Builder createAttributes() {
 		return Mob.createMobAttributes()
-				.add(Attributes.MAX_HEALTH, 300.0)
-				.add(Attributes.MOVEMENT_SPEED, 0.27)
-				.add(Attributes.ATTACK_DAMAGE, 14.0)
-				.add(Attributes.ARMOR, 10.0)
-				.add(Attributes.ARMOR_TOUGHNESS, 4.0)
-				.add(Attributes.KNOCKBACK_RESISTANCE, 0.85)
+				.add(Attributes.MAX_HEALTH, 190.0)
+				.add(Attributes.MOVEMENT_SPEED, 0.25)
+				.add(Attributes.ATTACK_DAMAGE, 8.0)
+				.add(Attributes.ARMOR, 6.0)
+				.add(Attributes.KNOCKBACK_RESISTANCE, 0.7)
 				.add(Attributes.FOLLOW_RANGE, 32.0)
 				.add(Attributes.STEP_HEIGHT, 1.1);
+	}
+
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		return super.hurtServer(level, source, this.dazedTicks > 0 ? amount * DAZED_DAMAGE_TAKEN : amount);
 	}
 
 	@Override
@@ -115,12 +150,21 @@ public class MorganEntity extends MarineEntity {
 	protected void customServerAiStep(ServerLevel level) {
 		super.customServerAiStep(level);
 		this.bossBar.setProgress(this.getHealth() / this.getMaxHealth());
+		if (this.dazedTicks > 0) {
+			this.dazedTicks--;
+			if (this.dazedTicks % 4 == 0) {
+				// étoiles qui tournent autour de la tête
+				double a = this.tickCount * 0.6;
+				level.sendParticles(ParticleTypes.CRIT, this.getX() + Math.cos(a) * 0.5, this.getEyeY() + 0.45, this.getZ() + Math.sin(a) * 0.5,
+						2, 0.05, 0.05, 0.05, 0.0);
+			}
+		}
 		if (!this.enraged && this.getHealth() < this.getMaxHealth() * 0.5F) {
 			this.enraged = true;
 			this.playSound(SoundEvents.RAVAGER_ROAR, 3.0F, 0.8F);
 			var speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
 			if (speed != null) {
-				speed.setBaseValue(0.32);
+				speed.setBaseValue(0.29);
 			}
 			this.bossBar.setColor(BossEvent.BossBarColor.PURPLE);
 		}
@@ -129,15 +173,27 @@ public class MorganEntity extends MarineEntity {
 	// ------------------------------------------------------------------ animation (client)
 
 	private void startAction(int type) {
-		int seq = (this.entityData.get(DATA_ACTION) >> 2) + 1;
-		this.entityData.set(DATA_ACTION, (seq << 2) | type);
+		int seq = (this.entityData.get(DATA_ACTION) >> 3) + 1;
+		this.entityData.set(DATA_ACTION, (seq << 3) | type);
+	}
+
+	/** Durée de chaque action (ticks). */
+	public static int actionLength(int type) {
+		return switch (type) {
+			case ACTION_SWING -> SWING_LENGTH;
+			case ACTION_SLAM -> SLAM_LENGTH;
+			case ACTION_CHARGE -> CHARGE_LENGTH;
+			case ACTION_CHARGE_END -> CHARGE_END_LENGTH;
+			case ACTION_DAZED -> DAZED_LENGTH;
+			default -> 0;
+		};
 	}
 
 	@Override
 	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
 		super.onSyncedDataUpdated(key);
 		if (DATA_ACTION.equals(key) && this.level().isClientSide()) {
-			this.clientActionType = this.entityData.get(DATA_ACTION) & 3;
+			this.clientActionType = this.entityData.get(DATA_ACTION) & 7;
 			this.clientActionTick = this.tickCount;
 		}
 	}
@@ -145,8 +201,7 @@ public class MorganEntity extends MarineEntity {
 	/** Type de l'action affichée (0 = aucune, ou terminée). */
 	public int actionType(float partialTick) {
 		float t = actionTime(partialTick);
-		int length = this.clientActionType == ACTION_SLAM ? SLAM_LENGTH : SWING_LENGTH;
-		return t >= 0 && t < length ? this.clientActionType : 0;
+		return t >= 0 && t < actionLength(this.clientActionType) ? this.clientActionType : 0;
 	}
 
 	/** Ticks écoulés depuis le début de l'action affichée. */
@@ -192,7 +247,7 @@ public class MorganEntity extends MarineEntity {
 	private void slamHit(ServerLevel level) {
 		Vec3 look = Vec3.directionFromRotation(0.0F, this.getYRot());
 		Vec3 impact = this.position().add(look.scale(2.2));
-		float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.8F;
+		float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * SLAM_DAMAGE;
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(SLAM_RADIUS, 2.5, SLAM_RADIUS), this::isEnemy)) {
 			double dist = e.position().distanceTo(impact);
 			if (dist > SLAM_RADIUS || !e.onGround() && e.getY() > impact.y + 2.0) {
@@ -230,14 +285,52 @@ public class MorganEntity extends MarineEntity {
 		this.playSound(SoundEvents.ANVIL_LAND, 1.2F, 0.5F);
 	}
 
-	/** IA de combat : poursuit la cible, alterne coups de hache et frappes sismiques. */
+	/** Ruée : fauche le premier ennemi au contact. Renvoie vrai s'il a touché quelqu'un. */
+	private boolean chargeHit(ServerLevel level, Vec3 dir) {
+		AABB box = this.getBoundingBox().expandTowards(dir.scale(0.8)).inflate(0.5, 0.2, 0.5);
+		boolean any = false;
+		float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * CHARGE_DAMAGE;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, this::isEnemy)) {
+			if (e.hurtServer(level, this.damageSources().mobAttack(this), damage)) {
+				e.push(dir.x * 1.5, 0.5, dir.z * 1.5);
+				e.needsSync = true;
+			}
+			any = true;
+		}
+		if (any) {
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + dir.x * 1.2, this.getY() + 1.1, this.getZ() + dir.z * 1.2, 2, 0.4, 0.2, 0.4, 0.0);
+			this.playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.6F, 0.6F);
+			this.playSound(SoundEvents.ZOMBIE_ATTACK_IRON_DOOR, 0.9F, 0.8F);
+		}
+		return any;
+	}
+
+	/** Il a percuté un mur : choc, puis sonné (et vulnérable) un moment. */
+	private void hitWall(ServerLevel level) {
+		this.dazedTicks = DAZED_LENGTH;
+		this.setDeltaMovement(this.getDeltaMovement().multiply(-0.3, 1.0, -0.3));
+		Vec3 look = Vec3.directionFromRotation(0.0F, this.getYRot());
+		level.sendParticles(ParticleTypes.EXPLOSION, this.getX() + look.x, this.getY() + 1.0, this.getZ() + look.z, 1, 0.1, 0.1, 0.1, 0.0);
+		level.sendParticles(ParticleTypes.CLOUD, this.getX() + look.x, this.getY() + 1.0, this.getZ() + look.z, 12, 0.4, 0.5, 0.4, 0.05);
+		this.playSound(SoundEvents.ANVIL_LAND, 1.4F, 0.6F);
+		this.playSound(SoundEvents.RAVAGER_STUNNED, 1.2F, 0.9F);
+	}
+
+	/**
+	 * IA de combat : poursuit la cible (lentement, hache sur l'épaule) et choisit une attaque quand elle est prête :
+	 * frappe sismique si on est près, ruée si on est loin, coup de hache sinon. Après chaque attaque, il souffle
+	 * {@link #REST} ticks sans attaquer.
+	 */
 	private static final class BossAttackGoal extends Goal {
 		private final MorganEntity boss;
 		private int action;      // action en cours (0 = aucune)
 		private int actionTick;
+		private int rest;
 		private int swingCooldown;
-		private int slamCooldown = 80;
+		private int slamCooldown = 100;
+		private int chargeCooldown = 60;
 		private int repath;
+		private Vec3 chargeDir;
 
 		BossAttackGoal(MorganEntity boss) {
 			this.boss = boss;
@@ -266,29 +359,40 @@ public class MorganEntity extends MarineEntity {
 			this.boss.getNavigation().stop();
 		}
 
+		private int cooldown(int ticks) {
+			return this.boss.enraged ? Math.round(ticks * 0.8F) : ticks;
+		}
+
 		@Override
 		public void tick() {
 			if (!(this.boss.level() instanceof ServerLevel level)) {
 				return;
 			}
-			float rate = this.boss.enraged ? 1.6F : 1.0F;
+			if (this.rest > 0) this.rest--;
 			if (this.swingCooldown > 0) this.swingCooldown--;
 			if (this.slamCooldown > 0) this.slamCooldown--;
+			if (this.chargeCooldown > 0) this.chargeCooldown--;
 			LivingEntity target = this.boss.getTarget();
 
-			// Action en cours : le boss reste planté et frappe au bon moment de l'animation.
+			// Action en cours : le boss reste planté (sauf pendant la ruée) et frappe au bon moment de l'animation.
 			if (this.action != 0) {
 				this.actionTick++;
-				if (target != null && this.actionTick < (this.action == ACTION_SLAM ? SLAM_HIT : SWING_HIT) - 3) {
-					this.boss.getLookControl().setLookAt(target, 20.0F, 20.0F);
+				if (this.action == ACTION_CHARGE) {
+					tickCharge(level, target);
+				} else {
+					if (target != null && (this.action == ACTION_SWING && this.actionTick < SWING_HIT - 3
+							|| this.action == ACTION_SLAM && this.actionTick < SLAM_HIT - 3)) {
+						this.boss.getLookControl().setLookAt(target, 20.0F, 20.0F);
+					}
+					if (this.action == ACTION_SWING && this.actionTick == SWING_HIT) {
+						this.boss.swingHit(level);
+					} else if (this.action == ACTION_SLAM && this.actionTick == SLAM_HIT) {
+						this.boss.slamHit(level);
+					}
 				}
-				if (this.action == ACTION_SWING && this.actionTick == SWING_HIT) {
-					this.boss.swingHit(level);
-				} else if (this.action == ACTION_SLAM && this.actionTick == SLAM_HIT) {
-					this.boss.slamHit(level);
-				}
-				if (this.actionTick >= (this.action == ACTION_SLAM ? SLAM_LENGTH : SWING_LENGTH)) {
+				if (this.action != 0 && this.actionTick >= actionLength(this.action)) {
 					this.action = 0;
+					this.rest = cooldown(REST);
 				}
 				return;
 			}
@@ -302,14 +406,64 @@ public class MorganEntity extends MarineEntity {
 				this.repath = 8;
 				this.boss.getNavigation().moveTo(target, 1.0);
 			}
-
-			if (this.slamCooldown <= 0 && dist < SLAM_RADIUS + 1.0 && this.boss.onGround()) {
+			if (this.rest > 0 || !this.boss.onGround()) {
+				return;
+			}
+			if (this.slamCooldown <= 0 && dist < SLAM_RADIUS) {
 				begin(ACTION_SLAM);
-				this.slamCooldown = Math.round(160 / rate);
+				this.slamCooldown = cooldown(SLAM_COOLDOWN);
 				this.boss.playSound(SoundEvents.RAVAGER_ROAR, 1.5F, 1.1F);
+			} else if (this.chargeCooldown <= 0 && dist > CHARGE_MIN && dist < CHARGE_MAX && this.boss.hasLineOfSight(target)) {
+				begin(ACTION_CHARGE);
+				this.chargeCooldown = cooldown(CHARGE_COOLDOWN);
+				this.chargeDir = null;
+				this.boss.playSound(SoundEvents.RAVAGER_ROAR, 1.5F, 0.9F);
 			} else if (this.swingCooldown <= 0 && dist < SWING_RANGE) {
 				begin(ACTION_SWING);
-				this.swingCooldown = Math.round(28 / rate);
+				this.swingCooldown = cooldown(SWING_COOLDOWN);
+			}
+		}
+
+		/** Ruée : il se ramasse en visant la cible, puis fonce tout droit dans la direction choisie. */
+		private void tickCharge(ServerLevel level, LivingEntity target) {
+			if (this.actionTick < CHARGE_RUN) {
+				if (target != null && this.actionTick < CHARGE_RUN - 2) {
+					this.boss.getLookControl().setLookAt(target, 30.0F, 30.0F);
+					Vec3 to = target.position().subtract(this.boss.position()).multiply(1.0, 0.0, 1.0);
+					if (to.lengthSqr() > 1.0E-4) this.chargeDir = to.normalize();
+				}
+				return;
+			}
+			if (this.chargeDir == null) {
+				this.chargeDir = Vec3.directionFromRotation(0.0F, this.boss.getYRot());
+			}
+			Vec3 dir = this.chargeDir;
+			float yaw = (float) (Mth.atan2(dir.z, dir.x) * Mth.RAD_TO_DEG) - 90.0F;
+			this.boss.setYRot(yaw);
+			this.boss.yBodyRot = yaw;
+			this.boss.yHeadRot = yaw;
+			if (this.actionTick > CHARGE_RUN + 1 && this.boss.horizontalCollision) {
+				this.boss.hitWall(level);
+				begin(ACTION_DAZED);
+				return;
+			}
+			if (this.boss.chargeHit(level, dir)) {
+				begin(ACTION_CHARGE_END);
+				return;
+			}
+			this.boss.setDeltaMovement(dir.x * CHARGE_SPEED, this.boss.getDeltaMovement().y, dir.z * CHARGE_SPEED);
+			if (this.actionTick % 2 == 0) {
+				BlockState ground = level.getBlockState(this.boss.blockPosition().below());
+				if (!ground.isAir()) {
+					level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), this.boss.getX(), this.boss.getY() + 0.1,
+							this.boss.getZ(), 6, 0.3, 0.05, 0.3, 0.1);
+				}
+			}
+			if (this.actionTick % 6 == 0) {
+				this.boss.playSound(SoundEvents.RAVAGER_STEP, 1.2F, 0.8F);
+			}
+			if (this.actionTick >= CHARGE_LENGTH - 1) {
+				begin(ACTION_CHARGE_END);
 			}
 		}
 

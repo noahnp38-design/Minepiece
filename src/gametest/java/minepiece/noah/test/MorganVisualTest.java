@@ -23,8 +23,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Capitaine Morgan : captures en jeu (face, trois-quarts, profil, dos, trois-quarts arrière, visage, plan large,
- * coup de hache et frappe au sol), puis plans filmés image par image (monde figé, /tick step 1, deux images par
- * tick) : marche hache sur l'épaule (travelling de côté, puis face à la caméra) et les deux attaques.
+ * coup de hache, frappe au sol, ruée, sonné), puis plans filmés image par image (monde figé, /tick step 1, deux images
+ * par tick) : marche hache sur l'épaule (travelling de côté, puis face à la caméra) et les trois attaques.
  *   ./gradlew runClientGameTest     (captures : build/run/clientGameTest/screenshots, préfixe morgan_ ;
  *                                    images des plans : build/run/clientGameTest/morgan_video/<plan>/f00000.png…)
  */
@@ -36,6 +36,8 @@ public class MorganVisualTest implements FabricClientGameTest {
 	private static final Path OUT = Path.of("morgan_video");
 	private static final Map<String, Integer> FRAMES = new HashMap<>();
 	private static double cx, cy, cz;
+	/** Position (z) de Morgan imposée par le test. */
+	private static double mz;
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
@@ -87,6 +89,9 @@ public class MorganVisualTest implements FabricClientGameTest {
 			attack(ctx, server, MorganEntity.ACTION_SWING, 6, 4, "morgan_8_coup_arme", "morgan_9_coup_impact");
 			attack(ctx, server, MorganEntity.ACTION_SLAM, 14, 7, "morgan_10_frappe_levee", "morgan_11_frappe_sol");
 			ctx.waitTicks(40);
+			attack(ctx, server, MorganEntity.ACTION_CHARGE, 8, 10, "morgan_12_ruee_prepa", "morgan_13_ruee");
+			attack(ctx, server, MorganEntity.ACTION_DAZED, 8, 12, "morgan_14_sonne", "morgan_15_sonne_bis");
+			ctx.waitTicks(50);
 
 			// plans filmés : travelling de côté (côté hache) pendant qu'il marche, la caméra avance avec lui
 			walk(ctx, server, "01_marche_travelling", 70.0, 4.6, 1.5, 60, 4.0, true);
@@ -104,6 +109,27 @@ public class MorganVisualTest implements FabricClientGameTest {
 			startAction(server, MorganEntity.ACTION_SLAM);
 			film(ctx, server, "03_coup_de_hache", MorganEntity.SLAM_LENGTH + 10);
 			unfreeze(ctx, server);
+			// ruée vue de côté : il se ramasse, fonce (6 blocs), dérape, puis il percute un mur imaginaire et reste sonné
+			teleportMorgan(server, cx, cz + 4.0);
+			ctx.waitTicks(30);
+			fixedCamera(80.0, 7.5, 1.4, cz + 0.5);
+			ctx.waitTicks(5);
+			freeze(ctx, server);
+			film(ctx, server, "04_ruee", 4);
+			startAction(server, MorganEntity.ACTION_CHARGE);
+			film(ctx, server, "04_ruee", MorganEntity.CHARGE_RUN);
+			filmMove(ctx, server, "04_ruee", 10, 0.6, 0.6);
+			startAction(server, MorganEntity.ACTION_CHARGE_END);
+			filmMove(ctx, server, "04_ruee", 6, 0.33, 0.02);
+			film(ctx, server, "04_ruee", MorganEntity.CHARGE_END_LENGTH + 4);
+			startAction(server, MorganEntity.ACTION_CHARGE);
+			film(ctx, server, "04_ruee", MorganEntity.CHARGE_RUN);
+			filmMove(ctx, server, "04_ruee", 4, 0.6, 0.6);
+			startAction(server, MorganEntity.ACTION_DAZED);
+			filmMove(ctx, server, "04_ruee", 3, -0.18, -0.02);
+			film(ctx, server, "04_ruee", MorganEntity.DAZED_LENGTH + 6);
+			unfreeze(ctx, server);
+			combat(ctx, server);
 		} finally {
 			TestCamera.hideHud = false;
 			TestCamera.active = false;
@@ -172,6 +198,70 @@ public class MorganVisualTest implements FabricClientGameTest {
 		unfreeze(ctx, server);
 	}
 
+	/**
+	 * Combat réel (IA) : Morgan contre un husk immobile et très résistant placé à 13 blocs. On relève chaque attaque
+	 * lancée (tick, type) pendant 25 s et on vérifie qu'il en utilise plusieurs et qu'il souffle entre deux.
+	 */
+	@SuppressWarnings("unchecked")
+	private static void combat(ClientGameTestContext ctx, TestServerContext server) {
+		teleportMorgan(server, cx, cz + 6.0);
+		server.runCommand(String.format(Locale.ROOT,
+				"summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:2000f,"
+						+ "attributes:[{id:\"minecraft:max_health\",base:2000.0d}],Rotation:[0f,0f]}", cx, cy, cz - 7.0));
+		server.runOnServer(s -> morgan(s).setNoAi(false));
+		TestCamera.lookAt(cx + 12.0, cy + 4.0, cz, cx, cy + 1.0, cz);
+		java.util.List<int[]> starts = new java.util.ArrayList<>();
+		int[] last = {-1};
+		for (int tick = 0; tick < 500; tick++) {
+			final int now = tick;
+			server.runOnServer(s -> {
+				try {
+					java.lang.reflect.Field f = MorganEntity.class.getDeclaredField("DATA_ACTION");
+					f.setAccessible(true);
+					int v = morgan(s).getEntityData().get((net.minecraft.network.syncher.EntityDataAccessor<Integer>) f.get(null));
+					if (v != last[0]) {
+						if (last[0] != -1) starts.add(new int[] {now, v & 7});
+						last[0] = v;
+					}
+				} catch (ReflectiveOperationException ex) {
+					throw new RuntimeException(ex);
+				}
+			});
+			if (tick % 100 == 50) ctx.takeScreenshot("morgan_16_combat_" + tick / 100);
+			ctx.waitTick();
+		}
+		StringBuilder log = new StringBuilder("MORGAN_COMBAT :");
+		int[] count = new int[6];
+		int prevTick = -1, prevType = 0, minRest = Integer.MAX_VALUE;
+		for (int[] a : starts) {
+			log.append(' ').append(a[1]).append('@').append(a[0]);
+			count[a[1]]++;
+			boolean attack = a[1] <= MorganEntity.ACTION_CHARGE;
+			if (attack && prevTick >= 0) {
+				// pause = temps écoulé depuis la fin de l'action précédente (ruée : jusqu'à la fin du dérapage)
+				minRest = Math.min(minRest, a[0] - prevTick - MorganEntity.actionLength(prevType));
+			}
+			if (a[1] != MorganEntity.ACTION_CHARGE) {
+				prevTick = a[0];
+				prevType = a[1];
+			}
+		}
+		System.out.println(log);
+		int kinds = (count[1] > 0 ? 1 : 0) + (count[2] > 0 ? 1 : 0) + (count[3] > 0 ? 1 : 0);
+		System.out.println("MORGAN_COMBAT_BILAN : coups " + count[1] + ", frappes au sol " + count[2] + ", ruées " + count[3]
+				+ ", sonné " + count[5] + ", pause minimale entre deux attaques " + minRest + " ticks"
+				+ (kinds >= 2 && minRest >= 24 ? " -> OK" : " -> PROBLÈME"));
+	}
+
+	/** Comme film, en déplaçant Morgan vers l'avant (-z) d'une vitesse qui passe de v0 à v1 blocs par tick. */
+	private static void filmMove(ClientGameTestContext ctx, TestServerContext server, String clip, int ticks, double v0, double v1) {
+		for (int t = 0; t < ticks; t++) {
+			double v = ticks == 1 ? v0 : v0 + (v1 - v0) * t / (ticks - 1);
+			teleportMorgan(server, cx, mz - v);
+			film(ctx, server, clip, 1);
+		}
+	}
+
 	/** Caméra (le joueur, spectateur, n'est pas dessiné) à d blocs du point (cx, zc), tournée de angle degrés (0 = face). */
 	private static void fixedCamera(double angle, double d, double h, double zc) {
 		double a = Math.toRadians(angle);
@@ -179,6 +269,7 @@ public class MorganVisualTest implements FabricClientGameTest {
 	}
 
 	private static void teleportMorgan(TestServerContext server, double x, double z) {
+		mz = z;
 		server.runOnServer(s -> {
 			MorganEntity m = morgan(s);
 			m.snapTo(x, cy, z, 180.0F, 0.0F);
