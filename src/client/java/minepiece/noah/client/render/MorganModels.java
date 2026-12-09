@@ -12,15 +12,13 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 
 /**
  * Capitaine Morgan « Main-Hache » : skin Minecraft 64 x 64 standard (SkinMesh) + accessoires 3D (morgan_extras.png,
- * 128 x 128) : manteau de la Marine porté en cape (articulée) avec son grand col évasé doublé de bordeaux, épaulettes,
- * prothèse de mâchoire en métal comme dans l'anime (fine plaque crénelée, bouche
+ * 128 x 128), sans manteau ni cape : prothèse de mâchoire en métal comme dans l'anime (fine plaque crénelée, bouche
  * gravée, charnières et boulons vers les oreilles), main-hache (manchon riveté, collet, lame en croissant modelée colonne par colonne),
  * écharpe violette nouée au cou, bras musclés. Textures : tools/MakeSkins.java.
  */
 public final class MorganModels {
 	public static final ModelLayerLocation MORGAN = new ModelLayerLocation(MinePiece.id("morgan"), "main");
 	public static final ModelLayerLocation MORGAN_EXTRAS = new ModelLayerLocation(MinePiece.id("morgan"), "extras");
-	public static final SkinMesh.Coat COAT = new SkinMesh.Coat(18, 12, 10, 9, 14, 7, 0.35F);
 	/** Lame : pour chaque colonne (de l'arrière du bras vers le tranchant) le haut et la hauteur (repère du bras). */
 	public static final int[][] BLADE = {{5, 6}, {4, 8}, {3, 10}, {2, 12}, {1, 14}, {0, 16}, {0, 16}, {1, 14}};
 
@@ -36,8 +34,8 @@ public final class MorganModels {
 	}
 
 	public static LayerDefinition createExtras() {
+		// squelette seul : les pièces de cape restent vides (SkinMesh.Model les attend), Morgan n'a plus de manteau
 		MeshDefinition mesh = SkinMesh.skeleton();
-		SkinMesh.coat(mesh, COAT);
 		SkinMesh.muscles(mesh, 40, 92, -1, -1);
 		PartDefinition root = mesh.getRoot();
 		// prothèse de mâchoire en métal (comme dans l'anime) : une fine plaque plaquée sur le bas du visage, bord

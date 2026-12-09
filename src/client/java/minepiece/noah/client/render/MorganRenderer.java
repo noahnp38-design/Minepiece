@@ -134,7 +134,6 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 			}
 
 			// Le buste pivote aux hanches : la tête et les épaules suivent son inclinaison.
-			this.swingCape(s, 0.0F);
 			this.lean(lean, 0.0F);
 		}
 	}

@@ -691,7 +691,6 @@ public class MakeSkins {
 				'W', 0xF2F2F2, 'E', 0x2A1A10,
 				'J', 0xA8ADB5, 'j', 0x6E747D, 'i', 0xDADDE2,
 				'D', 0x26346E, 'd', 0x3F5296, 'G', 0xE0B030, 'g', 0xA87C1C,
-				'C', 0x9CC4E4, 'c', 0x77A2C8, 'L', 0xE8EEF4,
 				'V', 0x8E3C8C, 'v', 0x6A2A6A,
 				'K', 0x1A1A1E, 'P', 0x2C3A6A, 'p', 0x43558F,
 				'B', 0x5A3E28, 'b', 0x3A2818, 'X', 0xD8C8A8,
@@ -733,21 +732,7 @@ public class MakeSkins {
 				"PpPp" + "PpPpPpPp" + "pPpP" + "PpPpPpPp",
 				"PpPp" + "PpPpPpPp" + "pPpP" + "PpPpPpPp");
 		m.caps(BODY, 'V', 'P');
-		// manteau de la Marine sur les épaules (doublure blanche), écharpe en volume au cou
-		m.strip(JACKET,
-				"CCCC" + "CVVVVVVC" + "CCCC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCCC",
-				"CCcC" + "CL....LC" + "CcCC" + "CCCcCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCcC",
-				"CcCC" + "CL....LC" + "CCcC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CcCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCcCCC",
-				"CCCc" + "CL....LC" + "cCCC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCCC",
-				"CCCC" + "CL....LC" + "CCCC" + "CCCCCCCC");
-		m.top(JACKET, "VVVVVVVV", "VVVVVVVV", "CVVVVVVC", "CL....LC");
+		// pas de manteau : le débardeur rayé et les bras nus restent visibles (l'écharpe est en volume)
 		// bras droit : bras nu musclé puis prothèse d'acier (le manchon et la lame sont des accessoires)
 		m.strip(RARM,
 				"SSSS" + "SSSS" + "SSSS" + "SSSS",
@@ -811,22 +796,11 @@ public class MakeSkins {
 		m.noise(5);
 		m.write("morgan");
 
-		// accessoires 3D : manteau de la Marine, grand col bordeaux, mâchoire d'acier, main-hache, écharpe, muscles
-		MakeSkins ex = extras(13, 'C', 0x9CC4E4, 'c', 0x77A2C8, 'L', 0xE8EEF4, 'l', 0xC8D2DC, 'M', 0x7A1E34,
-				'G', 0xE0B030, 'g', 0xA87C1C, 'Y', 0xFFE27A, 'D', 0x26346E,
+		// accessoires 3D : mâchoire d'acier, main-hache, écharpe, muscles (plus de manteau ni de cape)
+		MakeSkins ex = extras(13,
 				'J', 0x9CA2AB, 'j', 0x5E646D, 'i', 0xD6DAE0, 'o', 0x2E3238,
 				'A', 0x8E939B, 'a', 0x50555D, 'e', 0xC4C9D0, 'E', 0xF2F6FA, 'r', 0x7A3A26,
 				'V', 0x8E3C8C, 'v', 0x642864, 'S', 0xC8875A, 's', 0xA66C44);
-		Coat coat = new Coat(18, 12, 10, 9, 14, 7);
-		ex.coat(coat, 'C', 'c', 'L', 'l', 'L', 'M');
-		// « JUSTICE » (正義) de la Marine en haut du dos
-		int[] back = rect(coat.upperP(), 'B');
-		ex.paint(back[0] + 3, back[1] + 2,
-				"DDDDD.D.D.D",
-				"..D...DDDDD",
-				"D.DDD...D..",
-				"D.D...DDDDD",
-				"DDDDD.D.D.D");
 		// prothèse de mâchoire (moitié d'échelle : 17 x 9 pixels sur la largeur du visage) : bord crénelé, bouche
 		// gravée en double arc, inscription, hachures du menton ; charnières et boulons vers les oreilles
 		Part plate = new Part(0, 60, 17, 9, 1), hinge = new Part(40, 60, 1, 10, 2), bolt = new Part(48, 60, 2, 2, 2);
@@ -876,7 +850,6 @@ public class MakeSkins {
 		ex.noise(4);
 		ex.write("morgan_extras");
 		List<Shot> shots = new ArrayList<>();
-		coatShots(shots, coat);
 		shots.add(new Shot(socket, 'F', -1, 15, false, false));
 		shots.add(new Shot(socket, 'B', 12, 15, false, true));
 		for (int i = 0; i < blade.length; i++) {
