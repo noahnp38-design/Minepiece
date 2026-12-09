@@ -11,8 +11,9 @@ import net.minecraft.util.Mth;
 
 /**
  * Rendu du boss Capitaine Morgan : skin Minecraft 64 x 64 (géométrie SkinMesh, texture générée par tools/MakeSkins.java) et animations :
- * marche lourde, respiration, tête qui suit la cible, coup de hache (bras levé puis abattu) et frappe sismique
- * (hache levée très haut, buste cambré, puis abattue au sol en se penchant).
+ * marche lourde, respiration, tête qui suit la cible, lame tournée vers l'extérieur au repos, coup de hache (bras levé
+ * puis abattu, la lame pivote vers l'avant) et frappe sismique (hache levée très haut, buste cambré, puis abattue au sol
+ * en se penchant).
  */
 public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.State, MorganRenderer.Model> {
 	private static final Identifier TEXTURE = MinePiece.id("textures/entity/morgan.png");
@@ -51,8 +52,14 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 	}
 
 	public static class Model extends SkinMesh.Model<State> {
+		/** Lame tournée vers l'extérieur au repos (comme dans l'anime), vers l'avant pour frapper. */
+		private static final float AXE_REST = -Mth.HALF_PI;
+		/** La main-hache (modèle des accessoires seulement) : tourne autour de l'axe de l'avant-bras. */
+		private final ModelPart axe;
+
 		public Model(ModelPart root) {
 			super(root);
+			this.axe = this.rightArm.hasChild("axe") ? this.rightArm.getChild("axe") : null;
 		}
 
 		/** Interpolation douce entre a et b selon t (0..1). */
@@ -86,9 +93,13 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 			this.leftArm.zRot = -0.12F - breath * 0.03F;
 
 			float t = s.actionTime;
+			float axeTurn = AXE_REST;
 			if (s.action == MorganEntity.ACTION_SWING) {
 				// 0 -> 8 : hache levée derrière la tête ; 8 -> 11 : abattue devant ; 11 -> 18 : retour
 				float hit = MorganEntity.SWING_HIT;
+				// la lame pivote vers l'avant pendant l'armé et revient vers l'extérieur pendant le retour
+				axeTurn = t < hit ? ease(AXE_REST, 0.0F, t / (hit - 3))
+						: ease(0.0F, AXE_REST, (t - hit - 2) / (MorganEntity.SWING_LENGTH - hit - 2));
 				float x;
 				if (t < hit - 2) {
 					x = ease(this.rightArm.xRot, -2.7F, t / (hit - 2));
@@ -106,6 +117,8 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 			} else if (s.action == MorganEntity.ACTION_SLAM) {
 				// 0 -> 16 : hache levée très haut, buste cambré ; 16 -> 20 : abattue au sol ; 20 -> 34 : reste baissé puis se relève
 				float hit = MorganEntity.SLAM_HIT;
+				axeTurn = t < hit ? ease(AXE_REST, 0.0F, t / (hit - 6))
+						: ease(0.0F, AXE_REST, (t - hit - 6) / (MorganEntity.SLAM_LENGTH - hit - 6));
 				float x;
 				float l;
 				if (t < hit - 4) {
@@ -133,6 +146,7 @@ public class MorganRenderer extends MobRenderer<MorganEntity, MorganRenderer.Sta
 				this.leftLeg.xRot -= bend;
 			}
 
+			if (this.axe != null) this.axe.yRot = axeTurn;
 			// Le buste pivote aux hanches : la tête et les épaules suivent son inclinaison.
 			this.lean(lean, 0.0F);
 		}

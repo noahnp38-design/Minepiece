@@ -684,27 +684,29 @@ public class MakeSkins {
 	}
 
 	// ------------------------------------------------------------------ Capitaine Morgan
+	// Références : sa tenue dans l'anime sans le manteau (gilet bleu marine à revers et boutons, poitrine visible,
+	// pantalon bleu à rayures de tigre rentré dans de hautes bottes lacées), cheveux blond pâle en brosse, sourcils
+	// froncés, mâchoire d'acier crénelée « MÖWE », main-hache noire.
 	static void morgan() throws Exception {
 		MakeSkins m = new MakeSkins(3,
-				'S', 0xC8875A, 's', 0xA66C44, 'z', 0x6E4428,
-				'H', 0xE8D27A, 'h', 0xC4AC52,
-				'W', 0xF2F2F2, 'E', 0x2A1A10,
-				'J', 0xA8ADB5, 'j', 0x6E747D, 'i', 0xDADDE2,
-				'D', 0x26346E, 'd', 0x3F5296, 'G', 0xE0B030, 'g', 0xA87C1C,
-				'V', 0x8E3C8C, 'v', 0x6A2A6A,
-				'K', 0x1A1A1E, 'P', 0x2C3A6A, 'p', 0x43558F,
-				'B', 0x5A3E28, 'b', 0x3A2818, 'X', 0xD8C8A8,
-				'A', 0x8E939B, 'a', 0x50555D);
-		// tête : brosse blonde, sourcils furieux (la prothèse de mâchoire est un accessoire 3D)
+				'U', 0xCF946C, 'S', 0xBA7C5A, 'T', 0xA86D4E, 's', 0x93603F, 'z', 0x6A4030,
+				'H', 0xEEE39E, 'h', 0xCDBF78,
+				'W', 0xEDEDE8, 'E', 0x2E1E18,
+				'N', 0x1E2A50, 'n', 0x131B36, 'm', 0x34477E,
+				'K', 0x17171C, 'G', 0xE0B540,
+				'P', 0x4069A2, 'p', 0x1A2B55,
+				'B', 0xA27A58, 'b', 0x6E4D34, 'X', 0x3A281C,
+				'o', 0x1E1E22);
+		// tête : brosse blond pâle, tempes rasées, oreilles (le visage détaillé et la mâchoire sont des accessoires 3D)
 		m.strip(HEAD,
 				"HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH",
-				"HHHHHHHh" + "hSSSSSSh" + "hHHHHHHH" + "HHhHHHHH",
-				"HHHHHHSz" + "SzzSSzzS" + "zSHHHHHH" + "HHHHHHHH",
-				"hHHHHsSS" + "SWEzzEWS" + "SSsHHHHh" + "HhHHHHHH",
-				"SSSSzsSS" + "SSSssSSS" + "SSszSSSS" + "SSSSSSSS",
-				"SSSSSsSS" + "SSzzzzSS" + "SSsSSSSS" + "SSSSSSSS",
-				"SSSSSSSS" + "SSSSSSSS" + "SSSSSSSS" + "SSSSSSSS",
-				"sSSSSSSs" + "sSSSSSSs" + "sSSSSSSs" + "sSSSSSSs");
+				"HHHHHHHH" + "hSSSSSSh" + "HHHHHHHH" + "HHhHHHHH",
+				"HHHHHHhT" + "SEESSEES" + "ThHHHHHH" + "HHHHHHHH",
+				"hHHzsTTS" + "SWEzzEWS" + "STTszHHh" + "HhHHHHhH",
+				"TSSzsSST" + "SSSssSSS" + "TSSszSST" + "TSSSSSST",
+				"TSSSzSST" + "SSzzzzSS" + "TSSzSSST" + "TSSSSSST",
+				"TSSSSSST" + "SSSSSSSS" + "TSSSSSST" + "TSSSSSST",
+				"sTTTTTTs" + "sSSSSSSs" + "sTTTTTTs" + "sTTTTTTs");
 		m.top(HEAD, "HHHHHHHH", "HhHHHHhH", "HHHHHHHH", "HHHhHHHH", "HHHHHHHH", "HhHHHhHH", "HHHHHHHH", "HHHHHHHH");
 		m.bottom(HEAD, "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss");
 		m.strip(HAT,
@@ -717,65 +719,79 @@ public class MakeSkins {
 				"........" + "........" + "........" + "........",
 				"........" + "........" + "........" + "........");
 		m.top(HAT, "hHHhHHhH", "HHHHHHHH", "HhHHhHHh", "HHHHHHHH", "hHHhHHhH", "HHHHHHHH", "HhHHhHHh", "HHHHHHHH");
-		// corps : débardeur rayé bleu marine, écharpe violette autour du cou, ceinture noire
+		// corps : gilet bleu marine ouvert en V sur la poitrine, couture du dos, plis à la taille ; ceinture ;
+		// haut du pantalon tigré
 		m.strip(BODY,
-				"DdDd" + "VVSSSSVV" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DVvSSvVD" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdVvvVdD" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdDdDdDd" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdDdDdDd" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdDdDdDd" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdDdDdDd" + "dDdD" + "DdDdDdDd",
-				"DdDd" + "DdDdDdDd" + "dDdD" + "DdDdDdDd",
+				"NNNN" + "NNUSSUNN" + "NNNN" + "NNNNNNNN",
+				"NNNN" + "NNNTTNNN" + "NNNN" + "NNNNNNNN",
+				"NNNN" + "NNNnnNNN" + "NNNN" + "NNNnnNNN",
+				"NNNN" + "NNNnNNNN" + "NNNN" + "NNNnnNNN",
+				"NnNN" + "nNNnNNNn" + "NNnN" + "NNNnnNNN",
+				"NNNN" + "NNNnNNNN" + "NNNN" + "nNNnnNNn",
+				"NNNN" + "nNNnNNNn" + "NNNN" + "NNNnnNNN",
+				"nnnn" + "NnNnNNnN" + "nnnn" + "nNNnnNNn",
+				"KKKK" + "KKKKKKKK" + "KKKK" + "KKKKKKKK",
+				"PPPP" + "PPPPPPPP" + "PPPP" + "PPPpPPPP",
+				"pppp" + "pppppppp" + "pPPP" + "PPPPpppp",
+				"PPPP" + "PPPPPPPP" + "PpPP" + "PPPPPPPP");
+		m.caps(BODY, 'N', 'P');
+		// couche externe (en relief) : revers du gilet, boutons dorés, ceinture et sa boucle
+		m.strip(JACKET,
+				"...." + ".m....m." + "...." + "........",
+				"...." + "..m..m.." + "...." + "........",
+				"...." + "...mm..." + "...." + "........",
+				"...." + "...G...." + "...." + "........",
+				"...." + "........" + "...." + "........",
+				"...." + "...G...." + "...." + "........",
+				"...." + "........" + "...." + "........",
+				"...." + "...G...." + "...." + "........",
 				"KKKK" + "KKKGGKKK" + "KKKK" + "KKKKKKKK",
-				"PpPp" + "PpPpPpPp" + "pPpP" + "PpPpPpPp",
-				"PpPp" + "PpPpPpPp" + "pPpP" + "PpPpPpPp",
-				"PpPp" + "PpPpPpPp" + "pPpP" + "PpPpPpPp");
-		m.caps(BODY, 'V', 'P');
-		// pas de manteau : le débardeur rayé et les bras nus restent visibles (l'écharpe est en volume)
-		// bras droit : bras nu musclé puis prothèse d'acier (le manchon et la lame sont des accessoires)
+				"...." + "........" + "...." + "........",
+				"...." + "........" + "...." + "........",
+				"...." + "........" + "...." + "........");
+		// bras droit : bras nu musclé, avant-bras serré par la sangle noire de la prothèse (manchon, manche et lame en 3D)
 		m.strip(RARM,
-				"SSSS" + "SSSS" + "SSSS" + "SSSS",
-				"SSSs" + "SSSS" + "sSSS" + "SSSS",
-				"SSSS" + "SsSS" + "SSSS" + "SSsS",
+				"TSSS" + "SUSS" + "SSST" + "TSST",
+				"TSST" + "SUUS" + "TSST" + "TSST",
+				"TSSS" + "SSSS" + "SSST" + "TSST",
 				"ssss" + "ssss" + "ssss" + "ssss",
-				"SSSS" + "SSSS" + "SSSS" + "SSSS",
-				"aaaa" + "aaaa" + "aaaa" + "aaaa",
-				"AAAA" + "AAAA" + "AAAA" + "AAAA",
-				"AaAA" + "AAAA" + "AAaA" + "AAAA",
-				"aaaa" + "aaaa" + "aaaa" + "aaaa",
-				"AAAA" + "AaAA" + "AAAA" + "AAAA",
-				"AAAA" + "AAAA" + "AAAA" + "AAaA",
-				"aaaa" + "aaaa" + "aaaa" + "aaaa");
-		m.caps(RARM, 'S', 'a');
-		// bras gauche : bras nu, bracelet de cuir, main
+				"TSST" + "SSUS" + "TSST" + "TSST",
+				"TSsT" + "SSSs" + "TsST" + "TSST",
+				"oooo" + "oooo" + "oooo" + "oooo",
+				"oooo" + "oooo" + "oooo" + "oooo",
+				"oooo" + "oooo" + "oooo" + "oooo",
+				"oooo" + "oooo" + "oooo" + "oooo",
+				"oooo" + "oooo" + "oooo" + "oooo",
+				"oooo" + "oooo" + "oooo" + "oooo");
+		m.caps(RARM, 'S', 'o');
+		// bras gauche : bras nu, avant-bras puissant, poing serré
 		m.strip(LARM,
-				"SSSS" + "SSSS" + "SSSS" + "SSSS",
-				"SSSS" + "SSsS" + "SSSS" + "SsSS",
-				"SsSS" + "SSSS" + "SsSS" + "SSSS",
+				"TSST" + "SSUS" + "TSST" + "TSST",
+				"TSST" + "SUUS" + "TSST" + "TsST",
+				"TsST" + "SSSS" + "TsST" + "TSST",
 				"ssss" + "ssss" + "ssss" + "ssss",
-				"SSSS" + "SSSS" + "SSSS" + "SSSS",
-				"SSsS" + "SSSS" + "SSSs" + "SSSS",
-				"SSSS" + "SSsS" + "SSSS" + "SSSS",
-				"bbbb" + "bbbb" + "bbbb" + "bbbb",
-				"BXBB" + "BBXB" + "BXBB" + "BBXB",
-				"bbbb" + "bbbb" + "bbbb" + "bbbb",
-				"SSSS" + "SSSS" + "SSSS" + "SSSS",
-				"sSSs" + "SssS" + "sSSs" + "SSSS");
+				"TSST" + "SUSS" + "TSST" + "TSST",
+				"TSsT" + "SUSS" + "TSST" + "TSST",
+				"TSST" + "SSsS" + "TSST" + "TSST",
+				"TSST" + "SSSS" + "TSST" + "TSsT",
+				"sSST" + "SSSs" + "TSSs" + "TSST",
+				"TSST" + "SSSS" + "TSST" + "TSST",
+				"TSST" + "zSzS" + "TSST" + "TSST",
+				"sTTs" + "TssT" + "sTTs" + "sTTs");
 		m.caps(LARM, 'S', 'S');
-		// jambes : pantalon rayé, bottes lacées
+		// jambes : pantalon bleu à rayures de tigre (bandes effilées), bouffant au-dessus de hautes bottes lacées
 		m.strip(RLEG,
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
-				"PpPp" + "PpPp" + "PpPp" + "PpPp",
+				"Pppp" + "pppp" + "pppp" + "PPPP",
+				"PPPP" + "PPPP" + "PPPP" + "pPPP",
+				"pppp" + "pppP" + "PPPP" + "Pppp",
+				"PPPp" + "PPPp" + "PPPP" + "PPPP",
+				"PPPP" + "pppp" + "pppp" + "pppP",
+				"PPPP" + "PPPP" + "PPPP" + "PPPp",
 				"bbbb" + "bbbb" + "bbbb" + "bbbb",
-				"BBBB" + "BXXB" + "BBBB" + "BBBB",
-				"BBBB" + "BBXB" + "BBBB" + "BbBB",
-				"BBBB" + "BXXB" + "BBBB" + "BBBB",
+				"BBBb" + "BXXB" + "bBBB" + "BBBB",
+				"BBBb" + "BbbB" + "bBBB" + "BBBB",
+				"BBBb" + "BXXB" + "bBBB" + "BBBB",
+				"BBBB" + "BbbB" + "BBBB" + "bBBb",
 				"bbbb" + "bbbb" + "bbbb" + "bbbb");
 		m.caps(RLEG, 'P', 'b');
 		m.strip(RPANTS,
@@ -784,9 +800,9 @@ public class MakeSkins {
 				"...." + "...." + "...." + "....",
 				"...." + "...." + "...." + "....",
 				"...." + "...." + "...." + "....",
-				"...." + "...." + "...." + "....",
-				"...." + "...." + "...." + "....",
+				"PPPP" + "PPPP" + "PPPP" + "PPPp",
 				"bbbb" + "bbbb" + "bbbb" + "bbbb",
+				"...." + "...." + "...." + "....",
 				"...." + "...." + "...." + "....",
 				"...." + "...." + "...." + "....",
 				"...." + "...." + "...." + "....",
@@ -796,13 +812,18 @@ public class MakeSkins {
 		m.noise(5);
 		m.write("morgan");
 
-		// accessoires 3D : mâchoire d'acier, main-hache, écharpe, muscles (plus de manteau ni de cape)
+		// accessoires 3D : visage détaillé, mâchoire d'acier, main-hache (manchon noir, manche en bois, lame), bouts des
+		// bottes, muscles
 		MakeSkins ex = extras(13,
-				'J', 0x9CA2AB, 'j', 0x5E646D, 'i', 0xD6DAE0, 'o', 0x2E3238,
-				'A', 0x8E939B, 'a', 0x50555D, 'e', 0xC4C9D0, 'E', 0xF2F6FA, 'r', 0x7A3A26,
-				'V', 0x8E3C8C, 'v', 0x642864, 'S', 0xC8875A, 's', 0xA66C44);
+				'U', 0xCF946C, 'S', 0xBA7C5A, 'T', 0xA86D4E, 's', 0x93603F, 'z', 0x6A4030,
+				'D', 0x3A2620, 'E', 0x1A1210, 'W', 0xEDEDE8, 'g', 0xA8A29E,
+				'J', 0x8A8A90, 'j', 0x5A5A60, 'i', 0xB8BAC0, 'o', 0x26262A,
+				'K', 0x1E1E22, 'k', 0x34343A, 'R', 0x6A6E76,
+				'a', 0x45494F, 'A', 0x7A7F89, 'L', 0x9EA4AE, 'e', 0xC4CCDA, 'Q', 0xEEF2F8,
+				'w', 0xA2674C, 'q', 0x7C4A36, 'x', 0x4E3024,
+				'B', 0xA27A58, 'b', 0x6E4D34);
 		// prothèse de mâchoire (moitié d'échelle : 17 x 9 pixels sur la largeur du visage) : bord crénelé, bouche
-		// gravée en double arc, inscription, hachures du menton ; charnières et boulons vers les oreilles
+		// gravée en double arc (la mouette), inscription « MÖWE », hachures du menton ; charnières et boulons vers les oreilles
 		Part plate = new Part(0, 60, 17, 9, 1), hinge = new Part(40, 60, 1, 10, 2), bolt = new Part(48, 60, 2, 2, 2);
 		String[] plateFront = {
 				"iJJ..JJ...JJ..JJi",
@@ -822,44 +843,69 @@ public class MakeSkins {
 		ex.face(plate, 'L', (x, y) -> 'j');
 		ex.all(hinge, (x, y) -> y == 0 || y == 9 ? 'j' : (x == 0 ? 'i' : 'J'));
 		ex.all(bolt, (x, y) -> x == y ? 'i' : 'J');
-		// main-hache : manchon riveté, collet sombre, lame d'acier qui s'éclaircit jusqu'au tranchant
+		// main-hache : manchon noir riveté, collet noir, manche en bois qui dépasse en pointe, lame noire près du
+		// manchon puis acier strié, tranchant blanc festonné
 		Part socket = new Part(0, 72, 5, 6, 5), neck = new Part(24, 72, 2, 4, 4);
-		ex.all(socket, (x, y) -> y == 0 || y == 5 ? 'a' : ((y == 1 || y == 4) && x % 2 == 1 ? 'i' : 'A'));
-		ex.face(socket, 'T', (x, y) -> 'a');
-		ex.face(socket, 'D', (x, y) -> x == 2 && y == 2 ? 'o' : 'a');
-		ex.all(neck, (x, y) -> y == 1 && x == 1 ? 'i' : 'a');
+		ex.all(socket, (x, y) -> y == 0 || y == 5 ? 'k' : ((y == 1 || y == 4) && x % 2 == 1 ? 'R' : 'K'));
+		ex.face(socket, 'T', (x, y) -> 'k');
+		ex.face(socket, 'D', (x, y) -> 'k');
+		ex.all(neck, (x, y) -> y == 1 && x == 1 ? 'R' : 'K');
+		Part peg = new Part(0, 24, 3, 4, 3), pegTip = new Part(16, 24, 2, 2, 2);
+		ex.all(peg, (x, y) -> (x + 2 * y) % 7 == 3 ? 'x' : (x % 2 == 1 ? 'q' : 'w'));
+		ex.all(pegTip, (x, y) -> y == 1 ? 'q' : 'w');
 		int[][] blade = {{5, 6}, {4, 8}, {3, 10}, {2, 12}, {1, 14}, {0, 16}, {0, 16}, {1, 14}};
 		for (int i = 0; i < blade.length; i++) {
-			int h = blade[i][1], col = i;
+			int top = blade[i][0], h = blade[i][1], col = i;
 			Part p = new Part(40 + 4 * i, 72, 1, h, 1);
 			Shader steel = (x, y) -> {
-				if (col == 7) return 'E';
-				if (col == 6) return 'e';
-				if (y == 0 || y == h - 1) return col >= 4 ? 'e' : 'J';
-				if (col == 0) return 'a';
-				if (col == 2 && y == h / 2) return 'r';
-				return col >= 4 ? 'J' : 'A';
+				int yw = top + y;
+				// festons : le dernier rang est creusé deux pixels sur quatre, le rang d'avant devient le fil blanc
+				boolean notch = yw >= 1 && yw <= 14 && (yw - 1) % 4 >= 2;
+				if (col == 7) return notch ? '.' : 'Q';
+				if (col == 6) return notch ? 'Q' : 'e';
+				if (col <= 1) return y == 0 || y == h - 1 ? 'K' : (col == 0 ? 'K' : 'a');
+				if (y == 0 || y == h - 1) return 'a';
+				if ((yw + col) % 5 == 0) return 'L';
+				return col == 5 ? 'L' : 'A';
 			};
 			ex.all(p, steel);
 		}
-		// écharpe violette nouée au cou, deux pans à franges
-		Part wrap = new Part(0, 92, 9, 2, 5), tail = new Part(30, 92, 2, 9, 1);
-		ex.all(wrap, (x, y) -> (x + y) % 3 == 0 ? 'v' : 'V');
-		ex.all(tail, (x, y) -> y == 8 ? (x % 2 == 0 ? 'V' : '.') : (y % 3 == 2 ? 'v' : 'V'));
+		// bouts des bottes : coque arrondie qui dépasse devant le pied, semelle sombre
+		Part toe = new Part(32, 24, 4, 2, 1);
+		ex.all(toe, (x, y) -> y == 1 ? 'b' : 'B');
+		ex.face(toe, 'T', (x, y) -> x == 0 || x == 3 ? 'b' : 'B');
+		ex.face(toe, 'D', (x, y) -> 'b');
 		ex.muscles(40, 92);
 		ex.noise(4);
+		// visage à double résolution (16 x 9, plaqué devant la tête), peint après le bruit pour rester net : front
+		// éclairé, rides du lion, sourcils épais qui plongent vers le nez, paupières lourdes, yeux qui fixent, poches
+		// sous les yeux, long nez éclairé aux narines sombres, rides des joues ; dents visibles entre les créneaux
+		Part face = new Part(0, 0, 16, 9, 0);
+		ex.face(face, 'F',
+				"TSSSSSUUUUSSSSST",
+				"TDDSSSzSSzSSSDDT",
+				"TSDDDDSzzSDDDDST",
+				"TzzzDDDUUDDDzzzT",
+				"TsWWEWsUUsWEWWsT",
+				"TzsssTsUUsTssszT",
+				"TzTSSTzUUzTSSTzT",
+				"TzWWWTWWWWTWWWzT",
+				"TzWgWTWgWWTWgWzT");
 		ex.write("morgan_extras");
 		List<Shot> shots = new ArrayList<>();
 		shots.add(new Shot(socket, 'F', -1, 15, false, false));
 		shots.add(new Shot(socket, 'B', 12, 15, false, true));
+		shots.add(new Shot(peg, 'F', 1, 21, false, false));
+		shots.add(new Shot(pegTip, 'F', 1, 25, false, false));
+		shots.add(new Shot(peg, 'B', 13, 21, false, true));
+		shots.add(new Shot(pegTip, 'B', 13, 25, false, true));
 		for (int i = 0; i < blade.length; i++) {
 			shots.add(new Shot(new Part(40 + 4 * i, 72, 1, blade[i][1], 1), 'R', -2 - i, 9 + blade[i][0], true, false));
 		}
-		shots.add(new Shot(tail, 'F', 4, 9, false, false));
-		shots.add(new Shot(tail, 'F', 9, 9, false, false));
-		shots.add(new Shot(wrap, 'F', 3, 7, false, false));
+		shots.add(new Shot(toe, 'F', 4, 30, false, false));
+		shots.add(new Shot(toe, 'F', 8, 30, false, false));
 		m.preview("morgan", ex, shots);
-		// gros plan du visage : la prothèse est à double résolution, l'aperçu plat ne la montre pas
+		// gros plan du visage : visage et prothèse à double résolution, l'aperçu plat ne les montre pas
 		int cell = 16;
 		BufferedImage img = new BufferedImage(18 * cell, 19 * cell, BufferedImage.TYPE_INT_ARGB);
 		java.awt.Graphics2D g = img.createGraphics();
@@ -874,6 +920,7 @@ public class MakeSkins {
 				g.fillRect((1 + 2 * x) * cell, (1 + 2 * y) * cell, 2 * cell, 2 * cell);
 			}
 		}
+		blit(g, ex, rect(face, 'F'), 1, 3, cell);
 		blit(g, ex, rect(plate, 'F'), 0, 1 + 10, cell);
 		g.dispose();
 		ImageIO.write(img, "png", new File(PREVIEW + "morgan_visage_apercu.png"));
