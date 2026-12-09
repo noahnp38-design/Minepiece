@@ -697,11 +697,11 @@ public class MakeSkins {
 				'P', 0x4069A2, 'p', 0x1A2B55,
 				'B', 0xA27A58, 'b', 0x6E4D34, 'X', 0x3A281C,
 				'o', 0x1E1E22);
-		// tête : brosse blond pâle, tempes rasées, oreilles (le visage détaillé et la mâchoire sont des accessoires 3D)
+		// tête : cheveux ras sous la brosse, front, oreilles (visage, brosse de cheveux et mâchoire : accessoires 3D)
 		m.strip(HEAD,
-				"HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH",
-				"HHHHHHHH" + "hSSSSSSh" + "HHHHHHHH" + "HHhHHHHH",
-				"HHHHHHhT" + "SEESSEES" + "ThHHHHHH" + "HHHHHHHH",
+				"HHhHHHhH" + "HSSSSSSH" + "HhHHHhHH" + "HHhHHHhH",
+				"HhHHHhHH" + "hSSSSSSh" + "HHhHHHhH" + "hHHHhHHH",
+				"HHHhHHhT" + "SEESSEES" + "ThHHhHHH" + "HHhHHhHH",
 				"hHHzsTTS" + "SWEzzEWS" + "STTszHHh" + "HhHHHHhH",
 				"TSSzsSST" + "SSSssSSS" + "TSSszSST" + "TSSSSSST",
 				"TSSSzSST" + "SSzzzzSS" + "TSSzSSST" + "TSSSSSST",
@@ -709,16 +709,7 @@ public class MakeSkins {
 				"sTTTTTTs" + "sSSSSSSs" + "sTTTTTTs" + "sTTTTTTs");
 		m.top(HEAD, "HHHHHHHH", "HhHHHHhH", "HHHHHHHH", "HHHhHHHH", "HHHHHHHH", "HhHHHhHH", "HHHHHHHH", "HHHHHHHH");
 		m.bottom(HEAD, "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss", "ssssssss");
-		m.strip(HAT,
-				"HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH" + "HHHHHHHH",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........",
-				"........" + "........" + "........" + "........");
-		m.top(HAT, "hHHhHHhH", "HHHHHHHH", "HhHHhHHh", "HHHHHHHH", "hHHhHHhH", "HHHHHHHH", "HhHHhHHh", "HHHHHHHH");
+		// pas de couche chapeau : la brosse de cheveux est un accessoire 3D à double résolution
 		// corps : gilet bleu marine ouvert en V sur la poitrine, couture du dos, plis à la taille ; ceinture ;
 		// haut du pantalon tigré
 		m.strip(BODY,
@@ -821,7 +812,23 @@ public class MakeSkins {
 				'K', 0x1E1E22, 'k', 0x34343A, 'R', 0x6A6E76,
 				'a', 0x45494F, 'A', 0x7A7F89, 'L', 0x9EA4AE, 'e', 0xC4CCDA, 'Q', 0xEEF2F8,
 				'w', 0xA2674C, 'q', 0x7C4A36, 'x', 0x4E3024,
-				'B', 0xA27A58, 'b', 0x6E4D34);
+				'B', 0xA27A58, 'b', 0x6E4D34,
+				'H', 0xEEE39E, 'h', 0xBFAE68, 'Y', 0xFBF5CF);
+		// brosse de cheveux (calotte 17 x 5 x 17 demi-pixels) : blond pâle strié de mèches sombres et de reflets ; la
+		// frange est dentelée et laisse le front dégagé (cheveux qui descendent seulement aux tempes), les côtés et la
+		// nuque finissent en pointes ; mèches en pointe : un reflet sur l'arête
+		Part cap = new Part(44, 0, 17, 5, 17), spike = new Part(112, 0, 2, 2, 2);
+		Shader strands = (x, y) -> (x * 5 + (y / 2) * 3) % 7 == 0 ? 'h' : ((x * 3 + y * 7) % 11 == 4 ? 'Y' : 'H');
+		ex.face(cap, 'T', (x, y) -> (x * 7 + y * 5) % 9 == 0 ? 'h' : ((x * 3 + y * 11) % 13 == 5 ? 'Y' : 'H'));
+		ex.face(cap, 'F', (x, y) -> {
+			boolean temple = x <= 1 || x >= 15;
+			boolean hair = y < 2 || (y == 2 && (temple || x % 3 != 2)) || (y == 3 && (temple || x == 2 || x == 14)) || (y == 4 && (x == 0 || x == 16));
+			return hair ? strands.at(x, y) : '.';
+		});
+		ex.face(cap, 'B', (x, y) -> y < 4 || x % 2 == 0 ? strands.at(x, y) : '.');
+		ex.face(cap, 'R', (x, y) -> y < 3 || (y == 3 && (x % 3 != 1 || x >= 14)) || (y == 4 && (x % 3 == 0 || x >= 15)) ? strands.at(x, y) : '.');
+		ex.face(cap, 'L', (x, y) -> y < 3 || (y == 3 && (x % 3 != 1 || x <= 2)) || (y == 4 && (x % 3 == 0 || x <= 1)) ? strands.at(x, y) : '.');
+		ex.all(spike, (x, y) -> x == y ? 'Y' : (x + y == 1 ? 'H' : 'h'));
 		// prothèse de mâchoire (moitié d'échelle : 17 x 9 pixels sur la largeur du visage) : bord crénelé, bouche
 		// gravée en double arc (la mouette), inscription « MÖWE », hachures du menton ; charnières et boulons vers les oreilles
 		Part plate = new Part(0, 60, 17, 9, 1), hinge = new Part(40, 60, 1, 10, 2), bolt = new Part(48, 60, 2, 2, 2);
@@ -927,6 +934,7 @@ public class MakeSkins {
 			}
 		}
 		blit(g, ex, rect(face, 'F'), 1, 3, cell);
+		blit(g, ex, rect(cap, 'F'), 0, 0, cell);
 		blit(g, ex, rect(plate, 'F'), 0, 1 + 10, cell);
 		g.dispose();
 		ImageIO.write(img, "png", new File(PREVIEW + "morgan_visage_apercu.png"));

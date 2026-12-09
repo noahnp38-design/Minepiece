@@ -12,8 +12,8 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 
 /**
  * Capitaine Morgan « Main-Hache » d'après sa tenue de combat dans l'anime : skin Minecraft 64 x 64 standard (SkinMesh)
- * + accessoires 3D (morgan_extras.png, 128 x 128), sans manteau ni cape : visage à double résolution (rides, sourcils
- * froncés), prothèse de mâchoire en métal crénelée (bouche en mouette gravée, « MÖWE », charnières, et de chaque côté
+ * + accessoires 3D (morgan_extras.png, 128 x 128), sans manteau ni cape : visage et brosse de cheveux à double
+ * résolution (rides, sourcils froncés ; frange dentelée, mèches en pointe), prothèse de mâchoire en métal crénelée (bouche en mouette gravée, « MÖWE », charnières, et de chaque côté
  * une attache qui remonte le long de la joue jusqu'à un boulon vissé devant l'oreille),
  * main-hache (manchon noir riveté, manche en bois qui dépasse, lame noire puis acier strié, tranchant festonné), bouts
  * des bottes, bras musclés. Textures : tools/MakeSkins.java.
@@ -46,6 +46,23 @@ public final class MorganModels {
 		head.addOrReplaceChild("face", CubeListBuilder.create()
 				.texOffs(0, 0).addBox(-8.0F, 0.0F, 0.0F, 16.0F, 9.0F, 0.0F),
 				PartPose.offset(0.0F, -7.0F, -4.06F).withScale(0.5F));
+		// cheveux en brosse à double résolution : une calotte un peu plus large que le crâne (dessus plat, frange et
+		// côtés au bord dentelé, stries de mèches), hérissée de petites mèches en pointe (cubes tournés à 45°) le long
+		// des bords et sur le dessus, pour la silhouette en épis de l'anime
+		PartDefinition hair = head.addOrReplaceChild("hair", CubeListBuilder.create()
+				.texOffs(44, 0).addBox(-8.5F, 0.0F, -8.5F, 17.0F, 5.0F, 17.0F),
+				PartPose.offset(0.0F, -8.75F, 0.0F).withScale(0.5F));
+		float q = (float) Math.PI / 4.0F;
+		int n = 0;
+		for (float x : new float[] {-6.0F, -3.0F, 0.0F, 3.0F, 6.0F}) spike(hair, n++, x, 0.2F, -7.3F, 0.0F, 0.0F, q);
+		for (float x : new float[] {-6.0F, -2.0F, 2.0F, 6.0F}) spike(hair, n++, x, 0.2F, 7.3F, 0.0F, 0.0F, q);
+		for (float z : new float[] {-5.5F, -1.5F, 2.5F, 6.0F}) {
+			spike(hair, n++, -7.3F, 0.2F, z, q, 0.0F, 0.0F);
+			spike(hair, n++, 7.3F, 0.2F, z, q, 0.0F, 0.0F);
+		}
+		for (float[] p : new float[][] {{-3.5F, -3.0F}, {3.0F, -2.0F}, {-1.0F, 2.5F}, {4.0F, 4.0F}, {-4.5F, 5.0F}}) {
+			spike(hair, n++, p[0], 0.4F, p[1], q, q, 0.0F);
+		}
 		// prothèse de mâchoire en métal (comme dans l'anime) : une fine plaque plaquée sur le bas du visage, bord
 		// supérieur crénelé, bouche gravée ; charnières et boulons sur les côtés, vers les oreilles. La pièce est
 		// réduite de moitié (cubes en demi-unités) pour avoir deux fois plus de pixels sur cette petite surface.
@@ -85,5 +102,11 @@ public final class MorganModels {
 					.texOffs(32, 24).addBox(-2.0F, 10.0F, -3.0F, 4.0F, 2.0F, 1.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
 		}
 		return LayerDefinition.create(mesh, SkinMesh.EXTRAS_SIZE, SkinMesh.EXTRAS_SIZE);
+	}
+
+	/** Une mèche en pointe (cube d'un pixel tourné à 45°) à moitié enfoncée dans la calotte. */
+	private static void spike(PartDefinition hair, int i, float x, float y, float z, float xRot, float yRot, float zRot) {
+		hair.addOrReplaceChild("spike_" + i, CubeListBuilder.create().texOffs(112, 0).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F),
+				PartPose.offsetAndRotation(x, y, z, xRot, yRot, zRot));
 	}
 }
