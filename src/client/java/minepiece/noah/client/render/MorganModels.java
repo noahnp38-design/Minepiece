@@ -15,8 +15,8 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
  * + accessoires 3D (morgan_extras.png, 128 x 128), sans manteau ni cape : visage et brosse de cheveux à double
  * résolution (rides, sourcils froncés ; frange dentelée, mèches en pointe), prothèse de mâchoire en métal crénelée (bouche en mouette gravée, « MÖWE », charnières, et de chaque côté
  * une attache qui remonte le long de la joue jusqu'à un boulon vissé devant l'oreille),
- * main-hache (manchon noir riveté, manche en bois qui dépasse, lame noire puis acier strié, tranchant festonné), bouts
- * des bottes, bras musclés. Textures : tools/MakeSkins.java.
+ * main-hache (manchon noir riveté, manche en bois qui dépasse, lame noire puis acier strié, tranchant festonné) au bout
+ * d'un bras droit articulé au coude (il la porte sur l'épaule), bouts des bottes, bras musclés. Textures : tools/MakeSkins.java.
  */
 public final class MorganModels {
 	public static final ModelLayerLocation MORGAN = new ModelLayerLocation(MinePiece.id("morgan"), "main");
@@ -32,7 +32,17 @@ public final class MorganModels {
 	}
 
 	public static LayerDefinition create() {
-		return LayerDefinition.create(SkinMesh.create(), 64, 64);
+		// bras droit coupé au coude (bras + avant-bras de 6 pixels, mêmes UV que le bras du skin) pour porter la hache
+		// sur l'épaule
+		MeshDefinition mesh = SkinMesh.create();
+		CubeDeformation outer = new CubeDeformation(0.25F);
+		PartDefinition arm = mesh.getRoot().addOrReplaceChild("right_arm", CubeListBuilder.create()
+				.texOffs(40, 16).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 6.0F, 4.0F)
+				.texOffs(40, 32).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(-5.0F, 2.0F, 0.0F));
+		arm.addOrReplaceChild("forearm", CubeListBuilder.create()
+				.texOffs(40, 22).addBox(-3.0F, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F)
+				.texOffs(40, 38).addBox(-3.0F, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(0.0F, 4.0F, 0.0F));
+		return LayerDefinition.create(mesh, 64, 64);
 	}
 
 	public static LayerDefinition createExtras() {
@@ -84,18 +94,20 @@ public final class MorganModels {
 					.texOffs(8, 12).addBox(right ? -1.8F : -0.2F, -1.5F, -1.5F, 2.0F, 3.0F, 3.0F),
 					PartPose.offset(0.0F, -5.5F, 0.0F));
 		}
-		// main-hache, centrée sur l'axe de l'avant-bras pour pouvoir tourner autour (lame vers l'extérieur au repos,
-		// vers l'avant pour frapper) : manchon riveté, manche en bois qui dépasse en pointe, collet, lame (colonnes de
-		// hauteur croissante jusqu'au tranchant)
+		// main-hache au bout de l'avant-bras (articulé au coude, comme le skin), centrée sur son axe pour pouvoir tourner
+		// autour : manchon riveté, manche en bois qui dépasse en pointe, collet, lame (colonnes de hauteur croissante
+		// jusqu'au tranchant)
+		PartDefinition forearm = root.getChild("right_arm").addOrReplaceChild("forearm", CubeListBuilder.create(),
+				PartPose.offset(0.0F, 4.0F, 0.0F));
 		CubeListBuilder axe = CubeListBuilder.create()
-				.texOffs(0, 72).addBox(-2.5F, 5.0F, -2.5F, 5.0F, 6.0F, 5.0F)
-				.texOffs(0, 24).addBox(-1.5F, 11.0F, -1.5F, 3.0F, 4.0F, 3.0F)
-				.texOffs(16, 24).addBox(-1.0F, 15.0F, -1.0F, 2.0F, 2.0F, 2.0F)
-				.texOffs(24, 72).addBox(-1.0F, 6.0F, 2.5F, 2.0F, 4.0F, 4.0F, new CubeDeformation(-0.25F, 0.0F, 0.0F));
+				.texOffs(0, 72).addBox(-2.5F, 1.0F, -2.5F, 5.0F, 6.0F, 5.0F)
+				.texOffs(0, 24).addBox(-1.5F, 7.0F, -1.5F, 3.0F, 4.0F, 3.0F)
+				.texOffs(16, 24).addBox(-1.0F, 11.0F, -1.0F, 2.0F, 2.0F, 2.0F)
+				.texOffs(24, 72).addBox(-1.0F, 2.0F, 2.5F, 2.0F, 4.0F, 4.0F, new CubeDeformation(-0.25F, 0.0F, 0.0F));
 		for (int i = 0; i < BLADE.length; i++) {
-			axe.texOffs(40 + 4 * i, 72).addBox(-0.5F, BLADE[i][0], 6.5F + i, 1.0F, BLADE[i][1], 1.0F);
+			axe.texOffs(40 + 4 * i, 72).addBox(-0.5F, BLADE[i][0] - 4.0F, 6.5F + i, 1.0F, BLADE[i][1], 1.0F);
 		}
-		root.getChild("right_arm").addOrReplaceChild("axe", axe, PartPose.offset(-1.0F, 0.0F, 0.0F));
+		forearm.addOrReplaceChild("axe", axe, PartPose.offset(-1.0F, 0.0F, 0.0F));
 		// bouts des bottes : une coque qui dépasse devant chaque pied (bottes massives comme dans l'anime)
 		for (String leg : new String[] {"right_leg", "left_leg"}) {
 			root.getChild(leg).addOrReplaceChild("toe", CubeListBuilder.create()

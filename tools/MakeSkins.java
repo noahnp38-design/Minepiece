@@ -740,7 +740,8 @@ public class MakeSkins {
 				"...." + "........" + "...." + "........",
 				"...." + "........" + "...." + "........",
 				"...." + "........" + "...." + "........");
-		// bras droit : bras nu musclé, avant-bras serré par la sangle noire de la prothèse (manchon, manche et lame en 3D)
+		// bras droit (articulé au coude, ligne 6) : bras nu musclé, coude, avant-bras serré par la sangle noire de la
+		// prothèse (manchon, manche et lame en 3D) ; le dessous du bras est le coude
 		m.strip(RARM,
 				"TSSS" + "SUSS" + "SSST" + "TSST",
 				"TSST" + "SUUS" + "TSST" + "TSST",
@@ -748,13 +749,13 @@ public class MakeSkins {
 				"ssss" + "ssss" + "ssss" + "ssss",
 				"TSST" + "SSUS" + "TSST" + "TSST",
 				"TSsT" + "SSSs" + "TsST" + "TSST",
-				"oooo" + "oooo" + "oooo" + "oooo",
+				"sTTs" + "TSSs" + "sTTs" + "sTTs",
 				"oooo" + "oooo" + "oooo" + "oooo",
 				"oooo" + "oooo" + "oooo" + "oooo",
 				"oooo" + "oooo" + "oooo" + "oooo",
 				"oooo" + "oooo" + "oooo" + "oooo",
 				"oooo" + "oooo" + "oooo" + "oooo");
-		m.caps(RARM, 'S', 'o');
+		m.caps(RARM, 'S', 's');
 		// bras gauche : bras nu, avant-bras puissant, poing serré
 		m.strip(LARM,
 				"TSST" + "SSUS" + "TSST" + "TSST",
