@@ -42,6 +42,7 @@ public final class QuestClient {
 		RikaModel.register();
 		ForgeronModel.register();
 		ZeffModel.register();
+		MaitreArmesModel.register();
 	}
 
 	static boolean matchesJournalKey(KeyEvent event) {

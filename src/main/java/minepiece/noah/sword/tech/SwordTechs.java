@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -140,6 +141,19 @@ public final class SwordTechs {
 		} catch (Exception ex) {
 			MinePiece.LOGGER.error("Réglages des techniques d'épéiste illisibles ({}) : valeurs par défaut", file, ex);
 		}
+	}
+
+	/** Profil d'avance (tableau "profile" de assets/minepiece/sword_tech/&lt;name&gt;.json, root motion exporté de Blender). */
+	static float[] profile(String name) {
+		return read(name + ".json").filter(o -> o.has("profile")).map(o -> {
+			JsonArray a = o.getAsJsonArray("profile");
+			float[] out = new float[a.size()];
+			for (int i = 0; i < out.length; i++) out[i] = a.get(i).getAsFloat();
+			return out;
+		}).orElseGet(() -> {
+			MinePiece.LOGGER.warn("Profil de déplacement {} absent : vitesse constante", name);
+			return null;
+		});
 	}
 
 	private static Optional<JsonObject> read(String file) {

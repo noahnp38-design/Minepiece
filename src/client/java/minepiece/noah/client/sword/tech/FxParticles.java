@@ -104,6 +104,11 @@ final class FxParticles {
 	}
 
 	static void debris(ClientLevel level, Vec3 at, float radius, int count, float speed, RandomSource r) {
+		debris(level, at, radius, count, speed, 1.0F, r);
+	}
+
+	/** Éclats du bloc du sol ; {@code scale} multiplie leur taille. */
+	static void debris(ClientLevel level, Vec3 at, float radius, int count, float speed, float scale, RandomSource r) {
 		BlockState st = groundBlock(level, at);
 		if (st == null) return;
 		TextureAtlasSprite sprite = GuraMesh.sprite(st);
@@ -111,7 +116,7 @@ final class FxParticles {
 			float a = r.nextFloat() * Mth.TWO_PI;
 			Vec3 p = at.add(Mth.cos(a) * radius * r.nextFloat(), 0.1, Mth.sin(a) * radius * r.nextFloat());
 			Vec3 v = new Vec3(Mth.cos(a) * speed * (0.4 + r.nextFloat()), 0.25 + r.nextFloat() * 0.3, Mth.sin(a) * speed * (0.4 + r.nextFloat()));
-			P q = new P(Kind.DEBRIS, p, v, 26 + r.nextInt(16), 0.07F + r.nextFloat() * 0.09F, -1, r);
+			P q = new P(Kind.DEBRIS, p, v, 26 + r.nextInt(16), (0.07F + r.nextFloat() * 0.09F) * scale, -1, r);
 			q.sprite = sprite;
 			q.light = GuraFxLight.light(level, p);
 			add(q);
@@ -280,8 +285,11 @@ final class FxParticles {
 					if (p.sprite == null) continue;
 					float t = (p.age + pt) / p.life;
 					float shrink = 1.0F - FxDraw.sm((t - 0.8F) / 0.2F);
+					Vector3f c = pos(d, p, pt);
+					shrink *= FxDraw.sm((c.length() - 0.6F) / 1.2F);   // un éclat qui frôle l'objectif (cinématique) ne remplit pas l'écran
+					if (shrink <= 0.01F) continue;
 					Quaternionf q = new Quaternionf().rotateAxis(p.spin * (p.age + pt), p.axis);
-					GuraMesh.blockCube(vc, pose, pos(d, p, pt), p.size * shrink, q, p.sprite, 0xFFFFFFFF, p.light);
+					GuraMesh.blockCube(vc, pose, c, p.size * shrink, q, p.sprite, 0xFFFFFFFF, p.light);
 				}
 			});
 		}

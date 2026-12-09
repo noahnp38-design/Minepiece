@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/sabre_capitaine",
+ "textures": {
+  "0": "minepiece:item/haki/sabre_capitaine_koka_2",
+  "particle": "minepiece:item/haki/sabre_capitaine_koka_2"
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "comment": "GÉNÉRÉ par tools/blender/dials/make_dials.py (px du modèle d'objet, 0..16, y vers le haut, avant = -z)",
+ "id": "lamp",
+ "quads": 424,
+ "size": [
+  6.0,
+  10.25,
+  7.25
+ ],
+ "sockets": {
+  "emission_point": [
+   7.899,
+   5.89,
+   6.768
+  ],
+  "particle_socket": [
+   7.899,
+   5.559,
+   5.614
+  ],
+  "activation_point": [
+   8.379,
+   13.119,
+   9.448
+  ],
+  "energy_core": [
+   9.454,
+   7.927,
+   8.72
+  ],
+  "grip_socket": [
+   8.0,
+   7.18,
+   10.32
+  ],
+  "root": [
+   8.0,
+   8.0,
+   8.0
+  ]
+ },
+ "directions": {
+  "emission_point": [
+   0.0,
+   -0.2757,
+   -0.9612
+  ]
+ }
+}

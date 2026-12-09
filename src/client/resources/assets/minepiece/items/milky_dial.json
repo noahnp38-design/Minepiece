@@ -1,0 +1,8 @@
+{
+ "model": {
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/milky_dial"}}],
+  "fallback": {"type": "minecraft:special", "base": "minepiece:item/dial/milky_held", "model": {"type": "minepiece:dial", "dial": "milky"}}
+ }
+}

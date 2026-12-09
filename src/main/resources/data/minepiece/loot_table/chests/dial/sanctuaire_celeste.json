@@ -1,0 +1,51 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "minepiece:breath_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:lamp_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:tone_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:flame_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:flash_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:heat_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:vision_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:impact_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:axe_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:milky_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:jet_dial", "weight": 2 },
+        { "type": "minecraft:item", "name": "minepiece:reject_dial", "weight": 1 }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.25 } ],
+      "entries": [
+        { "type": "minecraft:item", "name": "minepiece:breath_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:lamp_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:tone_dial", "weight": 30 },
+        { "type": "minecraft:item", "name": "minepiece:flame_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:flash_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:heat_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:vision_dial", "weight": 14 },
+        { "type": "minecraft:item", "name": "minepiece:impact_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:axe_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:milky_dial", "weight": 6 },
+        { "type": "minecraft:item", "name": "minepiece:jet_dial", "weight": 2 },
+        { "type": "minecraft:item", "name": "minepiece:reject_dial", "weight": 1 }
+      ]
+    },
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 2, "max": 4 },
+      "entries": [
+        { "type": "minecraft:item", "name": "minecraft:feather", "weight": 10, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:white_wool", "weight": 8, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:gold_nugget", "weight": 8, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 3, "max": 9 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:nautilus_shell", "weight": 3 },
+        { "type": "minecraft:item", "name": "minecraft:bone_meal", "weight": 6, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 6 } } ] },
+        { "type": "minecraft:item", "name": "minecraft:quartz", "weight": 6, "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ] }
+      ]
+    }
+  ]
+}

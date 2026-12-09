@@ -2,7 +2,7 @@
  "model": {
   "type": "minecraft:select",
   "property": "minecraft:display_context",
-  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/cloud_sword_icon"}}],
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/cloud_sword"}}],
   "fallback": {
    "type": "minecraft:range_dispatch",
    "property": "minepiece:buso_coat",

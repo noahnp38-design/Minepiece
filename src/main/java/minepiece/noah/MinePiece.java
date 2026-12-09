@@ -51,6 +51,7 @@ public class MinePiece implements ModInitializer {
 		minepiece.noah.quest.QuestManager.init();   // lore et quêtes (Arc 1), PNJ de l'histoire, journal
 		minepiece.noah.ability.galaxy.GalaxyStyle.init();   // Galaxy Style (style de combat appris, touche R)
 		minepiece.noah.ability.blackleg.BlackLegStyle.init();   // Jambe Noire / Diable Jambe (Sanji, appris auprès de Zeff)
+		minepiece.noah.style.CombatStyles.init();   // un seul style de combat à la fois (commande /style, anciens mondes)
 		minepiece.noah.ability.magu.MaguSoundEvents.init();   // sons originaux du Magu Magu no Mi (magu.*)
 		LOGGER.info("MinePiece charge !");
 	}

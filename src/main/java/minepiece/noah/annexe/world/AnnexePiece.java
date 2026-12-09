@@ -2,7 +2,6 @@ package minepiece.noah.annexe.world;
 
 import minepiece.noah.annexe.AnnexMob;
 import minepiece.noah.annexe.Annexes;
-import minepiece.noah.entity.MarineEntity;
 import minepiece.noah.entity.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,7 +13,6 @@ import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -257,9 +255,6 @@ public class AnnexePiece extends StructurePiece {
 			} else if (s.guard() != AnnexeModel.Guard.DROWNED) {
 				mob.setHomeTo(pos, AnnexMob.GUARD_RADIUS);
 			}
-			if (s.guard() == AnnexeModel.Guard.LIEUTENANT) {
-				lieutenant(mob);
-			}
 			level.addFreshEntityWithPassengers(mob);
 		}
 	}
@@ -271,26 +266,12 @@ public class AnnexePiece extends StructurePiece {
 			case CAPTAIN -> Annexes.type(AnnexMob.Kind.CAPTAIN);
 			case HUNTER -> Annexes.type(AnnexMob.Kind.HUNTER);
 			case HUNTER_GUNNER -> Annexes.type(AnnexMob.Kind.HUNTER_GUNNER);
-			case MARINE, LIEUTENANT -> ModEntities.MARINE;
+			case MARINE -> ModEntities.MARINE;
+			case LIEUTENANT -> ModEntities.MARINE_LIEUTENANT;   // vrai lieutenant (MarineOfficerEntity : skin, sabre, oeuf)
 			case MARINE_GUNNER -> ModEntities.MARINE_GUNNER;
 			// noyé dans l'eau, pirate naufragé au sec
 			case DROWNED -> level.getFluidState(pos).is(FluidTags.WATER) ? net.minecraft.world.entity.EntityTypes.DROWNED : Annexes.type(AnnexMob.Kind.PIRATE);
 		};
 		return type.create(level.getLevel(), EntitySpawnReason.STRUCTURE);
-	}
-
-	/** Lieutenant de l'avant-poste : un Marine renforcé, nommé. */
-	private static void lieutenant(Mob mob) {
-		if (!(mob instanceof MarineEntity)) {
-			return;
-		}
-		var hp = mob.getAttribute(Attributes.MAX_HEALTH);
-		if (hp != null) hp.setBaseValue(70.0);
-		var atk = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-		if (atk != null) atk.setBaseValue(6.0);
-		var armor = mob.getAttribute(Attributes.ARMOR);
-		if (armor != null) armor.setBaseValue(7.0);
-		mob.setHealth(mob.getMaxHealth());
-		mob.setCustomName(Component.translatable("annexe.minepiece.lieutenant"));
 	}
 }

@@ -93,7 +93,7 @@ public final class FruitGuide {
 							"Corps de foudre : les coups et flèches sans Haki te traversent",
 							"Défibrillateur : une fois par vie, tu te relèves avec 20 % de PV"),
 					List.of(
-							new Attack("Ta foudre grandit avec la charge : éclair, puis chien, puis dragon de foudre qui fonce sur la cible et explose.", true, null),
+							new Attack("Pendant la charge ta main puis ton bras deviennent foudre : éclair. Charge plus longtemps : tout ton corps devient foudre et un dragon de foudre fonce sur la cible et explose.", true, null),
 							new Attack("Des nuages noirs se forment sur la zone visée et une colonne de foudre géante s'abat, foudroie tout et fore un puits.", false, null),
 							new Attack("Un immense nuage d'orage se forme au-dessus de toi et une pluie d'éclairs frappe toute la zone pendant quelques secondes.", false, null),
 							new Attack("Une sphère d'orage géante grossit au-dessus de toi ; relâche pour la lancer : énorme explosion de foudre et cratère.", true, null)),
@@ -259,6 +259,17 @@ public final class FruitGuide {
 							new Attack("Hybride : rafale de 10 coups de doigt. Léopard : bond sur la proie, puis 7 coups de griffes et de crocs.", false, "Hybride et léopard"),
 							new Attack("Ta queue saisit l'ennemi le plus proche devant toi et le soulève, puis une onde le traverse et frappe ceux derrière.", false, "Hybride et léopard")),
 					List.of(), "B : humain -> hybride -> léopard -> humain");
+			case OPE_OPE_NO_MI -> new Entry("Paramécia", "Trafalgar Law",
+					List.of(
+							"ROOM (B) : dôme bleu de 10 à 30 blocs (maintiens B), 40 s",
+							"Techniques seulement si toi et ta cible êtes dans la ROOM",
+							"Recharge de la ROOM : 20 s après sa fermeture"),
+					List.of(
+							new Attack("Tu échanges ta place avec la créature visée dans la ROOM ; visant un bloc, tu t'y téléportes ; accroupi, le bloc prend ta place.", false, "Dans la ROOM"),
+							new Attack("La cible, ou les blocs autour du point visé, s'élèvent puis suivent ton regard ; relâche pour les lancer : ils frappent ce qu'ils touchent.", true, "Dans la ROOM"),
+							new Attack("Tes paumes libèrent une décharge de défibrillateur à bout portant : gros dégâts, recul, cible étourdie, arcs sur ses voisins.", false, "Dans la ROOM"),
+							new Attack("Une courte lame d'énergie verte se forme dans ta main et transperce la cible : dégâts internes qui ignorent l'armure, puis saignement.", false, "Dans la ROOM")),
+					List.of(), "B : ouvrir / fermer la ROOM (maintenir : l'agrandir)");
 		};
 	}
 

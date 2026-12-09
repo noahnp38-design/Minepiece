@@ -1,0 +1,49 @@
+{
+ "comment": "GÉNÉRÉ par tools/blender/dials/make_dials.py (px du modèle d'objet, 0..16, y vers le haut, avant = -z)",
+ "id": "tone",
+ "quads": 527,
+ "size": [
+  5.5,
+  7.0,
+  9.75
+ ],
+ "sockets": {
+  "emission_point": [
+   8.0,
+   7.593,
+   6.174
+  ],
+  "particle_socket": [
+   8.0,
+   7.963,
+   5.033
+  ],
+  "activation_point": [
+   8.595,
+   6.809,
+   9.764
+  ],
+  "energy_core": [
+   8.0,
+   6.158,
+   11.279
+  ],
+  "grip_socket": [
+   8.0,
+   7.44,
+   11.12
+  ],
+  "root": [
+   8.0,
+   8.0,
+   8.0
+  ]
+ },
+ "directions": {
+  "emission_point": [
+   -0.0,
+   0.3084,
+   -0.9512
+  ]
+ }
+}

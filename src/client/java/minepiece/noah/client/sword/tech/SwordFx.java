@@ -22,6 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
@@ -37,13 +38,15 @@ import org.joml.Vector3f;
  *  tornado  tornade tranchante : r0, r1, height, spin, life, follow
  *  spirit   silhouette d'animal : animal, size, life, drift
  *  dragon   dragon spectral : path (spiral / forward), radius, height, size, life
- *  sparks / embers / flames / dust / debris : count, radius, speed
+ *  sparks / embers / flames / dust / debris : count, radius, speed (debris : size, taille des éclats, 1 par défaut)
  *  fissure  sol fendu : length, width, grow, life, glow
  *  bolts    éclairs de Haki (noirs et rouges) : count, length
  *  flash    éclat lumineux ; impact_frame : image d'impact à l'écran ; shake : secousse de la caméra
- *  trail    traînée des VRAIES lames (fenêtre from..to, sword, length, width) ; afterimage : images fantômes du corps ;
+ *  trail    traînée des VRAIES lames (fenêtre from..to, sword, length, width, texture : chemin sous textures/fx/sword) ;
+ *           afterimage : images fantômes du corps ;
  *  dash     lignes de vent pendant une course ; blade : aspect des lames d'air du tir "shot" (style, spirit)
  * </pre>
+ * Effets propres au Sanzen Sekai : entrées "sz_..." (FxSanzen).
  * Positions "at" : feet, chest, eye, blade (pointe du sabre "sword"), ground. Condition "haki" : armament, king, any,
  * none. Teinte "style" : wind, steel, fire, blue_fire, haki, king, dust, dark, gold (le Haki de l'armement noircit le vent).
  */
@@ -299,7 +302,7 @@ public final class SwordFx {
 			case "dust" -> FxParticles.dust(level, ground(level, b.at(fwd, side, 0)), num(o, "radius", 1.5F), (int) num(o, "count", 10),
 					num(o, "speed", 0.12F), r);
 			case "debris" -> FxParticles.debris(level, ground(level, b.at(fwd, side, 0)), num(o, "radius", 1.2F), (int) num(o, "count", 8),
-					num(o, "speed", 0.15F), r);
+					num(o, "speed", 0.15F), num(o, "size", 1.0F), r);
 			case "fissure" -> {
 				FxEffects.Basis t = b.turned(num(o, "yaw", 0) + rep * num(o, "yaw_step", 0));
 				Vec3 start = ground(level, t.at(fwd == 0 ? 0.8F : fwd, side, 0));
@@ -324,7 +327,9 @@ public final class SwordFx {
 				}
 			}
 			case "shake" -> shake(mc, e.position(), num(o, "strength", 1.5F), (int) num(o, "ticks", 6), num(o, "radius", 20));
-			default -> {}
+			default -> {
+				if (type.startsWith("sz_")) FxSanzen.fire(level, e, a, o, type, rep, now, r);
+			}
 		}
 	}
 
@@ -441,21 +446,24 @@ public final class SwordFx {
 				FxStyle st = FxStyle.of(str(o, "style", "wind"), tl.a.flags());
 				float wmul = num(o, "width", 1.0F);
 				int sw = (int) num(o, "sword", -1);
+				String tx = str(o, "texture", null);
+				net.minecraft.resources.Identifier tex = tx == null ? FxDraw.TRAIL : FxDraw.tex(tx);
 				for (int k = 0; k < 3; k++) {
 					if ((sw >= 0 && k != sw) || trails[k] == null) continue;
-					drawTrail(d, trails[k], tl.a.start() + from, tl.a.start() + to, len, st, wmul);
+					drawTrail(d, trails[k], tl.a.start() + from, tl.a.start() + to, len, st, wmul, tex);
 				}
 			}
 		}
 	}
 
-	private static void drawTrail(FxDraw d, Trail t, double start, double end, float len, FxStyle st, float wmul) {
+	private static void drawTrail(FxDraw d, Trail t, double start, double end, float len, FxStyle st, float wmul, net.minecraft.resources.Identifier tex) {
 		List<double[]> pts = new ArrayList<>();
 		for (double[] q : t.samples) {
 			if (q[0] < start - 0.01 || q[0] > end + 0.5 || d.now - q[0] > len) continue;
 			pts.add(q);
 		}
 		if (pts.size() < 2) return;
+		pts = dense(pts, 0.14F);
 		int n = pts.size();
 		List<Vector3f> base = new ArrayList<>(n), tip = new ArrayList<>(n);
 		float[] alpha = new float[n];
@@ -469,7 +477,7 @@ public final class SwordFx {
 		}
 		float[] fr = FxDraw.frame((int) (d.now * 2));
 		int glow = st.glow, core = st.dark() ? st.glow : st.core;
-		d.add(FxDraw.TRAIL, (pose, vc) -> {
+		d.add(tex, (pose, vc) -> {
 			for (int i = 0; i < n - 1; i++) {
 				float u0 = i / (float) (n - 1), u1 = (i + 1) / (float) (n - 1);
 				int c0 = FxDraw.argb(alpha[i] * 0.85F, glow), c1 = FxDraw.argb(alpha[i + 1] * 0.85F, glow);
@@ -483,6 +491,54 @@ public final class SwordFx {
 			col[i] = FxDraw.argb(alpha[i], core);
 		}
 		d.add(FxDraw.GLOW, (pose, vc) -> FxDraw.polyline(vc, pose, tip, w, col, 0.5F, 0.5F, 0, 1));
+	}
+
+	/**
+	 * Échantillons resserrés (ordre chronologique) : entre deux images notées, la garde suit une Catmull-Rom et la lame
+	 * tourne d'un arc (slerp de sa direction, longueur interpolée), par pas d'au plus {@code stepRad}. Sans cela une
+	 * lame qui tourne vite entre deux images laisse une corde droite au lieu d'un arc.
+	 */
+	static List<double[]> dense(List<double[]> pts, float stepRad) {
+		int n = pts.size();
+		if (n < 2) return pts;
+		List<double[]> out = new ArrayList<>(n * 4);
+		for (int i = 0; i < n - 1; i++) {
+			double[] p0 = pts.get(Math.max(0, i - 1)), a = pts.get(i), b = pts.get(i + 1), p3 = pts.get(Math.min(n - 1, i + 2));
+			Vector3f da = bladeDir(a), db = bladeDir(b);
+			float la = da.length(), lb = db.length();
+			if (la < 1e-4F || lb < 1e-4F) {
+				out.add(a);
+				continue;
+			}
+			da.div(la);
+			db.div(lb);
+			float ang = da.angle(db);
+			int m = Math.min(16, Math.max(1, (int) Math.ceil(ang / stepRad)));
+			Quaternionf full = new Quaternionf().rotationTo(da, db);
+			out.add(a);
+			for (int j = 1; j < m; j++) {
+				float s = j / (float) m;
+				double[] q = new double[a.length];
+				q[0] = a[0] + (b[0] - a[0]) * s;
+				for (int c = 1; c <= 3; c++) q[c] = catmull(p0[c], a[c], b[c], p3[c], s);
+				Vector3f dir = new Quaternionf().slerp(full, s).transform(new Vector3f(da)).mul(la + (lb - la) * s);
+				q[4] = q[1] + dir.x;
+				q[5] = q[2] + dir.y;
+				q[6] = q[3] + dir.z;
+				out.add(q);
+			}
+		}
+		out.add(pts.get(n - 1));
+		return out;
+	}
+
+	private static Vector3f bladeDir(double[] q) {
+		return new Vector3f((float) (q[4] - q[1]), (float) (q[5] - q[2]), (float) (q[6] - q[3]));
+	}
+
+	private static double catmull(double p0, double p1, double p2, double p3, double s) {
+		double s2 = s * s, s3 = s2 * s;
+		return 0.5 * (2 * p1 + (p2 - p0) * s + (2 * p0 - 5 * p1 + 4 * p2 - p3) * s2 + (3 * p1 - p0 - 3 * p2 + p3) * s3);
 	}
 
 	// ------------------------------------------------------------------ images fantômes
@@ -518,6 +574,7 @@ public final class SwordFx {
 		FxBlades.draw(d);
 		FxParticles.draw(d);
 		drawTrails(d);
+		FxSanzen.draw(d, TIMELINES.values(), TRAILS);
 		d.flush(ctx.submitNodeCollector(), ctx.poseStack());
 	}
 

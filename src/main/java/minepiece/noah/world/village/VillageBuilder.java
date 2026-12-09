@@ -110,6 +110,8 @@ final class VillageBuilder {
 		int index;
 		/** Maison aménagée en forge (Tetsu, le forgeron). */
 		boolean smithy;
+		/** Maison aménagée en dojo (Kenji, le maître d'armes). */
+		boolean dojo;
 
 		Plot(Kind kind, int w, int d, int wallH, int split, int apron) {
 			this.kind = kind;
@@ -218,7 +220,7 @@ final class VillageBuilder {
 	SpawnVillage.Layout layout() {
 		List<SpawnVillage.PlotInfo> infos = new ArrayList<>();
 		for (Plot p : plots) {
-			infos.add(new SpawnVillage.PlotInfo(p.smithy ? "SMITHY" : p.kind.name(), p.ax, p.az, p.y0, p.w, p.d, p.rot, p.facing));
+			infos.add(new SpawnVillage.PlotInfo(p.smithy ? "SMITHY" : p.dojo ? "DOJO" : p.kind.name(), p.ax, p.az, p.y0, p.w, p.d, p.rot, p.facing));
 		}
 		BlockPos landing = null;
 		BlockPos end = null;
@@ -252,6 +254,7 @@ final class VillageBuilder {
 		}
 		siting = false;
 		pickSmithy();
+		pickDojo();
 		groundCache.clear();
 		computeBox();
 		clearTrees();
@@ -265,6 +268,8 @@ final class VillageBuilder {
 				case HOUSE -> {
 					if (p.smithy) {
 						smithy(p);
+					} else if (p.dojo) {
+						dojo(p);
 					} else {
 						house(p);
 					}
@@ -307,6 +312,19 @@ final class VillageBuilder {
 		}
 		if (best != null) {
 			best.smithy = true;
+		}
+	}
+
+	/** La maison suivante la plus proche de la place devient le dojo de Kenji (le maître d'armes qui enseigne l'Épéiste). */
+	private void pickDojo() {
+		Plot best = null;
+		for (Plot p : plots) {
+			if (p.kind == Kind.HOUSE && !p.smithy && (best == null || plazaDist(p.ax, p.az) < plazaDist(best.ax, best.az))) {
+				best = p;
+			}
+		}
+		if (best != null) {
+			best.dojo = true;
 		}
 	}
 
@@ -1491,6 +1509,71 @@ final class VillageBuilder {
 			mob.setPersistenceRequired();
 		}
 		level.addFreshEntity(tetsu);
+	}
+
+	/**
+	 * Dojo de Kenji : la maison 9 x 7 aménagée en salle d'entraînement au sabre.
+	 * - sol : tatamis (mosaïque de bambou) bordés de chêne noir ;
+	 * - fond : Kenji debout au milieu, face à la porte, sous une bannière rouge ; de part et d'autre, deux râteliers
+	 *   (étagères) de sabres de bambou et des bougies (aucune vraie arme à prendre : le sabre s'achète chez Tetsu) ;
+	 * - côtés : deux mannequins de paille (botte de foin sur un poteau) ; bambous en pot dans les coins ;
+	 * - dehors : enseigne « Dojo de Kenji », une seule fenêtre en façade, lanterne sous l'avant-toit.
+	 */
+	private void dojo(Plot p) {
+		shell(p);
+		for (int lx = 1; lx < p.w - 1; lx++) {
+			for (int lz = 1; lz < p.d - 1; lz++) {
+				boolean edge = lx == 1 || lx == p.w - 2 || lz == 1 || lz == p.d - 2;
+				put(p, lx, 0, lz, (edge ? Blocks.DARK_OAK_PLANKS : Blocks.BAMBOO_MOSAIC).defaultBlockState());
+			}
+		}
+		door(p, 4, DoorHingeSide.LEFT);
+		window(p, FRONT, 1, 2, 2);
+		window(p, LEFT, 3, 1, 2);
+		window(p, RIGHT, 3, 1, 2);
+		planters(p, FRONT, 1, 2);
+		put(p, 4, 3, -1, hangingLantern());
+		sign(p, 6, 3, Component.translatableWithFallback("story.minepiece.sign.dojo.1", "Dojo"),
+				Component.translatableWithFallback("story.minepiece.sign.dojo.2", "de Kenji"));
+		woodpile(p, 1);
+		// fond : bannière derrière le maître, râteliers de sabres de bambou, bougies sur des tablettes
+		put(p, 4, 3, 5, Blocks.WALL_BANNER.pick(DyeColor.RED).defaultBlockState().setValue(WallBannerBlock.FACING, Direction.NORTH));
+		table(p, 2, 1, 5);
+		put(p, 2, 2, 5, candle());
+		table(p, 6, 1, 5);
+		put(p, 6, 2, 5, candle());
+		shelf(p, 3, 2, 5, Direction.NORTH, new ItemStack(Items.BAMBOO), new ItemStack(Items.STICK), new ItemStack(Items.BAMBOO));
+		shelf(p, 5, 2, 5, Direction.NORTH, new ItemStack(Items.BAMBOO), new ItemStack(Items.STICK), new ItemStack(Items.BAMBOO));
+		put(p, 1, 1, 5, Blocks.POTTED_BAMBOO.defaultBlockState());
+		put(p, 7, 1, 5, Blocks.POTTED_BAMBOO.defaultBlockState());
+		// côtés : mannequins de paille
+		put(p, 1, 1, 2, fence());
+		put(p, 1, 2, 2, Blocks.HAY_BLOCK.defaultBlockState());
+		put(p, 7, 1, 2, fence());
+		put(p, 7, 2, 2, Blocks.HAY_BLOCK.defaultBlockState());
+		// entrée : paillasson, bambous en pot ; lanterne à la poutre
+		put(p, 4, 1, 1, Blocks.CARPET.brown().defaultBlockState());
+		put(p, 1, 1, 1, Blocks.POTTED_BAMBOO.defaultBlockState());
+		put(p, 7, 1, 1, barrel(Direction.UP));
+		put(p, 4, 3, 2, hangingLantern());
+		maitreArmes(p);
+	}
+
+	/** Kenji au fond de son dojo, face à la porte. */
+	private void maitreArmes(Plot p) {
+		Entity kenji = StoryNpcs.MAITRE_ARMES_TYPE.create(level, EntitySpawnReason.STRUCTURE);
+		if (kenji == null) {
+			return;
+		}
+		BlockPos pos = at(p, 4, 1, 4);
+		float yaw = p.rot.rotate(Direction.NORTH).toYRot();
+		kenji.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0F);
+		if (kenji instanceof Mob mob) {
+			mob.setYHeadRot(yaw);
+			mob.setYBodyRot(yaw);
+			mob.setPersistenceRequired();
+		}
+		level.addFreshEntity(kenji);
 	}
 
 	/**

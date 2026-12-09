@@ -91,6 +91,9 @@ public final class ModNetworking {
 				if (payload.pressed()) {
 					FruitAbilities.use(context.player(), 3);
 				}
+			} else if (slot == GiraffeAbilities.SLOT_HUMAN && heldFruit == DevilFruit.OPE_OPE_NO_MI) {
+				// Ope Ope no Mi : B = ROOM (appui : ouvrir / fermer ; maintenue : le dôme grandit ; relâchée : taille fixée)
+				minepiece.noah.ability.ope.OpeAbilities.roomKey(context.player(), payload.pressed());
 			} else if (slot == GiraffeAbilities.SLOT_HUMAN) {
 				// B = forme suivante des Zoan (humain -> hybride -> bête -> humain). Sans Zoan : un ancien état de girafe est nettoyé.
 				if (payload.pressed()) {
@@ -153,10 +156,10 @@ public final class ModNetworking {
 	}
 
 	/**
-	 * Le style de combat n'est plus choisi dans le menu de création (il est géré ailleurs) ; le profil en exige un,
-	 * on enregistre donc cette valeur par défaut.
+	 * Le style de combat n'est plus choisi dans le menu de création : un nouveau personnage n'en a aucun. Il en apprend un
+	 * en jeu (parchemin, Zeff...), et un seul à la fois (minepiece.noah.style.CombatStyles).
 	 */
-	public static final CombatStyle DEFAULT_COMBAT_STYLE = CombatStyle.SWORDSMAN;
+	public static final CombatStyle DEFAULT_COMBAT_STYLE = CombatStyle.NONE;
 
 	/** Factions proposées dans le menu de création. Chasseur de primes et Civil n'y sont pas (systèmes conservés ailleurs). */
 	public static boolean isStartingFaction(Faction faction) {

@@ -26,6 +26,7 @@ public class MinePieceClient implements ClientModInitializer {
 				minepiece.noah.client.render.MarineRenderer::new);
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MARINE_GUNNER,
 				minepiece.noah.client.render.MarineGunnerRenderer::new);
+		minepiece.noah.client.render.MarineOfficerRenderer.register();   // lieutenant, commandant, capitaine de la Marine
 		minepiece.noah.client.annexe.AnnexMobRenderer.register();   // gardiens des structures secondaires
 		minepiece.noah.client.render.MorganModels.register();
 		minepiece.noah.client.render.KuroModels.register();
@@ -53,6 +54,7 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.bara.BaraClientFx.init();
 		minepiece.noah.client.gura.GuraClient.init();
 		minepiece.noah.client.mera.MeraClient.init();
+		minepiece.noah.client.goro.GoroClient.init();   // Goro Goro no Mi : le corps devient foudre pendant le Sango
 		minepiece.noah.client.magu.MaguClient.init();
 		minepiece.noah.client.ComfortConfig.init();   // options de confort (/confort) : cinématiques, flashs, secousses
 		minepiece.noah.client.cinematic.CinematicCamera.init();   // caméra cinématique des attaques ultimes
@@ -70,6 +72,7 @@ public class MinePieceClient implements ClientModInitializer {
 		minepiece.noah.client.supa.SupaClient.init();
 		minepiece.noah.client.phoenix.PhoenixClient.init();
 		minepiece.noah.client.neko.NekoClient.init();   // Neko Neko no Mi, modèle Léopard : forme hybride (modèle Blockbench animé)
+		minepiece.noah.client.ope.OpeClient.init();   // Ope Ope no Mi : dôme de la ROOM et effets des techniques
 		net.minecraft.client.renderer.entity.EntityRenderers.register(minepiece.noah.entity.ModEntities.MORGAN,
 				minepiece.noah.client.render.MorganRenderer::new);
 		// Particules du Hie Hie no Mi : textures du mod, comportements vanilla (flocon, étincelle, nuage).

@@ -1,0 +1,182 @@
+{
+ "shell_open": {
+  "subtitle": "subtitles.minepiece_dials.shell_open",
+  "sounds": [
+   "minepiece_dials:dial/shell_open"
+  ]
+ },
+ "empty": {
+  "subtitle": "subtitles.minepiece_dials.empty",
+  "sounds": [
+   "minepiece_dials:dial/empty"
+  ]
+ },
+ "absorb": {
+  "subtitle": "subtitles.minepiece_dials.absorb",
+  "sounds": [
+   "minepiece_dials:dial/absorb"
+  ]
+ },
+ "charge": {
+  "subtitle": "subtitles.minepiece_dials.charge",
+  "sounds": [
+   "minepiece_dials:dial/charge"
+  ]
+ },
+ "shell_break": {
+  "subtitle": "subtitles.minepiece_dials.shell_break",
+  "sounds": [
+   "minepiece_dials:dial/shell_break"
+  ]
+ },
+ "impact_prep": {
+  "subtitle": "subtitles.minepiece_dials.impact_prep",
+  "sounds": [
+   "minepiece_dials:dial/impact_prep"
+  ]
+ },
+ "impact_release": {
+  "subtitle": "subtitles.minepiece_dials.impact_release",
+  "sounds": [
+   "minepiece_dials:dial/impact_release"
+  ]
+ },
+ "reject_charge": {
+  "subtitle": "subtitles.minepiece_dials.reject_charge",
+  "sounds": [
+   "minepiece_dials:dial/reject_charge"
+  ]
+ },
+ "reject_release": {
+  "subtitle": "subtitles.minepiece_dials.reject_release",
+  "sounds": [
+   "minepiece_dials:dial/reject_release"
+  ]
+ },
+ "reject_recoil": {
+  "subtitle": "subtitles.minepiece_dials.reject_recoil",
+  "sounds": [
+   "minepiece_dials:dial/reject_recoil"
+  ]
+ },
+ "axe_slash": {
+  "subtitle": "subtitles.minepiece_dials.axe_slash",
+  "sounds": [
+   "minepiece_dials:dial/axe_slash"
+  ]
+ },
+ "axe_hit": {
+  "subtitle": "subtitles.minepiece_dials.axe_hit",
+  "sounds": [
+   "minepiece_dials:dial/axe_hit"
+  ]
+ },
+ "flame_start": {
+  "subtitle": "subtitles.minepiece_dials.flame_start",
+  "sounds": [
+   "minepiece_dials:dial/flame_start"
+  ]
+ },
+ "flame_loop": {
+  "subtitle": "subtitles.minepiece_dials.flame_loop",
+  "sounds": [
+   "minepiece_dials:dial/flame_loop"
+  ]
+ },
+ "flame_end": {
+  "subtitle": "subtitles.minepiece_dials.flame_end",
+  "sounds": [
+   "minepiece_dials:dial/flame_end"
+  ]
+ },
+ "flame_absorb": {
+  "subtitle": "subtitles.minepiece_dials.flame_absorb",
+  "sounds": [
+   "minepiece_dials:dial/flame_absorb"
+  ]
+ },
+ "flash_charge": {
+  "subtitle": "subtitles.minepiece_dials.flash_charge",
+  "sounds": [
+   "minepiece_dials:dial/flash_charge"
+  ]
+ },
+ "flash": {
+  "subtitle": "subtitles.minepiece_dials.flash",
+  "sounds": [
+   "minepiece_dials:dial/flash"
+  ]
+ },
+ "breath_gust": {
+  "subtitle": "subtitles.minepiece_dials.breath_gust",
+  "sounds": [
+   "minepiece_dials:dial/breath_gust"
+  ]
+ },
+ "breath_propel": {
+  "subtitle": "subtitles.minepiece_dials.breath_propel",
+  "sounds": [
+   "minepiece_dials:dial/breath_propel"
+  ]
+ },
+ "jet_dash": {
+  "subtitle": "subtitles.minepiece_dials.jet_dash",
+  "sounds": [
+   "minepiece_dials:dial/jet_dash"
+  ]
+ },
+ "milky_release": {
+  "subtitle": "subtitles.minepiece_dials.milky_release",
+  "sounds": [
+   "minepiece_dials:dial/milky_release"
+  ]
+ },
+ "cloud_vanish": {
+  "subtitle": "subtitles.minepiece_dials.cloud_vanish",
+  "sounds": [
+   "minepiece_dials:dial/cloud_vanish"
+  ]
+ },
+ "heat_cook": {
+  "subtitle": "subtitles.minepiece_dials.heat_cook",
+  "sounds": [
+   "minepiece_dials:dial/heat_cook"
+  ]
+ },
+ "heat_aura": {
+  "subtitle": "subtitles.minepiece_dials.heat_aura",
+  "sounds": [
+   "minepiece_dials:dial/heat_aura"
+  ]
+ },
+ "lamp_on": {
+  "subtitle": "subtitles.minepiece_dials.lamp_on",
+  "sounds": [
+   "minepiece_dials:dial/lamp_on"
+  ]
+ },
+ "lamp_off": {
+  "subtitle": "subtitles.minepiece_dials.lamp_off",
+  "sounds": [
+   "minepiece_dials:dial/lamp_off"
+  ]
+ },
+ "tone_record": {
+  "subtitle": "subtitles.minepiece_dials.tone_record",
+  "sounds": [
+   "minepiece_dials:dial/tone_record"
+  ]
+ },
+ "tone_stop": {
+  "subtitle": "subtitles.minepiece_dials.tone_stop",
+  "sounds": [
+   "minepiece_dials:dial/tone_stop"
+  ]
+ },
+ "vision_capture": {
+  "subtitle": "subtitles.minepiece_dials.vision_capture",
+  "sounds": [
+   "minepiece_dials:dial/vision_capture"
+  ]
+ }
+}

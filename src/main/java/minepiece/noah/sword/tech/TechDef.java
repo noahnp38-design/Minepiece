@@ -37,7 +37,10 @@ public record TechDef(String id, String name, SwordStyle style, int swords, int 
 	}
 
 	public enum MoveType {
-		/** Fonce de distance blocs à l'horizontale (direction du regard) en ticks ticks. */
+		/**
+		 * Fonce de distance blocs à l'horizontale (direction du regard) en ticks ticks ; avec un profil (avance cumulée de 0
+		 * à 1 à chaque tick de la technique, exportée de Blender), la vitesse suit ce profil.
+		 */
 		DASH,
 		/** Saut : vitesse forward vers l'avant, up vers le haut. */
 		LEAP,
@@ -51,7 +54,15 @@ public record TechDef(String id, String name, SwordStyle style, int swords, int 
 		HOVER
 	}
 
-	public record Move(int tick, MoveType type, float distance, int ticks, float forward, float up) {}
+	/** profile : null, ou avance cumulée (0 → 1) indexée par tick de la technique (DASH : root motion de Blender). */
+	public record Move(int tick, MoveType type, float distance, int ticks, float forward, float up, float[] profile) {
+		/** Part de distance à parcourir pendant le tick t (profil), ou 1/ticks à vitesse constante. */
+		public float step(int t) {
+			if (this.profile == null || this.profile.length == 0) return 1.0F / Math.max(1, this.ticks);
+			int n = this.profile.length - 1;
+			return this.profile[Math.max(0, Math.min(n, t + 1))] - this.profile[Math.max(0, Math.min(n, t))];
+		}
+	}
 
 	public enum Shape {
 		/** Capsule le long du trajet du dernier DASH / CHARGE (de son départ à l'arrivée), rayon width. */
@@ -110,7 +121,8 @@ public record TechDef(String id, String name, SwordStyle style, int swords, int 
 		for (JsonElement e : arr(o, "moves")) {
 			JsonObject m = e.getAsJsonObject();
 			moves.add(new Move(i(m, "tick", 0), MoveType.valueOf(str(m, "type", "dash").toUpperCase(Locale.ROOT)),
-					f(m, "distance", 0), i(m, "ticks", 1), f(m, "forward", 0), f(m, "up", 0)));
+					f(m, "distance", 0), i(m, "ticks", 1), f(m, "forward", 0), f(m, "up", 0),
+					m.has("profile") ? SwordTechs.profile(str(m, "profile", "")) : null));
 		}
 		List<Hit> hits = new ArrayList<>();
 		for (JsonElement e : arr(o, "hits")) {

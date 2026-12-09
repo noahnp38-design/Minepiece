@@ -2386,6 +2386,10 @@ public class MakeSwordModels {
 		SWORDS.put("gryphon", new String[] {"Gryphon_ShookPiece.bbmodel", "Gryphon - Shanks | ShookPiece"});
 		SWORDS.put("mogura", new String[] {"Mogura_ShookPiece.bbmodel", "Mogura - Charlotte Katakuri | ShookPiece"});
 		SWORDS.put("cloud_sword", new String[] {"Cloud_Sword_ShookPiece.bbmodel", "Cloud Sword (Eisen Whip) - Ohm | ShookPiece"});
+		// épées des officiers de la Marine : tools/MakeMarineOfficerSwords.java
+		SWORDS.put("sabre_lieutenant", new String[] {"Sabre_Lieutenant_ShookPiece.bbmodel", "Sabre de lieutenant de la Marine | ShookPiece"});
+		SWORDS.put("rapiere_commandant", new String[] {"Rapiere_Commandant_ShookPiece.bbmodel", "Rapière de commandant de la Marine | ShookPiece"});
+		SWORDS.put("sabre_capitaine", new String[] {"Sabre_Capitaine_ShookPiece.bbmodel", "Sabre de capitaine de la Marine | ShookPiece"});
 	}
 
 	/** Chemin du .bbmodel d'une arme de cet outil (null si l'arme n'en vient pas) ; lu par MakeWeaponItem et MakeBusoSwords. */

@@ -1,0 +1,12 @@
+{
+  "_comment": "Officiers de la Marine (MarineOfficerEntity) : grades, oeufs et épées. Espace de noms à part : les fichiers de langue partagés ne sont pas touchés.",
+  "entity.minepiece.lieutenant_marine": "Lieutenant de la Marine",
+  "entity.minepiece.commandant_marine": "Commandant de la Marine",
+  "entity.minepiece.capitaine_marine": "Capitaine de la Marine",
+  "item.minepiece.lieutenant_marine_spawn_egg": "Oeuf d'apparition de lieutenant de la Marine",
+  "item.minepiece.commandant_marine_spawn_egg": "Oeuf d'apparition de commandant de la Marine",
+  "item.minepiece.capitaine_marine_spawn_egg": "Oeuf d'apparition de capitaine de la Marine",
+  "item.minepiece.sabre_lieutenant": "Sabre de lieutenant",
+  "item.minepiece.rapiere_commandant": "Rapière de commandant",
+  "item.minepiece.sabre_capitaine": "Sabre de capitaine"
+}

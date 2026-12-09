@@ -273,9 +273,9 @@ public class MarineShipVisualTest implements FabricClientGameTest {
 		List<MarineEntity> marines = level.getEntitiesOfClass(MarineEntity.class, new AABB(origin).inflate(40, 30, 40));
 		int named = 0, gunners = 0;
 		for (MarineEntity m : marines) {
-			if (m.hasCustomName()) {
+			if (m instanceof minepiece.noah.entity.MarineOfficerEntity officer) {   // gradés : commandants et capitaine
 				named++;
-				System.out.println("[MARINE-SHIP] " + what + " : " + m.getCustomName().getString() + " (" + (int) m.getMaxHealth() + " PV) en "
+				System.out.println("[MARINE-SHIP] " + what + " : " + officer.getName().getString() + " (" + (int) m.getMaxHealth() + " PV) en "
 						+ m.blockPosition());
 			}
 			if (m.getType() == minepiece.noah.entity.ModEntities.MARINE_GUNNER) gunners++;

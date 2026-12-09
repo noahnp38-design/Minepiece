@@ -189,18 +189,22 @@ HEAD = [  # image, (x, y, z) absolus (s'ajoutent au regard dans le jeu) ; y : la
 ]
 
 # mains (point tenu, repère du torse ; portée du bras du jeu : 10,4 px depuis l'épaule P(0, ±5, -2)) et pôles des coudes.
-# Main droite plus en avant que la gauche (2,8 px dans la garde croisée) : les lames se croisent sans se toucher,
-# la lame gauche passe derrière la main droite.
+# Moulinet : mains à la même profondeur (les lames inclinées vers l'avant passent devant l'autre main). Freinage (149) :
+# main gauche plus haute, la lame gauche passe au-dessus de l'avant-bras droit. Garde croisée : main droite 2,8 px
+# devant la gauche, les lames se croisent sans se toucher. Réglages vérifiés par sz_export.collisions (marge 0,3 px).
 A_R, A_L = P(9.6, 4.6, -0.4), P(8.6, -4.6, -0.6)
 HANDS = {
-    "R": [(12, P(4.5, 4.5, -9.5)), (22, P(8.0, 4.6, -3.0)), (30, A_R), (75, P(9.7, 4.6, -0.4)), (104, P(9.7, 4.6, -0.2)),
-          (112, P(9.4, 4.6, 0.6)), (147, P(9.2, 4.6, 1.2)), (152, P(9.8, 3.4, -0.2)), (157, P(9.8, 3.4, -0.4)),
-          (159, P(9.8, 4.6, -0.6)), (161, P(9.6, 6.2, -0.9)), (162, P(9.3, 7.0, -1.0)), (164, P(7.8, 8.4, -1.4)),
-          (167, P(5.0, 9.2, -2.0)), (170, P(3.0, 9.4, -2.4)), (180, P(3.0, 9.5, -2.6)), (194, P(6.0, 6.0, -6.0))],
-    "L": [(12, P(4.5, -4.5, -9.5)), (22, P(7.6, -4.6, -3.2)), (30, A_L), (75, P(8.5, -4.6, -0.6)), (104, P(8.5, -4.6, -0.4)),
-          (112, P(8.4, -4.6, 0.4)), (147, P(8.2, -4.6, 1.0)), (152, P(7.0, -3.4, -0.4)), (157, P(7.0, -3.4, -0.6)),
-          (159, P(7.6, -4.6, -0.8)), (161, P(8.4, -6.2, -1.1)), (162, P(8.6, -7.0, -1.2)), (164, P(7.6, -8.4, -1.6)),
-          (167, P(4.8, -9.2, -2.2)), (170, P(2.8, -9.4, -2.6)), (180, P(2.8, -9.5, -2.8)), (194, P(5.5, -6.0, -6.4))],
+    "R": [(12, P(4.5, 4.5, -9.5)), (22, P(8.0, 4.6, -3.0)), (30, A_R), (75, P(9.4, 4.6, -0.4)), (104, P(9.4, 4.6, -0.2)),
+          (112, P(9.2, 4.6, 0.6)), (146, P(9.2, 4.6, 1.2)), (149, P(9.6, 3.8, -2.0)), (151, P(9.8, 3.5, -1.0)),
+          (152, P(9.8, 3.4, -0.2)),
+          (157, P(9.8, 3.4, -0.4)), (159, P(9.8, 4.6, -0.6)), (161, P(9.6, 6.2, -0.9)), (162, P(9.3, 7.0, -1.0)),
+          (164, P(7.8, 8.4, -1.4)), (167, P(5.0, 9.2, -2.0)), (170, P(3.0, 9.4, -2.4)), (180, P(3.0, 9.5, -2.6)),
+          (194, P(6.0, 6.0, -6.0))],
+    "L": [(12, P(4.5, -4.5, -9.5)), (22, P(7.6, -4.6, -3.2)), (30, A_L), (75, P(9.4, -4.6, -0.4)), (104, P(9.4, -4.6, -0.2)),
+          (112, P(9.2, -4.6, 0.6)), (146, P(9.2, -4.6, 1.0)), (149, P(7.2, -3.8, 1.6)), (152, P(7.0, -3.4, -0.4)),
+          (157, P(7.0, -3.4, -0.6)), (159, P(7.6, -4.6, -0.8)), (161, P(8.4, -6.2, -1.1)), (162, P(8.6, -7.0, -1.2)),
+          (164, P(7.6, -8.4, -1.6)), (167, P(4.8, -9.2, -2.2)), (170, P(2.8, -9.4, -2.6)), (180, P(2.8, -9.5, -2.8)),
+          (194, P(5.5, -6.0, -6.4))],
 }
 ELBOWS = {
     "R": [(0, P(-6, 9, -6)), (22, P(-2, 10, -7)), (30, P(1, 11, -7)), (147, P(1, 11, -7)), (152, P(2, 10, -7)),
@@ -217,13 +221,14 @@ ELBOWS = {
 TILT_IN = math.radians(6)
 TILT_UP = [(30, math.radians(2)), (60, math.radians(10)), (112, math.radians(10)), (122, math.radians(13)),
            (147, math.radians(13))]
-RAKE = math.radians(22)
-RAKE_KEYS = [(0, 0.0), (36, 0.0), (62, RAKE), (144, RAKE), (151, 0.0), (210, 0.0)]
+TILT_UP_SIDE = {"R": 0.0, "L": 0.0}                      # écart de chaque disque (rad), atteint à l'image 60
+RAKE = {"R": math.radians(22), "L": math.radians(22)}
+RAKE_KEYS = [(0, 0.0), (36, 0.0), (62, 1.0), (144, 1.0), (151, 0.0), (210, 0.0)]   # fraction de RAKE
 
 
 def axis_world(side, f):
     """Axe de rotation du sabre (repère du modèle, course retirée : le sol est horizontal). Main gauche : sens opposé."""
-    up = float(interp(TILT_UP, f))
+    up = float(interp(TILT_UP, f)) + TILT_UP_SIDE[side] * min(1.0, max(0.0, (f - 30) / 30.0))
     n = D(math.cos(TILT_IN) * math.cos(up), (-1.0 if side == "R" else 1.0) * math.sin(TILT_IN), math.sin(up))
     return n if side == "R" else -n
 
@@ -234,15 +239,17 @@ BLADE_A = {"R": D(0.12, -0.5, 0.86), "L": D(0.12, 0.5, 0.86)}      # « A » : l
 # sous le sabre de bouche côté gauche. Puis ouverture : diagonale de la main droite (haut-gauche -> devant -> arrière
 # droite), coupe complémentaire de la main gauche en miroir.
 BLADE_COCK = {"R": D(0.05, -0.85, 0.52), "L": D(-0.05, 0.85, 0.52)}
-BLADE_FWD = {"R": D(0.92, 0.38, -0.08), "L": D(0.92, -0.36, -0.16)}       # lames devant à l'impact (162)
+BLADE_FWD = {"R": D(0.88, 0.36, 0.30), "L": D(0.88, -0.34, 0.26)}         # lames devant à l'impact (162) : le corps
+                                                                         # penché (27°) les ramène à l'horizontale
 SWEEP_AFTER = math.radians(118)                                          # de l'impact à la pose finale (170)
 AX_CUT = {s: sg.unit(np.cross(BLADE_COCK[s], BLADE_FWD[s])) for s in ("R", "L")}
-BLADE_MID_RECOVER = {"R": (D(0.75, 0.35, -0.45), D(0.6, -0.1, 0.8)), "L": (D(0.75, -0.35, -0.45), D(0.6, 0.1, 0.8))}
+BLADE_MID_RECOVER = {"R": (D(0.75, 0.55, -0.2), D(0.3, -0.1, 0.95)), "L": (D(0.75, -0.55, -0.2), D(0.3, 0.1, 0.95))}
 STOP, COCK = 152, 157
+LAND_R = 1.7          # angle parcouru par le sabre droit pendant le freinage 147-152 (rad)
 
 # vitesse du moulinet (tours par image) et rayon du petit cercle des mains (px)
 OMEGA = [(30, 0.0), (50, 0.022), (75, 0.055), (100, 0.10), (112, 0.12), (147, 0.13)]
-LAG = [(30, 0.0), (62, math.pi / 2), (158, math.pi / 2)]           # main gauche décalée d'un quart de tour
+LAG = [(30, 0.0), (62, 0.6 * math.pi), (158, 0.6 * math.pi)]       # main gauche décalée (réglé : lames jamais en contact)
 RAD = [(0, 0.0), (30, 0.0), (50, 0.6), (75, 1.0), (100, 1.2), (112, 1.2), (138, 0.8), (147, 0.0), (210, 0.0)]
 
 def spin_curve():
@@ -481,8 +488,8 @@ def solve_wrists(sc, arm, info):
     # rake (main enfant du poignet)
     for side, bone in sides:
         _QPREV.pop(bone + "_hand", None)
-        for f, ang in RAKE_KEYS:
-            key_rot(arm, bone + "_hand", rake_matrix(side, ang), f)
+        for f, fr in RAKE_KEYS:
+            key_rot(arm, bone + "_hand", rake_matrix(side, RAKE[side] * fr), f)
     # 2. moulinet brut (sans correction de phase)
     frames = list(range(36, 145, 6)) + [147]
     land = {}
@@ -496,7 +503,7 @@ def solve_wrists(sc, arm, info):
         raw = {f: x30 + spin_th(f) - lag(f) for f in frames}
         w = {f: spin_w(f) - dlag(f) for f in frames}
         res[side].update(raw=raw, w=w)
-        land[side] = w[147] * (STOP - 147) / 2.0          # freinage régulier jusqu'à l'arrêt
+        land[side] = LAND_R + lag(147)                     # la gauche rattrape son quart de tour en freinant
     _key_spin(arm, res, frames, {s: 0.0 for s in ("R", "L")}, land)
     # phase des cercles (plan : X et Z locaux du contrôle)
     for side, bone in sides:

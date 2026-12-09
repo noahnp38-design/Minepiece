@@ -75,8 +75,15 @@ public final class GalaxyStyle {
 		return Boolean.TRUE.equals(p.getAttached(LEARNED));
 	}
 
+	/** Style appris : il remplace l'ancien style de combat du joueur (un seul à la fois, CombatStyles ; le fruit reste). */
 	public static void learn(ServerPlayer p) {
-		p.setAttached(LEARNED, true);
+		minepiece.noah.style.CombatStyles.set(p, minepiece.noah.data.CombatStyle.GALAXY);
+	}
+
+	/** Style oublié (un autre le remplace, CombatStyles) : Galaxy Impact en cours arrêté (gravité, caméra rendues). */
+	public static void unlearn(ServerPlayer p) {
+		GalaxyImpact.cancel(p);
+		p.removeAttached(LEARNED);
 	}
 
 	/**

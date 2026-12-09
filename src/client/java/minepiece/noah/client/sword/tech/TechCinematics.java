@@ -1,6 +1,20 @@
 package minepiece.noah.client.sword.tech;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import minepiece.noah.MinePiece;
 
 import minepiece.noah.client.cinematic.CinematicCamera;
 import minepiece.noah.client.cinematic.CinematicKeyframe.Ease;
@@ -35,12 +49,10 @@ import net.minecraft.world.phys.Vec3;
  *   36-51   contre-plongée de face, dos aux cibles
  *   51-57   plan serré de la main droite qui rengaine, glissement vers la gauche
  *   57-61   second claquement : plan large en hauteur, la porte s'ouvre sur la trajectoire
- * Sanzen Sekai (60 ticks, moulinets 10-26, traversée 27-30, coupe 29, éclatement 44)
- *   0-9     trois quarts face
- *   9-26    de face au ras des lames qui tournent, légère orbite, le cadre se resserre
- *   26-32   caméra basse au bout de la trajectoire : il fonce vers elle et s'arrête
- *   32-44   grue en arc devant lui (côté opposé aux cibles), la trajectoire en contrebas derrière lui
- *   44-52   éclatement : plan large en hauteur de toute la trajectoire, les trois entailles géantes
+ * Sanzen Sekai (70 ticks) : caméra posée et animée dans Blender (tools/blender/sanzen_sekai/sz_camera.py, 7 plans),
+ *   exportée image par image (60 i/s) dans sword_tech/camera/sanzen_sekai.json : position et cible relatives aux pieds
+ *   du joueur dans le cap du lancer, fov vertical, roulis. Rejouée telle quelle (3 clés par tick, coupes franches aux
+ *   images de "cuts"), puis fondu vers la vue du joueur sur les 3 derniers ticks.
  * </pre>
  * Puis retour en douceur à la vue du joueur (yeux, ou derrière lui en vue extérieure). Tous les points mobiles suivent
  * le joueur interpolé à l'image ; les plans fixes sont posés depuis le point de départ et le cap du lancer.
@@ -72,7 +84,7 @@ public final class TechCinematics {
 		final boolean firstPerson;
 		final Vec3 o, fwd, right;
 		final double dist;
-		final Function<Float, Vec3> body, eye, hip;
+		final Function<Float, Vec3> body, eye, hip, feet;
 		final CinematicPoint bodyP, eyeP, hipP, chestP, pathMid, pathHigh;
 
 		Ctx(TechClient.Active a, LocalPlayer p, Minecraft mc) {
@@ -89,6 +101,7 @@ public final class TechCinematics {
 			this.body = t -> p.getPosition(frac(t)).add(0, 1.0, 0);
 			this.eye = t -> p.getPosition(frac(t)).add(0, 1.55, 0);
 			this.hip = t -> p.getPosition(frac(t)).add(0, 0.85, 0);
+		this.feet = t -> p.getPosition(frac(t));
 			this.bodyP = this.body::apply;
 			this.eyeP = this.eye::apply;
 			this.hipP = this.hip::apply;
@@ -201,34 +214,76 @@ public final class TechCinematics {
 				.build();
 	}
 
+	/** Fin de la caméra Blender : ensuite fondu vers la vue du joueur jusqu'à la fin de la technique. */
+	private static final float SANZEN_HANDOVER = 67.0F, SANZEN_LEN = 70.0F;
+
 	private static CinematicTimeline sanzenSekai(Ctx c) {
-		float f = c.f, len = 66;
-		double end = c.dist;
-		return CinematicTimeline.builder(len)
-				// mise en garde : trois quarts face
-				.key(0, c.rel(c.body, 2.4, 0.3, 3.0), c.bodyP, f - 4, Ease.LINEAR)
-				.key(9, c.rel(c.body, 2.0, 0.1, 2.6), c.bodyP, f - 8, Ease.IN_OUT)
-				// moulinets : de face, au ras des lames, légère orbite
-				.key(9.1F, c.orbit(18, -1.6F, 2.9, 0.1, 9), c.chestP, f - 10, Ease.LINEAR)
-				.key(26, c.orbit(18, -1.6F, 2.5, 0.0, 9), c.chestP, f - 16, Ease.IN)
-				// traversée : caméra basse au bout de la trajectoire, il fonce vers elle et s'arrête
-				.key(26.1F, c.at(1.8, 0.3, end + 3.0), c.bodyP, f + 8, Ease.LINEAR)
-				.key(32, c.at(2.2, 0.5, end + 3.6), c.bodyP, f + 4, Ease.OUT)
-				// pause : grue en arc autour de lui, la trajectoire en contrebas
-				.key(32.1F, c.orbit(30, 2.0F, 5.0, 2.6, 32), CinematicPoint.mix(c.bodyP, c.pathMid, 0.45), f + 6, Ease.LINEAR)
-				.key(43.9F, c.orbit(30, 2.0F, 5.6, 3.2, 32), CinematicPoint.mix(c.bodyP, c.pathMid, 0.45), f + 8, Ease.IN_OUT)
-				// éclatement : toute la trajectoire, en hauteur, de côté
-				.key(44, c.at(9.5, 5.0, end * 0.55), c.pathMid, f + 20, Ease.LINEAR)
-				.key(52, c.at(10.5, 5.8, end * 0.6), c.pathMid, f + 22, Ease.OUT)
-				.key(57, c.rel(c.body, 2.6, 0.8, 3.4), c.bodyP, f + 4, Ease.IN_OUT)
-				.key(61, c.rel(c.body, 2.4, 0.7, 3.0), c.bodyP, f + 2, Ease.LINEAR)
-				// retour : coupe sur un plan d'épaule, qui glisse vers la vue du joueur
-				.key(61.1F, c.shoulder(2.8), c.lookAhead(), f, Ease.LINEAR)
-				.key(len, c.handOver(), c.lookAhead(), f, Ease.IN_OUT)
+		CamTrack cam = CamTrack.get("sanzen_sekai");
+		if (cam == null) return null;
+		float per = 20.0F / cam.fps;   // ticks par image
+		int last = Math.min(cam.frames.length - 1, Math.round(SANZEN_HANDOVER / per));
+		CinematicTimeline.Builder b = CinematicTimeline.builder(SANZEN_LEN);
+		for (int i = 0; i <= last; i++) {
+			float t = i * per;
+			// coupe franche : la dernière image du plan précédent tient jusqu'à l'instant de la coupe
+			if (i > 0 && cam.cuts.contains(i)) camKey(b, c, cam.frames[i - 1], t - 0.01F);
+			camKey(b, c, cam.frames[i], t);
+		}
+		return b.key(SANZEN_LEN, c.handOver(), c.lookAhead(), c.f, Ease.IN_OUT)
 				.lockControls(true)
 				.hideHud(true)
 				.collisionRadius(0.3)
 				.build();
+	}
+
+	private static void camKey(CinematicTimeline.Builder b, Ctx c, float[] r, float t) {
+		b.key(t, c.rel(c.feet, r[0], r[1], r[2]), c.rel(c.feet, r[3], r[4], r[5]), r[6], r[7], Ease.LINEAR);
+	}
+
+	/**
+	 * Caméra exportée de Blender (assets/minepiece/sword_tech/camera/&lt;id&gt;.json) : une ligne par image (fps images/s),
+	 * [droite, haut, avant, cible droite, cible haut, cible avant, fov vertical, roulis], en blocs depuis les pieds du
+	 * joueur dans le cap du lancer ; cuts : images où commence un nouveau plan.
+	 */
+	private static final class CamTrack {
+		private static final Map<String, Optional<CamTrack>> CACHE = new ConcurrentHashMap<>();
+		final int fps;
+		final Set<Integer> cuts;
+		final float[][] frames;
+
+		private CamTrack(int fps, Set<Integer> cuts, float[][] frames) {
+			this.fps = fps;
+			this.cuts = cuts;
+			this.frames = frames;
+		}
+
+		static CamTrack get(String id) {
+			return CACHE.computeIfAbsent(id, CamTrack::load).orElse(null);
+		}
+
+		private static Optional<CamTrack> load(String id) {
+			String path = "/assets/" + MinePiece.MOD_ID + "/sword_tech/camera/" + id + ".json";
+			try (InputStream in = TechCinematics.class.getResourceAsStream(path)) {
+				if (in == null) {
+					MinePiece.LOGGER.warn("Caméra de technique absente : {}", path);
+					return Optional.empty();
+				}
+				JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+				Set<Integer> cuts = new HashSet<>();
+				if (o.has("cuts")) for (var e : o.getAsJsonArray("cuts")) cuts.add(e.getAsInt());
+				JsonArray rows = o.getAsJsonArray("frames");
+				float[][] frames = new float[rows.size()][8];
+				for (int i = 0; i < rows.size(); i++) {
+					JsonArray r = rows.get(i).getAsJsonArray();
+					for (int k = 0; k < 8 && k < r.size(); k++) frames[i][k] = r.get(k).getAsFloat();
+				}
+				if (frames.length == 0) return Optional.empty();
+				return Optional.of(new CamTrack(o.has("fps") ? o.get("fps").getAsInt() : 60, Set.copyOf(cuts), frames));
+			} catch (Exception e) {
+				MinePiece.LOGGER.error("Caméra de technique illisible : {}", path, e);
+				return Optional.empty();
+			}
+		}
 	}
 
 	private static float frac(float t) {

@@ -29,27 +29,24 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Attaque 1 : Sango (touche MAINTENUE, 3 niveaux, seuils dans config/minepiece-goro.json). Foudre BLEUE.
- * Le bras se transforme en électricité : la foudre part de la MAIN RÉELLE (bras tendu, GoroFx.handForward) et reste
- * reliée au corps par une connexion électrique vivante (GoroFx.Tether) pendant toute l'attaque.
- * - Niveau 1 : décharge continue main -> cible (zigzags et ramifications qui bougent, suit la cible), puis explosion
- *   électrique sur la cible ; la connexion disparaît.
- * - Niveau 2 : une masse électrique sort de la main et prend la forme du chien de foudre 3D (fx/goro_dog) ; il bondit sur
- *   la cible, toujours relié à la main par une chaîne d'éclairs qui le suit, puis explose.
- * - Niveau 3 : la tête du dragon se forme devant la main, le dragon articulé (tête + 9 segments + queue) sort du bras et
- *   ondule jusqu'à la cible, alimenté par un énorme flux électrique main -> queue ; énorme explosion.
- * Jauge de charge (barre d'action), arcs sur le bras / l'épaule / le torse, particules de charge aspirées vers la main,
- * sons et pose du bras tendu (gardée tant que la foudre est reliée au bras).
+ * Attaque 1 : Sango (touche MAINTENUE, 2 paliers, seuil du dragon dans config/minepiece-goro.json). Foudre BLEUE.
+ * Pendant la charge le corps devient électricité (pose GoroPose, dessin côté client : GoroBodyLayer) : la main puis tout
+ * le bras deviennent foudre ; au palier du dragon, la foudre gagne tout le corps. La foudre part de la MAIN RÉELLE (bras
+ * tendu, GoroFx.handForward) et reste reliée au corps par une connexion électrique vivante (GoroFx.Tether).
+ * - Palier 1, Éclair : décharge continue main -> cible (zigzags et ramifications qui bougent, suit la cible), puis
+ *   explosion électrique sur la cible ; la connexion disparaît.
+ * - Palier 2, Dragon : la tête du dragon se forme devant la main, le dragon articulé (tête + 9 segments + queue) sort du
+ *   bras et ondule jusqu'à la cible, alimenté par un énorme flux électrique main -> queue ; énorme explosion.
+ * Le corps reste foudre tant que la foudre est reliée au bras, puis redevient chair (GoroPose.SANGO_FADE_*).
+ * Jauge de charge (barre d'action), arcs sur le bras / l'épaule / le torse, particules de charge aspirées vers la main.
  */
 final class Sango {
 	private static final Map<UUID, Charge> CHARGES = new HashMap<>();
-	private static final List<Dog> DOGS = new ArrayList<>();
 	private static final List<Dragon> DRAGONS = new ArrayList<>();
 	private static final Map<UUID, Long> POSE_UNTIL = new HashMap<>();
 	private static final List<Discharge> DISCHARGES = new ArrayList<>();
 	private static final int DISCHARGE_TICKS = 12;
 
-	private static final double DOG_SCALE = 0.9;
 	private static final double DRAGON_SCALE = 2.0;
 	private static final int DRAGON_SEGMENTS = 9;
 	private static final int DRAGON_SPACING = 2;
@@ -110,12 +107,12 @@ final class Sango {
 	private static String gauge(int ticks, int lvl) {
 		GoroConfig cfg = GoroConfig.get();
 		int total = 12;
-		int filled = (int) Math.round(total * Math.min(1.0, ticks / (double) cfg.sangoLevel3Ticks));
+		int filled = (int) Math.round(total * Math.min(1.0, ticks / (double) cfg.sangoDragonTicks));
 		StringBuilder sb = new StringBuilder("§bSango §7[");
 		for (int i = 0; i < total; i++) {
-			sb.append(i < filled ? (lvl == 3 ? "§f" : lvl == 2 ? "§b" : "§3") : "§8").append('|');
+			sb.append(i < filled ? (lvl == 2 ? "§f" : "§b") : "§8").append('|');
 		}
-		sb.append("§7] §f").append(lvl == 1 ? "Éclair" : lvl == 2 ? "Chien de foudre" : "Dragon de foudre");
+		sb.append("§7] §f").append(lvl == 1 ? "Éclair" : "Dragon de foudre");
 		return sb.toString();
 	}
 
@@ -130,23 +127,32 @@ final class Sango {
 					c.preview.remove();
 				}
 				it.remove();
+				if (p != null) {
+					POSE_UNTIL.put(p.getUUID(), server.overworld().getGameTime());   // charge perdue : le corps redevient chair
+				}
 				continue;
 			}
 			c.ticks++;
-			int lvl = c.ticks >= cfg.sangoLevel3Ticks ? 3 : c.ticks >= cfg.sangoLevel2Ticks ? 2 : 1;
+			int lvl = c.ticks >= cfg.sangoDragonTicks ? 2 : 1;
 			if (lvl != c.lvl) {
 				c.lvl = lvl;
 				if (c.preview != null) {
 					c.preview.remove();
 				}
+				// palier du dragon : tout le corps devient foudre, la tête du dragon se forme devant la main
+				GoroPose.set(p, GoroPose.SANGO_BODY);
 				Vec3 h = hand(p);
-				c.preview = ZushiDisplay.create(c.level, lvl == 2 ? "goro_dog" : "goro_dragon_head", h, p.getYRot(), p.getXRot(),
-						0.05, 0.0, 1, 3.0F, true);
+				c.preview = ZushiDisplay.create(c.level, "goro_dragon_head", h, p.getYRot(), p.getXRot(), 0.05, 0.0, 1, 3.0F, true);
 				// la masse électrique jaillit de la main
 				GoroFx.bolt(c.level, h, h.add(p.getLookAngle().scale(1.5)), 0.08, 3, 2, false);
-				c.level.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2F, 1.2F + lvl * 0.2F);
-				c.level.playSound(null, p.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, lvl == 3 ? 1.5F : 0.6F, 1.6F);
-				ZushiFx.circle(c.level, ModParticles.ELECTRIC_SPARK, p.position().add(0, 1, 0), 1.0, 16 * lvl, 0.1, 0.25, false);
+				c.level.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2F, 1.6F);
+				c.level.playSound(null, p.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.5F, 1.6F);
+				// anneau d'étincelles autour du corps (le lanceur n'en reçoit qu'une petite part : il garde la vue dégagée)
+				for (int i = 0; i < 40; i++) {
+					double a = i / 40.0 * Math.PI * 2.0;
+					Vec3 out = new Vec3(Math.cos(a), 0.0, Math.sin(a));
+					GoroFx.spareVelocity(c.level, p, 0.1, ModParticles.ELECTRIC_SPARK, p.position().add(0, 1, 0).add(out), out.scale(0.25), false);
+				}
 			}
 			chargeFx(p, c);
 			if (c.ticks % 2 == 0) {
@@ -165,18 +171,22 @@ final class Sango {
 			Map.Entry<UUID, Long> e = it.next();
 			if (now >= e.getValue()) {
 				ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-				if (p != null && GoroPose.pose(p) == GoroPose.ARM_FORWARD && !CHARGES.containsKey(e.getKey())) {
-					GoroPose.clear(p);
+				if (p != null && !CHARGES.containsKey(e.getKey())) {
+					int pose = GoroPose.pose(p);
+					if (GoroPose.sangoArm(pose)) {
+						// la foudre n'est plus reliée au bras : le corps redevient chair
+						GoroPose.set(p, pose == GoroPose.SANGO_BODY ? GoroPose.SANGO_FADE_BODY : GoroPose.SANGO_FADE_ARM);
+						e.setValue(now + GoroPose.SANGO_FADE_TICKS);
+						continue;
+					}
+					if (pose == GoroPose.SANGO_FADE_ARM || pose == GoroPose.SANGO_FADE_BODY) {
+						GoroPose.clear(p);
+					}
 				}
 				it.remove();
 			}
 		}
 		for (Iterator<Discharge> it = DISCHARGES.iterator(); it.hasNext();) {
-			if (!it.next().tick(server)) {
-				it.remove();
-			}
-		}
-		for (Iterator<Dog> it = DOGS.iterator(); it.hasNext();) {
 			if (!it.next().tick(server)) {
 				it.remove();
 			}
@@ -188,41 +198,38 @@ final class Sango {
 		}
 	}
 
-	/** Effets de charge : étincelles dans la main, masse électrique qui prend forme, aura et éclairs au niveau 3. */
+	/**
+	 * Effets de charge. Le corps lui-même devient foudre (GoroBodyLayer, côté client) : les particules restent discrètes
+	 * pour ne pas le cacher, et le lanceur n'en reçoit presque pas (elles se formeraient devant sa caméra).
+	 * Au palier du dragon : tête du dragon qui prend forme devant la main, éclairs qui en jaillissent, grondement.
+	 */
 	private static void chargeFx(ServerPlayer p, Charge c) {
 		ServerLevel level = c.level;
 		RandomSource r = level.getRandom();
 		Vec3 h = hand(p);
-		// le bras se charge : arcs sur le bras, l'épaule et le torse, énergie aspirée vers la main
-		GoroFx.armArcs(level, p, h, true, c.lvl / 3.0, c.ticks);
-		ZushiFx.send(level, ModParticles.ELECTRIC_SPARK, h.x, h.y, h.z, 2 * c.lvl, 0.12 * c.lvl, 0.12 * c.lvl, 0.12 * c.lvl, 0.04);
-		if (c.lvl >= 2) {
-			// électricité bleue autour de tout le corps
-			ZushiFx.send(level, ModParticles.ELECTRIC_BLUE, p.getX(), p.getY() + 1.0, p.getZ(), c.lvl, 0.45, 0.8, 0.45, 0.02);
-			ZushiFx.send(level, ModParticles.ELECTRIC_ARC, p.getX(), p.getY() + 1.0, p.getZ(), c.lvl - 1, 0.4, 0.8, 0.4, 0.0);
+		// énergie aspirée vers la main, quelques étincelles autour du poing
+		if (c.ticks % 2 == 0) {
+			Vec3 off = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).normalize().scale(0.9 + 0.6 * c.lvl);
+			GoroFx.spareVelocity(level, p, 0.0, ModParticles.ELECTRIC_CHARGE, h.add(off), off.scale(-0.12), false);
+			GoroFx.spare(level, p, 0.0, ModParticles.ELECTRIC_SPARK, false, h.x, h.y, h.z, c.lvl, 0.1, 0.1, 0.1, 0.03);
 		}
 		if (c.preview != null) {
 			GoroConfig cfg = GoroConfig.get();
-			double k = c.lvl == 2 ? Math.min(1.0, (c.ticks - cfg.sangoLevel2Ticks) / 15.0)
-					: Math.min(1.0, (c.ticks - cfg.sangoLevel3Ticks) / 20.0);
-			double target = c.lvl == 2 ? DOG_SCALE * 0.45 : DRAGON_SCALE * 0.4;
-			// la masse sort de la main et s'en éloigne en prenant forme
-			Vec3 ahead = h.add(p.getLookAngle().scale((c.lvl == 2 ? 0.8 : 1.4) * (0.3 + 0.7 * k)));
+			double k = Math.min(1.0, (c.ticks - cfg.sangoDragonTicks) / 20.0);
+			// la masse sort de la main et s'en éloigne en prenant la forme de la tête du dragon
+			Vec3 ahead = h.add(p.getLookAngle().scale(1.4 * (0.3 + 0.7 * k)));
 			if (c.ticks % 2 == 0) {
-				GoroFx.bolt(level, h, ahead, 0.04 + 0.03 * c.lvl, 2, 0, false);
+				GoroFx.bolt(level, h, ahead, 0.1, 2, 0, false);
 			}
 			c.preview.move(ahead, p.getYRot(), p.getXRot());
 			if (c.ticks % 3 == 0) {
-				c.preview.scaleTo(Math.max(0.05, target * (0.15 + 0.85 * k) * (1.0 + 0.06 * Math.sin(c.ticks))), 0.0, 3);
+				c.preview.scaleTo(Math.max(0.05, DRAGON_SCALE * 0.4 * (0.15 + 0.85 * k) * (1.0 + 0.06 * Math.sin(c.ticks))), 0.0, 3);
 			}
 		}
-		if (c.lvl == 3) {
-			// aura autour du corps, éclairs le long des bras, grondement
-			ZushiFx.send(level, ModParticles.ELECTRIC_BLUE, p.getX(), p.getY() + 1.0, p.getZ(), 4, 0.5, 0.9, 0.5, 0.03);
-			Vec3 shoulder = p.position().add(0, 1.4, 0);
-			for (int i = 0; i < 4; i++) {
-				Vec3 q = shoulder.add(h.subtract(shoulder).scale(r.nextDouble()));
-				ZushiFx.send(level, ModParticles.ELECTRIC_ARC, q.x, q.y, q.z, 1, 0.08, 0.08, 0.08, 0.0);
+		if (c.lvl == 2) {
+			// quelques étincelles qui s'échappent du corps devenu foudre
+			if (c.ticks % 3 == 0) {
+				GoroFx.spare(level, p, 0.0, ModParticles.ELECTRIC_BLUE, false, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.45, 0.8, 0.45, 0.02);
 			}
 			if (c.ticks % 5 == 0) {
 				Vec3 to = h.add((r.nextDouble() - 0.5) * 3, (r.nextDouble() - 0.5) * 2, (r.nextDouble() - 0.5) * 3);
@@ -275,11 +282,6 @@ final class Sango {
 			level.playSound(null, h.x, h.y, h.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.2F, 1.6F);
 			level.playSound(null, h.x, h.y, h.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.8F, 2.0F);
 			p.sendSystemMessage(Component.literal("§bSango !"), true);
-		} else if (lvl == 2) {
-			DOGS.add(new Dog(level, p, h.add(p.getLookAngle().scale(0.8)), t));
-			level.playSound(null, h.x, h.y, h.z, SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 1.0F, 1.6F);
-			level.playSound(null, h.x, h.y, h.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.5F, 1.2F);
-			p.sendSystemMessage(Component.literal("§bSango : Chien de foudre !"), true);
 		} else {
 			DRAGONS.add(new Dragon(level, p, h.add(p.getLookAngle().scale(1.4)), t));
 			level.playSound(null, h.x, h.y, h.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 2.0F, 1.3F);
@@ -294,7 +296,7 @@ final class Sango {
 		return p != null && p.isAlive() && p.level() == level && !GoroAbilities.isKo(owner) ? p : null;
 	}
 
-	// ------------------------------------------------------------------ niveau 1 : décharge reliée à la main
+	// ------------------------------------------------------------------ palier 1 : décharge reliée à la main
 
 	private static final class Discharge {
 		final ServerLevel level;
@@ -323,7 +325,7 @@ final class Sango {
 				Vec3 h = hand(p);
 				tether.update(h, end);
 				holdPose(p, level, 6);
-				GoroFx.armArcs(level, p, h, true, 0.8, age);
+				GoroFx.armArcs(level, p, h, true, 0.3, age, 0.1);   // discret : le bras est déjà foudre (GoroBodyLayer)
 			}
 			ZushiFx.send(level, ModParticles.ELECTRIC_SPARK, end.x, end.y, end.z, 6, 0.3, 0.3, 0.3, 0.2);
 			ZushiFx.send(level, ModParticles.ELECTRIC_ARC, end.x, end.y, end.z, 2, 0.3, 0.3, 0.3, 0.05);
@@ -364,75 +366,7 @@ final class Sango {
 		return !level.getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && !e.isSpectator() && !e.getUUID().equals(owner)).isEmpty();
 	}
 
-	// ------------------------------------------------------------------ niveau 2 : chien de foudre
-
-	private static final class Dog {
-		final ServerLevel level;
-		final UUID owner;
-		final ZushiDisplay model;
-		final LivingEntity target;
-		final GoroFx.Tether tether;
-		Vec3 pos;
-		Vec3 dir;
-		int age;
-
-		Dog(ServerLevel level, ServerPlayer p, Vec3 hand, Target t) {
-			this.tether = GoroFx.tether(level, 9, 2, 0.12, false);
-			this.level = level;
-			this.owner = p.getUUID();
-			this.target = t.entity();
-			this.pos = hand;
-			Vec3 d = t.pos().subtract(hand);
-			this.dir = d.lengthSqr() < 1.0E-4 ? p.getLookAngle() : d.normalize();
-			this.model = ZushiDisplay.create(level, "goro_dog", hand, yawOf(dir), pitchOf(dir), DOG_SCALE * 0.45, 0.0, 1, 3.0F, true);
-			this.model.scaleTo(DOG_SCALE, 0.0, 4);   // finit de prendre forme en jaillissant du bras
-		}
-
-		boolean tick(MinecraftServer server) {
-			age++;
-			RandomSource r = level.getRandom();
-			if (target != null && target.isAlive()) {
-				Vec3 want = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(pos);
-				if (want.lengthSqr() > 1.0E-4) {
-					dir = dir.add(want.normalize().subtract(dir).scale(0.25)).normalize();
-				}
-			}
-			double speed = 1.15;
-			Vec3 bound = new Vec3(0, Math.abs(Math.sin(age * 0.55)) * 0.35 - 0.12, 0);   // bonds
-			Vec3 next = pos.add(dir.scale(speed));
-			pos = next;
-			Vec3 shown = pos.add(bound);
-			model.move(shown, yawOf(dir), pitchOf(dir) + (float) Math.sin(age * 0.55) * 12.0F);
-			// traînée électrique + petites ramifications autour du corps, des pattes et de la gueule
-			ZushiFx.send(level, ModParticles.ELECTRIC_SPARK, shown.x, shown.y, shown.z, 6, 0.4, 0.3, 0.4, 0.05);
-			ZushiFx.send(level, ModParticles.ELECTRIC_ARC, shown.x, shown.y, shown.z, 2, 0.5, 0.4, 0.5, 0.02);
-			ZushiFx.send(level, ModParticles.ELECTRIC_ARC, shown.x, shown.y - 0.4, shown.z, 2, 0.35, 0.1, 0.35, 0.0);
-			Vec3 mouth = shown.add(dir.scale(1.2 * DOG_SCALE));
-			ZushiFx.send(level, ModParticles.ELECTRIC_SPARK, mouth.x, mouth.y, mouth.z, 2, 0.15, 0.15, 0.15, 0.08);
-			if (age % 3 == 0) {
-				Vec3 a = shown.add((r.nextDouble() - 0.5) * 1.2, (r.nextDouble() - 0.5) * 0.8, (r.nextDouble() - 0.5) * 1.2);
-				GoroFx.bolt(level, shown, a, 0.05, 2, 0, false);
-			}
-			// la chaîne d'éclairs main -> chien suit ses bonds
-			ServerPlayer p = connected(server, owner, level);
-			if (p != null) {
-				Vec3 h = hand(p);
-				tether.update(h, shown.subtract(dir.scale(0.45 * DOG_SCALE)));
-				holdPose(p, level, 6);
-				GoroFx.armArcs(level, p, h, true, 0.6, age);
-			}
-			if (age > 2 && (hits(level, pos, 1.1, owner) || age >= 60)) {
-				GoroConfig cfg = GoroConfig.get();
-				tether.remove();
-				model.remove();
-				GoroFx.explode(level, p, pos, cfg.sangoDogRadius, cfg.sangoDogDamage, cfg.sangoDogCrater, 0.3);
-				return false;
-			}
-			return true;
-		}
-	}
-
-	// ------------------------------------------------------------------ niveau 3 : dragon de foudre
+	// ------------------------------------------------------------------ palier 2 : dragon de foudre
 
 	private static final class Dragon {
 		final ServerLevel level;
@@ -530,7 +464,7 @@ final class Sango {
 				Vec3 tailEnd = path.get(Math.max(0, path.size() - 1 - body.length * DRAGON_SPACING - 2));
 				tether.update(h, tailEnd);
 				holdPose(caster, level, 6);
-				GoroFx.armArcs(level, caster, h, true, 1.0, age);
+				GoroFx.armArcs(level, caster, h, true, 0.4, age, 0.1);   // discret : le corps est déjà foudre (GoroBodyLayer)
 			}
 			boolean reached = pos.distanceToSqr(aimPos) < 2.0 && target == null;
 			if (age > 3 && (hits(level, pos, 1.8, owner) || reached || age >= 70)) {
@@ -587,11 +521,6 @@ final class Sango {
 			d.tether.remove();
 		}
 		DISCHARGES.clear();
-		for (Dog d : DOGS) {
-			d.tether.remove();
-			d.model.remove();
-		}
-		DOGS.clear();
 		for (Dragon d : DRAGONS) {
 			d.removeNow();
 		}

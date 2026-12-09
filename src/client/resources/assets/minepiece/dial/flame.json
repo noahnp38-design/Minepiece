@@ -1,0 +1,49 @@
+{
+ "comment": "GÉNÉRÉ par tools/blender/dials/make_dials.py (px du modèle d'objet, 0..16, y vers le haut, avant = -z)",
+ "id": "flame",
+ "quads": 395,
+ "size": [
+  6.75,
+  9.0,
+  8.25
+ ],
+ "sockets": {
+  "emission_point": [
+   7.568,
+   8.054,
+   6.732
+  ],
+  "particle_socket": [
+   7.568,
+   8.256,
+   5.549
+  ],
+  "activation_point": [
+   8.781,
+   12.552,
+   10.955
+  ],
+  "energy_core": [
+   9.407,
+   8.803,
+   9.959
+  ],
+  "grip_socket": [
+   8.0,
+   7.28,
+   10.64
+  ],
+  "root": [
+   8.0,
+   8.0,
+   8.0
+  ]
+ },
+ "directions": {
+  "emission_point": [
+   0.0,
+   0.1688,
+   -0.9857
+  ]
+ }
+}

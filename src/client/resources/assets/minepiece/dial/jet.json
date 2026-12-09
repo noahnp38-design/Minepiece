@@ -1,0 +1,49 @@
+{
+ "comment": "GÉNÉRÉ par tools/blender/dials/make_dials.py (px du modèle d'objet, 0..16, y vers le haut, avant = -z)",
+ "id": "jet",
+ "quads": 437,
+ "size": [
+  4.25,
+  4.5,
+  13.5
+ ],
+ "sockets": {
+  "emission_point": [
+   8.56,
+   8.43,
+   3.724
+  ],
+  "particle_socket": [
+   8.491,
+   9.287,
+   2.886
+  ],
+  "activation_point": [
+   8.696,
+   8.897,
+   14.647
+  ],
+  "energy_core": [
+   8.273,
+   8.478,
+   7.103
+  ],
+  "grip_socket": [
+   8.0,
+   7.64,
+   12.32
+  ],
+  "root": [
+   8.0,
+   8.0,
+   8.0
+  ]
+ },
+ "directions": {
+  "emission_point": [
+   -0.0575,
+   0.7136,
+   -0.6982
+  ]
+ }
+}

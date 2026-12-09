@@ -1,0 +1,8 @@
+{
+ "model": {
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "minepiece:item/lamp_dial"}}],
+  "fallback": {"type": "minecraft:special", "base": "minepiece:item/dial/lamp_held", "model": {"type": "minepiece:dial", "dial": "lamp"}}
+ }
+}

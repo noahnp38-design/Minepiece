@@ -254,7 +254,7 @@ public final class SwordView {
 
 	/** Même chose pendant une technique (colonnes des sabres de TechAnim). */
 	public float[] techKeys(int k) {
-		return keys(this.techAnim::get, this.techTick, TechAnim.SWORDS + 5 * k);
+		return keys(this.techAnim::row, this.techTick * this.techAnim.rate, TechAnim.SWORDS + 5 * k);
 	}
 
 	private interface Table {

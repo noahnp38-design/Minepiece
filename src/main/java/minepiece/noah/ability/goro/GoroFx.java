@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
  *   coeur blanc bleuté, texture animée) étiré et orienté le long du zigzag, avec ramifications ; ils clignotent puis
  *   disparaissent ;
  * - connexions électriques VIVANTES (Tether) : une chaîne d'éclairs qui relie la main réelle du joueur à une attaque
- *   (éclair, chien, dragon), redessinée tous les 2 ticks (zigzags et ramifications qui bougent), nombre de modèles fixe ;
+ *   (éclair, dragon), redessinée tous les 2 ticks (zigzags et ramifications qui bougent), nombre de modèles fixe ;
  * - position réelle des mains (bras tendu, bras levé, deux mains levées) et arcs qui parcourent bras, épaule et torse ;
  * - cumulonimbus 3D (fx/goro_cloud_a|b|c) qui se forment progressivement, tournent lentement, s'illuminent d'éclairs
  *   internes puis se dissipent ;

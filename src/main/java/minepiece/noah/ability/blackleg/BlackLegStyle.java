@@ -100,8 +100,17 @@ public final class BlackLegStyle {
 		return Boolean.TRUE.equals(p.getAttached(LEARNED));
 	}
 
+	/** Style appris : il remplace l'ancien style de combat du joueur (un seul à la fois, CombatStyles ; le fruit reste). */
 	public static void learn(ServerPlayer p) {
-		p.setAttached(LEARNED, true);
+		minepiece.noah.style.CombatStyles.set(p, minepiece.noah.data.CombatStyle.BLACK_LEG);
+	}
+
+	/** Style oublié (un autre le remplace, CombatStyles) : technique en cours annulée, Diable Jambe éteinte, page fermée. */
+	public static void unlearn(ServerPlayer p) {
+		BlackLegAttacks.cancel(p);
+		setDiable(p, 0L);
+		p.removeAttached(GUARD);
+		p.removeAttached(LEARNED);
 	}
 
 	/**

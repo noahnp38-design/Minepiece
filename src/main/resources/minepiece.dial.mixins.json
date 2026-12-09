@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "minepiece.noah.dial.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"PlayerDialMixin",
+		"ToneListenMixin",
+		"FurnaceAccess"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

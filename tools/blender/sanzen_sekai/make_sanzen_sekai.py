@@ -11,6 +11,12 @@ Lancement (Blender 5.3, sans interface) :
   src/client/resources/assets/minepiece/sword_tech/camera/sanzen_sekai.json    caméra (repère du joueur)
   src/main/resources/assets/minepiece/sword_tech/sanzen_sekai_motion.json      course (root motion) pour le serveur
   tools/blender/out/sanzen_sekai/   rendus (images 30, 60, 100, 130, 162, 180), planche, film, rapport de contrôle
+
+Ensuite, dans le même dossier (chacun se lance seul, même commande) :
+  sz_textures.py    les 11 textures PNG des effets (textures/fx/sword/sanzen/)
+  sz_sounds.py      les 11 sons OGG superposés (sounds/sword_tech/sanzen/)
+  sz_fx_blends.py   les 5 fichiers .blend des effets (traînées, entailles, anneau, impact, débris), calculés sur
+                    sanzen_sekai_animation.blend, et leurs aperçus dans tools/blender/out/sanzen_sekai/fx/
 """
 import json
 import math

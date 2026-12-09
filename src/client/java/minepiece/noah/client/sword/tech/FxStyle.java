@@ -17,7 +17,9 @@ public enum FxStyle {
 	KING(0x0B0507, 0xFF2236),
 	DUST(0xEEE5D4, 0xB4A78F),
 	DARK(0x150A1E, 0x8C3DE2),
-	GOLD(0xFFF6D2, 0xFFC03A);
+	GOLD(0xFFF6D2, 0xFFC03A),
+	/** Sanzen Sekai : blanc et argent bleuté (#FFFFFF, #CFDCE8). */
+	SANZEN(0xFFFFFF, 0xCFDCE8);
 
 	public final int core, glow;
 
@@ -43,7 +45,7 @@ public enum FxStyle {
 
 	public FxStyle withHaki(int flags) {
 		boolean arm = (flags & TechNet.F_ARMAMENT) != 0, king = (flags & TechNet.F_KING) != 0;
-		if ((this == WIND || this == STEEL) && (arm || king)) return king ? KING : HAKI;
+		if ((this == WIND || this == STEEL || this == SANZEN) && (arm || king)) return king ? KING : HAKI;
 		if (this == HAKI && king) return KING;
 		return this;
 	}

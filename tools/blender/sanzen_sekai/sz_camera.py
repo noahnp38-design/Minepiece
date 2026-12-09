@@ -4,7 +4,7 @@ image vers le jeu (TechCinematics la rejoue autour de la vraie position du joueu
 Plans (images à 60 i/s) :
   1. 0-30    préparation : contre-plongée basse de 3/4 face, léger travelling avant
   2. 30-80   début du moulinet : plan moyen de face sur les mains et les lames, lent arc de cercle
-  3. 80-112  accélération : gros plan (visage, lames en hélice), poussée vers l'avant puis recul brusque
+  3. 80-112  accélération : plan rapproché (mains, lames en hélice, sabre de bouche), poussée puis recul brusque
   4. 112-157 charge : travelling latéral bas qui accompagne la course, grand angle
   5. 157-170 frappe : plan bas devant, sur le passage des lames (angle hollandais), zoom bref
   6. 170-195 pose finale : 3/4 arrière, le dos tourné, la poussière retombe
@@ -24,9 +24,9 @@ import sz_rig as R
 SHOTS = [  # (début, fin, [(image, position (d, h, a), cible (d, h, a), fov vertical °, roulis °)])
     (0, 29, [(0, (-1.7, 0.32, 2.7), (0.0, 1.15, 0.2), 50, 0), (29, (-1.35, 0.30, 2.25), (0.0, 1.22, 0.3), 46, 0)]),
     (30, 79, [(30, (0.45, 1.20, 2.45), (0.0, 1.30, 0.6), 42, 0), (79, (1.05, 1.18, 2.05), (0.0, 1.32, 0.6), 38, -2)]),
-    (80, 111, [(80, (-0.65, 1.42, 1.55), (0.0, 1.38, 0.35), 40, 2), (104, (-0.38, 1.40, 1.15), (0.0, 1.38, 0.4), 33, 3),
-               (111, (-0.9, 1.25, 2.4), (0.0, 1.2, 0.5), 44, 0)]),
-    (112, 156, [(112, (-4.3, 0.85, 0.6), (0.0, 0.95, 1.2), 64, 0), (156, (-3.7, 0.75, 2.6), (0.0, 0.9, 1.8), 62, 0)]),
+    (80, 111, [(80, (-0.9, 1.35, 2.2), (0.0, 1.2, 0.6), 50, 2), (104, (-0.6, 1.3, 1.9), (0.0, 1.2, 0.6), 44, 3),
+               (111, (-1.0, 1.2, 2.6), (0.0, 1.15, 0.6), 52, 0)]),
+    (112, 156, [(112, (-3.0, 0.8, 0.8), (0.0, 0.95, 1.4), 60, 0), (156, (-2.6, 0.7, 2.6), (0.0, 0.9, 2.0), 58, 0)]),
     (157, 169, [(157, (1.9, 0.45, 3.4), (0.0, 1.1, 0.9), 58, 6), (162, (1.75, 0.45, 3.0), (0.0, 1.05, 0.7), 50, 7),
                 (169, (1.8, 0.5, 2.8), (0.0, 1.0, 0.4), 52, 5)]),
     (170, 194, [(170, (1.7, 1.0, -2.7), (0.0, 0.95, 0.3), 45, 0), (194, (1.45, 1.05, -2.35), (0.0, 1.0, 0.4), 42, 0)]),

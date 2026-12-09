@@ -141,8 +141,8 @@ public final class ModAttachments {
 	);
 
 	/**
-	 * Goro Goro no Mi : pose animée du joueur (temps de jeu du début * 8 + pose, voir ability/goro/GoroPose). Non sauvegardée,
-	 * synchronisée à tous les clients (bras tendu, bras levé, deux mains levées, lancer, KO sur le dos, relevé).
+	 * Goro Goro no Mi : pose animée du joueur (temps de jeu du début * 16 + pose, voir ability/goro/GoroPose). Non sauvegardée,
+	 * synchronisée à tous les clients (bras tendu, corps en foudre du Sango, bras levé, deux mains levées, lancer, KO sur le dos, relevé).
 	 */
 	public static final AttachmentType<Long> GORO_POSE = AttachmentRegistry.<Long>create(
 			MinePiece.id("goro_pose"),

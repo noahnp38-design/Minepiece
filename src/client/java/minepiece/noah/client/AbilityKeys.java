@@ -21,6 +21,8 @@ public final class AbilityKeys {
 	/** V enfoncée (pour envoyer son relâchement) et numéro envoyé à l'appui. */
 	private static boolean formDown;
 	private static int formWire = GiraffeAbilities.SLOT_CYCLE;
+	/** B enfoncée avec l'Ope Ope no Mi (pour envoyer son relâchement : taille de la ROOM). */
+	private static boolean roomDown;
 	/** R : page 2 des techniques (fruits à plus de 4 techniques) ou changement de kit (Soru). */
 	private static KeyMapping pageKey;
 	private static int page;
@@ -112,7 +114,16 @@ public final class AbilityKeys {
 			}
 			// B = transformation des Zoan (forme suivante)
 			while (formHuman.consumeClick()) {
+				if (roomDown) {
+					continue;   // Ope : B encore tenu, ce « clic » est la répétition du clavier (sinon elle refermerait la ROOM)
+				}
 				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_HUMAN, true));
+				roomDown = fruit == minepiece.noah.data.DevilFruit.OPE_OPE_NO_MI;
+			}
+			// Ope Ope no Mi : le relâchement de B fixe la taille de la ROOM (les autres fruits n'en ont pas besoin)
+			if (roomDown && !formHuman.isDown()) {
+				roomDown = false;
+				ClientPlayNetworking.send(new UseAbilityPayload(GiraffeAbilities.SLOT_HUMAN, false));
 			}
 			for (int slot = 0; slot < KEYS.length; slot++) {
 				boolean tapped = false;

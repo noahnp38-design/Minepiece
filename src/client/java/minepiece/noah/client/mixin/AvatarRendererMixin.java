@@ -80,8 +80,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		if (goro == null) {
 			state.setData(RaceRenderData.GORO_POSE, 0);
 		} else {
-			state.setData(RaceRenderData.GORO_POSE, (int) (goro & 7L));
-			state.setData(RaceRenderData.GORO_TIME, (float) (entity.level().getGameTime() - (goro >> 3)) + partialTicks);
+			state.setData(RaceRenderData.GORO_POSE, minepiece.noah.ability.goro.GoroPose.poseOf(goro));
+			state.setData(RaceRenderData.GORO_TIME, (float) (entity.level().getGameTime() - minepiece.noah.ability.goro.GoroPose.startOf(goro)) + partialTicks);
 		}
 
 		// Moku Moku no Mi : pose animée (synchronisée par le serveur, avancement calculé depuis le temps de jeu)
@@ -130,6 +130,13 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		// Mera Mera no Mi / Goro Goro no Mi / Moku Moku no Mi : un coup traverse le corps -> la partie touchée devient
 		// flammes, éclairs bleu-blanc ou fumée, puis se reforme (LogiaBodyLayer) ; pas sur une partie déjà cachée par une
 		// technique (bras de fumée du White Blow...)
+		// Goro Goro no Mi : pendant le Sango, le bras puis tout le corps deviennent foudre (GoroBodyLayer)
+		float[] goroBody = minepiece.noah.client.goro.GoroBodyLayer.conversion(state.getData(RaceRenderData.GORO_POSE), state.getData(RaceRenderData.GORO_TIME));
+		state.setData(minepiece.noah.client.goro.GoroBodyLayer.KEY, goroBody);
+		if (goroBody != null) {
+			Integer hide = state.getData(RaceRenderData.MOKU_HIDE);
+			state.setData(RaceRenderData.MOKU_HIDE, (hide == null ? 0 : hide) | minepiece.noah.client.goro.GoroBodyLayer.hideMask(goroBody));
+		}
 		Integer hiddenBefore = state.getData(RaceRenderData.MOKU_HIDE);
 		float[] logiaBody = minepiece.noah.client.logia.LogiaBodyLayer.without(minepiece.noah.client.logia.LogiaBodyLayer.active(
 				entity.getAttached(ModAttachments.LOGIA_BODY), entity.level().getGameTime(), partialTicks), hiddenBefore == null ? 0 : hiddenBefore);

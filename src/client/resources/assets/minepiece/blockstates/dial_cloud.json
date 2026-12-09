@@ -1,0 +1,8 @@
+{
+ "variants": {
+  "fading=false,shape=segment": {"model": "minepiece:block/dial_cloud_segment"},
+  "fading=false,shape=end": {"model": "minepiece:block/dial_cloud_end"},
+  "fading=true,shape=segment": {"model": "minepiece:block/dial_cloud_segment_fading"},
+  "fading=true,shape=end": {"model": "minepiece:block/dial_cloud_end_fading"}
+ }
+}

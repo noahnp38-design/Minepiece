@@ -397,6 +397,10 @@ public final class QuestManager {
 			ZeffTrial.talk(p, npc);   // Zeff : l'épreuve de la Jambe Noire (pas de quête de l'histoire)
 			return;
 		}
+		if (StoryNpcs.MAITRE_ARMES.equals(id)) {
+			SwordsmanTrial.talk(p, npc);   // Kenji : l'épreuve du style Épéiste (pas de quête de l'histoire)
+			return;
+		}
 		List<String> segments = new ArrayList<>();
 		boolean reminded = false;
 		for (Quest q : activeQuests(log(p))) {
@@ -434,6 +438,18 @@ public final class QuestManager {
 	static void accept(ServerPlayer p, String questId, int entityId) {
 		if (ZeffTrial.OFFER.equals(questId)) {
 			ZeffTrial.accept(p, entityId);
+			return;
+		}
+		if (ZeffTrial.OFFER_LEARN.equals(questId)) {
+			ZeffTrial.acceptLearn(p, entityId);
+			return;
+		}
+		if (SwordsmanTrial.OFFER.equals(questId)) {
+			SwordsmanTrial.accept(p, entityId);
+			return;
+		}
+		if (SwordsmanTrial.OFFER_LEARN.equals(questId)) {
+			SwordsmanTrial.acceptLearn(p, entityId);
 			return;
 		}
 		Quest q = Quests.get(questId);

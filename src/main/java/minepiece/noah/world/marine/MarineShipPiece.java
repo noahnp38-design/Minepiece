@@ -7,13 +7,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -198,8 +196,13 @@ public class MarineShipPiece extends StructurePiece {
 			if (!clip.isInside(pos)) {
 				continue;
 			}
-			MarineEntity v = (c.role() == MarineShipModel.Role.GUNNER ? ModEntities.MARINE_GUNNER : ModEntities.MARINE)
-					.create(level.getLevel(), EntitySpawnReason.STRUCTURE);
+			// officiers et capitaine : les vrais grades de la Marine (MarineOfficerEntity : skin, épée, oeuf)
+			MarineEntity v = (switch (c.role()) {
+				case GUNNER -> ModEntities.MARINE_GUNNER;
+				case OFFICER -> ModEntities.MARINE_COMMANDER;
+				case CAPTAIN -> ModEntities.MARINE_CAPTAIN;
+				default -> ModEntities.MARINE;
+			}).create(level.getLevel(), EntitySpawnReason.STRUCTURE);
 			if (v == null) {
 				continue;
 			}
@@ -207,24 +210,7 @@ public class MarineShipPiece extends StructurePiece {
 			v.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.STRUCTURE, null);   // (pas de patrouille en plus)
 			v.setPersistenceRequired();
 			v.setHomeTo(pos, c.home());
-			switch (c.role()) {
-				case OFFICER -> rank(v, 70.0, 6.0, 7.0, "navire.minepiece.officier");
-				case CAPTAIN -> rank(v, 120.0, 9.0, 10.0, "navire.minepiece.capitaine");
-				default -> {}
-			}
 			level.addFreshEntityWithPassengers(v);
 		}
-	}
-
-	/** Officier ou capitaine : un Marine renforcé et nommé. */
-	private static void rank(MarineEntity v, double health, double attack, double armor, String name) {
-		var hp = v.getAttribute(Attributes.MAX_HEALTH);
-		if (hp != null) hp.setBaseValue(health);
-		var atk = v.getAttribute(Attributes.ATTACK_DAMAGE);
-		if (atk != null) atk.setBaseValue(attack);
-		var arm = v.getAttribute(Attributes.ARMOR);
-		if (arm != null) arm.setBaseValue(armor);
-		v.setHealth(v.getMaxHealth());
-		v.setCustomName(Component.translatable(name));
 	}
 }

@@ -125,6 +125,10 @@ public final class ModItems {
 	public static final Item NEKO_NEKO_NO_MI = register("neko_neko_no_mi",
 			props -> new DevilFruitItem(props, DevilFruit.NEKO_NEKO_NO_MI),
 			tiered("neko_neko_no_mi", DevilFruit.NEKO_NEKO_NO_MI));
+	/** Ope Ope no Mi : fruit de l'Opération de Trafalgar Law (Paramécia), mythique. Texture : tools/ope/MakeOpeArt.java. */
+	public static final Item OPE_OPE_NO_MI = register("ope_ope_no_mi",
+			props -> new DevilFruitItem(props, DevilFruit.OPE_OPE_NO_MI),
+			tiered("ope_ope_no_mi", DevilFruit.OPE_OPE_NO_MI));
 
 	/** Coffre à Fruits (objet à tenir en main) et sa clé : voir minepiece.noah.chest. */
 	public static final Item FRUIT_CHEST = register("fruit_chest",
@@ -164,6 +168,17 @@ public final class ModItems {
 	public static final Item MARINE_GUNNER_SPAWN_EGG = register("marine_gunner_spawn_egg",
 			net.minecraft.world.item.SpawnEggItem::new,
 			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE_GUNNER));
+
+	/** Oeufs d'apparition des officiers de la Marine (lieutenant, commandant, capitaine) : buste du grade. */
+	public static final Item LIEUTENANT_MARINE_SPAWN_EGG = register("lieutenant_marine_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE_LIEUTENANT));
+	public static final Item COMMANDANT_MARINE_SPAWN_EGG = register("commandant_marine_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE_COMMANDER));
+	public static final Item CAPITAINE_MARINE_SPAWN_EGG = register("capitaine_marine_spawn_egg",
+			net.minecraft.world.item.SpawnEggItem::new,
+			new Item.Properties().spawnEgg(minepiece.noah.entity.ModEntities.MARINE_CAPTAIN));
 
 	/** Oeuf d'apparition du boss Capitaine Morgan. */
 	public static final Item MORGAN_SPAWN_EGG = register("morgan_spawn_egg",
@@ -223,6 +238,44 @@ public final class ModItems {
 	/** Sabre de la Marine : sabre d'abordage (dégâts et vitesse de l'épée en fer). Équipe les Marines. */
 	public static final Item MARINE_SABER = register("marine_saber", Item::new,
 			new Item.Properties().sword(ToolMaterial.IRON, 3.0F, -2.4F));
+
+	/*
+	 * Épées des officiers de la Marine (tenues par MarineOfficerEntity, 5 % de chances de tomber) : modèles Blockbench
+	 * de tools/MakeMarineOfficerSwords.java, comme le sabre de la Marine. Réparables au lingot de fer.
+	 */
+	private static final ToolMaterial SABRE_LIEUTENANT_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_IRON_TOOL, 700, 6.0F, 0.0F, 14, ItemTags.IRON_TOOL_MATERIALS);
+	private static final ToolMaterial RAPIERE_COMMANDANT_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_IRON_TOOL, 1000, 6.0F, 0.0F, 14, ItemTags.IRON_TOOL_MATERIALS);
+	private static final ToolMaterial SABRE_CAPITAINE_MATERIAL = new ToolMaterial(
+			BlockTags.INCORRECT_FOR_IRON_TOOL, 1500, 6.0F, 0.0F, 15, ItemTags.IRON_TOOL_MATERIALS);
+
+	/** Sabre de lieutenant : sabre d'officier à garde dorée, 7 de dégâts (1 + 6), vitesse 1,6 (4 - 2,4). */
+	public static final Item SABRE_LIEUTENANT = register("sabre_lieutenant", Item::new,
+			new Item.Properties()
+					.sword(SABRE_LIEUTENANT_MATERIAL, 6.0F, -2.4F)
+					.rarity(Rarity.UNCOMMON)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Sabre d'officier de la Marine"),
+							Component.literal("§8Grade : lieutenant")))));
+
+	/** Rapière de commandant : lame longue et fine, coquille dorée, 7 de dégâts (1 + 6), vitesse 2 (4 - 2) : coups rapides. */
+	public static final Item RAPIERE_COMMANDANT = register("rapiere_commandant", Item::new,
+			new Item.Properties()
+					.sword(RAPIERE_COMMANDANT_MATERIAL, 6.0F, -2.0F)
+					.rarity(Rarity.UNCOMMON)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Rapière d'officier de la Marine"),
+							Component.literal("§8Grade : commandant")))));
+
+	/** Sabre de capitaine : grand sabre à lame large et garde à panier dorée, 9 de dégâts (1 + 8), vitesse 1,4 (4 - 2,6). */
+	public static final Item SABRE_CAPITAINE = register("sabre_capitaine", Item::new,
+			new Item.Properties()
+					.sword(SABRE_CAPITAINE_MATERIAL, 8.0F, -2.6F)
+					.rarity(Rarity.RARE)
+					.component(DataComponents.LORE, new ItemLore(List.of(
+							Component.literal("§7Grand sabre d'officier de la Marine"),
+							Component.literal("§8Grade : capitaine")))));
 
 	/** Matériau de la Wado Ichimonji : 2500 de durabilité, enchantable comme le diamant (15). */
 	private static final ToolMaterial WADO_MATERIAL = new ToolMaterial(
@@ -565,7 +618,7 @@ public final class ModItems {
 			case SUPA_SUPA_NO_MI, USHI_USHI_NO_MI, BARA_BARA_NO_MI, MOKU_MOKU_NO_MI, BUKI_BUKI_NO_MI -> "RARE";
 			case HIE_HIE_NO_MI, MERA_MERA_NO_MI, ISHI_ISHI_NO_MI, GURA_GURA_NO_MI, SORU_SORU_NO_MI, NEKO_NEKO_NO_MI -> "EPIC";
 			case ZUSHI_ZUSHI_NO_MI, TORI_TORI_NO_MI_PHOENIX, MOCHI_MOCHI_NO_MI, GOMU_GOMU_NO_MI -> "LEGENDARY";
-			case GORO_GORO_NO_MI, YAMI_YAMI_NO_MI, DOKU_DOKU_NO_MI, MAGU_MAGU_NO_MI -> "MYTHIC";
+			case GORO_GORO_NO_MI, YAMI_YAMI_NO_MI, DOKU_DOKU_NO_MI, MAGU_MAGU_NO_MI, OPE_OPE_NO_MI -> "MYTHIC";
 		};
 	}
 
@@ -629,6 +682,7 @@ public final class ModItems {
 			case GOMU_GOMU_NO_MI -> GOMU_GOMU_NO_MI;
 			case MAGU_MAGU_NO_MI -> MAGU_MAGU_NO_MI;
 			case NEKO_NEKO_NO_MI -> NEKO_NEKO_NO_MI;
+			case OPE_OPE_NO_MI -> OPE_OPE_NO_MI;
 		};
 	}
 

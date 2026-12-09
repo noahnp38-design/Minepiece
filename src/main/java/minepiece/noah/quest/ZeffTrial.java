@@ -44,10 +44,17 @@ import net.minecraft.world.entity.player.Player;
  *   <li>Au GOAL-ième ennemi : retour à Zeff, qui enseigne le style (BlackLegStyle.learn) : titre, message, son.</li>
  * </ol>
  * La progression est un attachement du joueur (sauvegardé, gardé à la mort, envoyé au joueur pour sa barre).
+ * <p>
+ * Un seul style de combat à la fois (CombatStyles) : si le joueur en a déjà un autre, Zeff le prévient dès la proposition
+ * de l'épreuve ; rien ne change pendant l'épreuve. À la fin, s'il a toujours un autre style, Zeff redemande avant
+ * d'enseigner (proposition OFFER_LEARN, bouton Accepter = confirmation) ; « Plus tard » ne change rien et l'épreuve reste
+ * réussie. Le fruit du démon n'est jamais touché.
  */
 public final class ZeffTrial {
 	/** Identifiant de la proposition du dialogue (QuestNet.Accept). */
 	public static final String OFFER = "zeff_trial";
+	/** Épreuve réussie, mais le joueur a un autre style : confirmer qu'il l'oublie pour la Jambe Noire. */
+	public static final String OFFER_LEARN = "zeff_learn";
 	/** Ennemis à vaincre. */
 	public static final int GOAL = 10;
 	/** Coup simple : délai maximal (ticks) entre le coup de pied annoncé par le client et la mort de la cible. */
@@ -91,23 +98,63 @@ public final class ZeffTrial {
 	static void talk(ServerPlayer p, Entity npc) {
 		Integer n = p.getAttached(TRIAL);
 		String offer = "";
-		String segment;
+		List<String> segments = new java.util.ArrayList<>();
+		// autre style de combat déjà tenu : la Jambe Noire le remplacera (un seul à la fois)
+		String warn = otherStyleWarning(p);
 		if (BlackLegStyle.learned(p)) {
 			if (n != null) {
 				p.removeAttached(TRIAL);   // appris autrement (parchemin) : l'épreuve n'a plus d'objet
 			}
-			segment = "story.minepiece.zeff.idle";
+			segments.add("story.minepiece.zeff.idle");
 		} else if (n == null) {
-			segment = "story.minepiece.zeff.offer";
+			segments.add("story.minepiece.zeff.offer");
+			if (warn != null) {
+				segments.add(warn);
+			}
 			offer = OFFER;
 		} else if (n >= GOAL) {
-			segment = "story.minepiece.zeff.complete";
-			finish(p);
+			if (warn != null) {
+				// toujours un autre style : Zeff redemande avant d'enseigner (Accepter = confirmer)
+				segments.add("story.minepiece.zeff.ready");
+				segments.add(warn);
+				offer = OFFER_LEARN;
+			} else {
+				segments.add("story.minepiece.zeff.complete");
+				finish(p);
+			}
 		} else {
 			// le client lit « racine|arguments » : %2$s = ennemis vaincus, %3$s = ennemis restants
-			segment = "story.minepiece.zeff.remind|" + n + "|" + (GOAL - n);
+			segments.add("story.minepiece.zeff.remind|" + n + "|" + (GOAL - n));
 		}
-		ServerPlayNetworking.send(p, new QuestNet.Dialogue(npc.getId(), StoryNpcs.ZEFF, List.of(segment), offer));
+		ServerPlayNetworking.send(p, new QuestNet.Dialogue(npc.getId(), StoryNpcs.ZEFF, segments, offer));
+	}
+
+	/**
+	 * Réplique de Zeff qui prévient que la Jambe Noire fera oublier le style actuel (story.minepiece.zeff.warn.&lt;style&gt;),
+	 * ou null si le joueur n'a pas d'autre style.
+	 */
+	private static String otherStyleWarning(ServerPlayer p) {
+		List<minepiece.noah.data.CombatStyle> lose = minepiece.noah.style.CombatStyles.wouldLose(p, minepiece.noah.data.CombatStyle.BLACK_LEG);
+		if (lose.isEmpty()) {
+			return null;
+		}
+		return switch (lose.get(0)) {
+			case GALAXY -> "story.minepiece.zeff.warn.galaxy";
+			case SWORDSMAN -> "story.minepiece.zeff.warn.swordsman";
+			default -> "story.minepiece.zeff.warn.other";
+		};
+	}
+
+	/** Bouton « Accepter » après l'avertissement de fin d'épreuve (QuestManager.accept) : tout est revérifié ici. */
+	static void acceptLearn(ServerPlayer p, int entityId) {
+		Entity npc = p.level().getEntity(entityId);
+		Integer n = p.getAttached(TRIAL);
+		if (npc == null || !StoryNpcs.ZEFF.equals(StoryNpcs.idOf(npc)) || p.distanceToSqr(npc) > RANGE * RANGE
+				|| BlackLegStyle.learned(p) || n == null || n < GOAL) {
+			return;
+		}
+		finish(p);
+		ServerPlayNetworking.send(p, new QuestNet.Dialogue(npc.getId(), StoryNpcs.ZEFF, List.of("story.minepiece.zeff.complete"), ""));
 	}
 
 	/** Bouton « Accepter » du dialogue (QuestManager.accept) : tout est revérifié ici. */
@@ -126,7 +173,8 @@ public final class ZeffTrial {
 	/** Retour à Zeff après l'épreuve : le style est appris. */
 	private static void finish(ServerPlayer p) {
 		p.removeAttached(TRIAL);
-		BlackLegStyle.learn(p);
+		// un seul style de combat : l'ancien est oublié (le joueur a confirmé auprès de Zeff), et il en est prévenu
+		minepiece.noah.style.CombatStyles.learn(p, minepiece.noah.data.CombatStyle.BLACK_LEG);
 		p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
 		p.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("style.minepiece.blackleg").withStyle(ChatFormatting.GOLD)));
 		p.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("message.minepiece.zeff.taught_sub")));

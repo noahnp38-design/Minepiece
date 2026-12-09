@@ -181,10 +181,13 @@ public class MarineEntity extends PathfinderMob {
 
 	/** Taille d'une patrouille naturelle (le Marine qui apparaît compris). */
 	public static final int PATROL_SIZE = 5;
+	/** Une patrouille sur LIEUTENANT_CHANCE est menée par un lieutenant. */
+	public static final int LIEUTENANT_CHANCE = 3;
 
 	/**
 	 * Patrouille mixte : quand un Marine au sabre apparaît naturellement, il fait apparaître ses compagnons autour de lui.
-	 * Au total 5 Marines : 3 sabres + 2 tireurs, ou 2 sabres + 3 tireurs (une chance sur deux).
+	 * Au total 5 Marines : 3 sabres + 2 tireurs, ou 2 sabres + 3 tireurs (une chance sur deux). Une patrouille sur trois
+	 * est menée par un lieutenant (MarineOfficerEntity), qui prend la place d'un des sabres.
 	 */
 	@Override
 	public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
@@ -204,8 +207,10 @@ public class MarineEntity extends PathfinderMob {
 		RandomSource random = this.getRandom();
 		int gunners = random.nextBoolean() ? 2 : 3;
 		int swords = PATROL_SIZE - gunners - 1; // le Marine actuel compte comme un sabre
+		boolean led = random.nextInt(LIEUTENANT_CHANCE) == 0;
 		for (int i = 0; i < PATROL_SIZE - 1; i++) {
-			EntityType<? extends MarineEntity> type = i < swords ? ModEntities.MARINE : ModEntities.MARINE_GUNNER;
+			EntityType<? extends MarineEntity> type = i < swords ? (led && i == 0 ? ModEntities.MARINE_LIEUTENANT : ModEntities.MARINE)
+					: ModEntities.MARINE_GUNNER;
 			BlockPos pos = companionSpot(level, random);
 			if (pos == null) {
 				continue;

@@ -46,6 +46,8 @@ public final class UiUtil {
 			case BLACK_LEG -> 0xFFE8743C;
 			case FISHMAN_KARATE -> 0xFF3FA9CC;
 			case SNIPER -> 0xFFCDB44E;
+			case GALAXY -> 0xFFD9B24A;
+			case NONE -> 0xFFA8B0BA;
 		};
 	}
 

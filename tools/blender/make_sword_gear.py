@@ -83,6 +83,11 @@ DESIGNS = {
     "ace": dict(kind="saber", lacquer=(0.08, 0.08, 0.09), metal=GOLD, cord=(0.10, 0.10, 0.11)),
     "gryphon": dict(kind="saber", lacquer=(0.15, 0.29, 0.62), metal=BEIGE_GOLD, cord=(0.12, 0.20, 0.42)),
     "marine_saber": dict(kind="saber", lacquer=(0.09, 0.085, 0.09), metal=BRASS, cord=(0.11, 0.10, 0.10)),
+    # épées des officiers de la Marine (tools/MakeMarineOfficerSwords.java) : cuir bleu marine et or (lieutenant),
+    # cuir noir et argent (commandant), fourreau blanc et or (capitaine)
+    "sabre_lieutenant": dict(kind="saber", lacquer=(0.09, 0.14, 0.33), metal=GOLD, cord=(0.08, 0.10, 0.22)),
+    "rapiere_commandant": dict(kind="saber", lacquer=(0.07, 0.07, 0.08), metal=SILVER_WHITE, cord=(0.10, 0.10, 0.12)),
+    "sabre_capitaine": dict(kind="saber", lacquer=(0.93, 0.93, 0.91), metal=GOLD, cord=(0.10, 0.14, 0.34)),
     "sabre_forge": dict(kind="katana", lacquer=(0.25, 0.15, 0.10), metal=IRON, cord=(0.16, 0.11, 0.08),
                         geometry_from="wado_ichimonji"),
 }

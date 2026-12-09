@@ -1,0 +1,7 @@
+{
+ "parent": "minepiece:item/rapiere_commandant",
+ "textures": {
+  "0": "minepiece:item/haki/rapiere_commandant_koka_2",
+  "particle": "minepiece:item/haki/rapiere_commandant_koka_2"
+ }
+}

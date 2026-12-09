@@ -27,7 +27,9 @@ final class ImpactFrame {
 	}
 
 	static void trigger(float s, boolean withLines, int rgb) {
-		strength = Math.max(0.0F, Math.min(1.0F, s));
+		// désactivable (/confort image_impact false) ; atténuée avec /confort flashs false
+		if (!minepiece.noah.client.ComfortConfig.get().impactFrames) return;
+		strength = Math.max(0.0F, Math.min(1.0F, s * minepiece.noah.client.ComfortConfig.flashScale()));
 		start = System.nanoTime();
 		lines = withLines;
 		color = rgb;

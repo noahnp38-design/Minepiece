@@ -154,6 +154,13 @@ public enum DevilFruit {
 			new String[] {"Tobu Shigan « Bachi »", "Rankyaku « Gaichō »", "Shigan « Madara »", "Sai Dai Rin : Rokuōgan"},
 			new int[] {60, 200, 280, 600}, // W 3 s, X 10 s, C 14 s, V 30 s (NekoAbilities.cast, NekoAttacks)
 			false
+	),
+	OPE_OPE_NO_MI(
+			"Ope Ope no Mi",
+			"Fruit de l'Opération (Paramécia, Trafalgar Law) : B ouvre une ROOM, un dôme bleu translucide autour de toi (maintiens B pour l'agrandir de 10 à 30 blocs ; il reste fixe, dure 40 s, B pour le fermer). Tes techniques ne marchent que si toi et ta cible êtes dans la ROOM. W Shambles (échange de place avec la créature visée ; sur un bloc, tu t'y téléportes ; accroupi, tu échanges ta place avec le bloc), X Takt (maintenir : la cible ou des blocs s'élèvent et suivent ton regard ; relâche pour les lancer), C Counter Shock (décharge électrique à bout portant qui étourdit et saute sur les voisins), V Gamma Knife (coup ultime en cinématique : une lance-éclair verte se forme dans ta main, tu la tiens par le milieu, tu bondis et la plantes dans la poitrine de la cible ; des éclairs verts jaillissent de son corps et ses veines deviennent vertes : dégâts de l'intérieur qui ignorent l'armure. Tu lâches la lance : elle reste plantée et la frappe encore 3 fois, une fois par seconde).",
+			new String[] {"Shambles", "Takt", "Counter Shock", "Gamma Knife"},
+			new int[] {80, 200, 240, 360}, // W 4 s, X 10 s (au lancer), C 12 s, V 18 s (OpeAbilities) ; ROOM : OpeState.COOLDOWN
+			false
 	);
 
 	/** Techniques par page (touches W / X / V). */

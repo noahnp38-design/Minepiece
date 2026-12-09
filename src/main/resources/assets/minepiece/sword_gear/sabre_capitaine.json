@@ -1,0 +1,87 @@
+{
+  "_doc": "Fiche de sabre (registre des épéistes). Réglable à la main : mount, belt, back, styles, draw_animation, single_sword_only. « generated » est recalculé par tools/blender/make_sword_gear.py depuis le modèle du sabre (unités du modèle d'objet).",
+  "id": "minepiece:sabre_capitaine",
+  "mount": "hip",
+  "belt": {
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pitch": 0.0,
+    "yaw": 0.0,
+    "roll": 0.0
+  },
+  "styles": [
+    "ittoryu",
+    "nitoryu",
+    "santoryu"
+  ],
+  "single_sword_only": false,
+  "draw_animation": "katana",
+  "generated": {
+    "koiguchi": [
+      -2.6071,
+      7.5141,
+      8.0
+    ],
+    "axis": [
+      0.9993,
+      0.0376,
+      0.0
+    ],
+    "edge": [
+      0.0376,
+      -0.9993,
+      0.0
+    ],
+    "scale": 0.55,
+    "blade_length": 34.107,
+    "scabbard_length": 34.407,
+    "hand_grip": [
+      -3.2745,
+      6.4719,
+      8.0
+    ],
+    "mouth_grip": [
+      -9.3036,
+      5.5899,
+      8.0
+    ],
+    "attach": [
+      -1.0088,
+      5.8659,
+      8.0
+    ],
+    "scabbard_model": "minepiece:models/sword/sabre_capitaine_scabbard.quads",
+    "scabbard_texture": "minepiece:textures/entity/sword/sabre_capitaine_scabbard.png",
+    "item_model": "minepiece:item/sabre_capitaine",
+    "kind": "saber",
+    "display_right": {
+      "rotation": [
+        -6.67,
+        90.0,
+        86.67
+      ],
+      "translation": [
+        0.0,
+        6.2527,
+        -0.2491
+      ],
+      "scale": 0.55
+    },
+    "display_left": {
+      "rotation": [
+        -6.67,
+        -90.0,
+        -86.67
+      ],
+      "translation": [
+        0.0,
+        6.2527,
+        -0.2491
+      ],
+      "scale": 0.55
+    }
+  }
+}

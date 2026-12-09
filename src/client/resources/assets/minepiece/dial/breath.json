@@ -1,0 +1,49 @@
+{
+ "comment": "GÉNÉRÉ par tools/blender/dials/make_dials.py (px du modèle d'objet, 0..16, y vers le haut, avant = -z)",
+ "id": "breath",
+ "quads": 395,
+ "size": [
+  6.0,
+  8.0,
+  9.25
+ ],
+ "sockets": {
+  "emission_point": [
+   8.266,
+   7.656,
+   6.417
+  ],
+  "particle_socket": [
+   8.266,
+   7.575,
+   5.22
+  ],
+  "activation_point": [
+   8.874,
+   11.994,
+   10.315
+  ],
+  "energy_core": [
+   8.867,
+   8.487,
+   10.76
+  ],
+  "grip_socket": [
+   8.0,
+   7.36,
+   10.96
+  ],
+  "root": [
+   8.0,
+   8.0,
+   8.0
+  ]
+ },
+ "directions": {
+  "emission_point": [
+   0.0,
+   -0.0676,
+   -0.9977
+  ]
+ }
+}

@@ -51,6 +51,9 @@ public final class FruitHud {
 	private static final Identifier[] MAGU_ICONS = icons("magu", 4);
 	/** Neko Neko no Mi, modèle Léopard : Bachi, Gaichō, Madara, Rokuōgan (tools/neko/MakeNekoFx.java). */
 	private static final Identifier[] NEKO_ICONS = icons("neko", 4);
+	/** Ope Ope no Mi : Shambles, Takt, Counter Shock, Gamma Knife (tools/ope/MakeOpeArt.java). */
+	private static final Identifier[] OPE_ICONS = icons("ope", 4);
+	private static final int OPE_COLOR = 0xFF8FDCFF;
 
 	private static Identifier[] icons(String prefix) {
 		return icons(prefix, 3);
@@ -88,6 +91,7 @@ public final class FruitHud {
 					minepiece.noah.client.gomu.GomuFx.gear(Minecraft.getInstance().player)))];
 			case MAGU_MAGU_NO_MI -> MAGU_ICONS;
 			case NEKO_NEKO_NO_MI -> NEKO_ICONS;
+			case OPE_OPE_NO_MI -> OPE_ICONS;
 		};
 	}
 
@@ -131,6 +135,7 @@ public final class FruitHud {
 			case GOMU_GOMU_NO_MI -> 0xFFB48CFF;
 			case MAGU_MAGU_NO_MI -> 0xFFFF6500;
 			case NEKO_NEKO_NO_MI -> 0xFFE0A63A;
+			case OPE_OPE_NO_MI -> OPE_COLOR;
 		};
 	}
 	private static final int SIZE = 18;
@@ -222,6 +227,22 @@ public final class FruitHud {
 			};
 			zoanBanner(g, mc.font, x0, y - 13, form, 0xFFE0A63A, AbilityKeys.formHumanLabel());
 		}
+		if (fruit == DevilFruit.OPE_OPE_NO_MI) {
+			// Ope : ROOM ouverte (temps restant, clignote les 5 dernières secondes), sa recharge, ou prête ; B pour l'ouvrir / fermer
+			var room = minepiece.noah.ability.ope.OpeAbilities.state(mc.player);
+			long now = mc.level.getGameTime();
+			String label = "ROOM";
+			int color = 0xFF6E9AAE;
+			if (room.open()) {
+				long left = Math.max(0, (room.end() - now + 19) / 20);
+				label = "ROOM " + left + " s";
+				color = left <= 5 && System.currentTimeMillis() / 400 % 2 == 0 ? 0xFFFFFFFF : OPE_COLOR;
+			} else if (now < room.cooldownEnd()) {
+				label = "Recharge " + (room.cooldownEnd() - now + 19) / 20 + " s";
+				color = 0xFFA8A098;
+			}
+			zoanBanner(g, mc.font, x0, y - 13, label, color, AbilityKeys.formHumanLabel());
+		}
 		if (fruit == DevilFruit.TORI_TORI_NO_MI_PHOENIX) {
 			var s = mc.player.getAttached(ModAttachments.PHOENIX);
 			int f = s == null ? 0 : s.form();
@@ -273,7 +294,7 @@ public final class FruitHud {
 				|| fruit == DevilFruit.SUKE_SUKE_NO_MI || fruit == DevilFruit.HIE_HIE_NO_MI || fruit == DevilFruit.BOMU_BOMU_NO_MI || fruit == DevilFruit.USHI_USHI_NO_MI
 				|| fruit == DevilFruit.YAMI_YAMI_NO_MI || fruit == DevilFruit.SORU_SORU_NO_MI || fruit == DevilFruit.DOKU_DOKU_NO_MI || fruit == DevilFruit.SUPA_SUPA_NO_MI
 				|| fruit == DevilFruit.BUKI_BUKI_NO_MI || fruit == DevilFruit.GOMU_GOMU_NO_MI || fruit == DevilFruit.MAGU_MAGU_NO_MI
-				|| fruit == DevilFruit.NEKO_NEKO_NO_MI) {
+				|| fruit == DevilFruit.NEKO_NEKO_NO_MI || fruit == DevilFruit.OPE_OPE_NO_MI) {
 			// Zushi : les logos ont déjà leur propre cadre doré -> pas de bordure colorée, le logo prend toute la case.
 			// Doku : pendant le Venom Demon, W / X / C passent du violet au rouge
 			Identifier icon = abilityIcon(fruit, slot, -1);

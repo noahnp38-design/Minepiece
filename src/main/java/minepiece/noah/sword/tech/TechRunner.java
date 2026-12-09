@@ -82,6 +82,8 @@ public final class TechRunner {
 		final int seed;
 		public final int flags;
 		final float comboK, rangeK;
+		/** Dimension du lancer : la technique s'arrête si le joueur en change (portail, téléportation). */
+		final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
 		/** Direction horizontale de la technique (regard au lancement, mise à jour aux dashs). */
 		public Vec3 look;
 		Vec3 pathFrom, pathTo;
@@ -104,6 +106,7 @@ public final class TechRunner {
 			this.flags = flags;
 			this.comboK = comboK;
 			this.rangeK = (flags & TechNet.F_KING) != 0 ? 1.2F : 1.0F;
+			this.dimension = player.level().dimension();
 			this.look = TechHits.flat(player.getYRot());
 			this.pathFrom = player.position();
 			this.pathTo = player.position();
@@ -304,7 +307,8 @@ public final class TechRunner {
 		while (it.hasNext()) {
 			Run run = it.next();
 			ServerPlayer p = run.player;
-			boolean valid = p.isAlive() && !p.isRemoved() && SwordGear.state(p) == DrawState.ATTACKING;
+			boolean valid = p.isAlive() && !p.isRemoved() && SwordGear.state(p) == DrawState.ATTACKING
+					&& p.level().dimension() == run.dimension;
 			if (!valid) {
 				cleanup(run);
 				TechNet.around(p, new TechNet.PlayPayload(p.getId(), "", 0L, 0, 0, 0F));
@@ -359,7 +363,7 @@ public final class TechRunner {
 						run.look = run.dashDir;
 						run.pathFrom = p.position();
 					}
-					Vec3 v = run.dashDir.scale(m.distance() / Math.max(1, m.ticks()));
+					Vec3 v = run.dashDir.scale(m.distance() * m.step(t));
 					move(p, new Vec3(v.x, Math.min(0.0, p.getDeltaMovement().y), v.z));
 					run.pathTo = p.position().add(v);
 					if (t == m.tick() + m.ticks() - 1) run.dashDir = null;

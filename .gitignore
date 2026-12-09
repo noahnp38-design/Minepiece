@@ -53,3 +53,6 @@ tools/**/captures_jeu/
 /captures/
 /captures-refonte-npc/
 tools/captures_*.png
+
+# aperçus temporaires
+tools/**/_tmp/

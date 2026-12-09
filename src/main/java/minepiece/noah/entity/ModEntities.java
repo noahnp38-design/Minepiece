@@ -35,6 +35,34 @@ public final class ModEntities {
 					.clientTrackingRange(8)
 					.build(MARINE_GUNNER_KEY));
 
+	// ------------------------------------------------------------------ officiers de la Marine (MarineOfficerEntity)
+	// Gabarit d'un joueur ; la cape « Justice » dépasse un peu derrière. Oeufs ou /summon.
+
+	/** Lieutenant : mène une patrouille sur trois, garde le bureau de l'avant-poste. */
+	public static final EntityType<MarineOfficerEntity> MARINE_LIEUTENANT = officer(MarineOfficerEntity.Rank.LIEUTENANT);
+	/** Commandant : les officiers du grand navire de la Marine. */
+	public static final EntityType<MarineOfficerEntity> MARINE_COMMANDER = officer(MarineOfficerEntity.Rank.COMMANDER);
+	/** Capitaine : le capitaine du grand navire de la Marine. */
+	public static final EntityType<MarineOfficerEntity> MARINE_CAPTAIN = officer(MarineOfficerEntity.Rank.CAPTAIN);
+
+	private static EntityType<MarineOfficerEntity> officer(MarineOfficerEntity.Rank rank) {
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, MinePiece.id(rank.id));
+		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+				EntityType.Builder.<MarineOfficerEntity>of((type, level) -> new MarineOfficerEntity(type, level, rank), MobCategory.CREATURE)
+						.sized(0.6F, 1.95F)
+						.clientTrackingRange(10)
+						.build(key));
+	}
+
+	/** Le type d'entité d'un grade. */
+	public static EntityType<MarineOfficerEntity> officerType(MarineOfficerEntity.Rank rank) {
+		return switch (rank) {
+			case LIEUTENANT -> MARINE_LIEUTENANT;
+			case COMMANDER -> MARINE_COMMANDER;
+			case CAPTAIN -> MARINE_CAPTAIN;
+		};
+	}
+
 	public static final ResourceKey<EntityType<?>> MORGAN_KEY = ResourceKey.create(Registries.ENTITY_TYPE, MinePiece.id("morgan"));
 
 	/** Boss : Capitaine Morgan, proportions d'un joueur (2 blocs) ; la cape et la hache dépassent. Oeuf ou /summon minepiece:morgan. */
@@ -120,6 +148,9 @@ public final class ModEntities {
 	public static void init() {
 		FabricDefaultAttributeRegistry.register(MARINE, MarineEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(MARINE_GUNNER, MarineGunnerEntity.createAttributes());
+		for (MarineOfficerEntity.Rank rank : MarineOfficerEntity.Rank.values()) {
+			FabricDefaultAttributeRegistry.register(officerType(rank), rank.attributes());
+		}
 		FabricDefaultAttributeRegistry.register(MORGAN, MorganEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(ROGER, RogerEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(WHITEBEARD, WhitebeardEntity.createAttributes());

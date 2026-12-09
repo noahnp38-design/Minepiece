@@ -1,0 +1,12 @@
+{
+  "_comment": "Marine officers (MarineOfficerEntity): ranks, spawn eggs and swords.",
+  "entity.minepiece.lieutenant_marine": "Marine Lieutenant",
+  "entity.minepiece.commandant_marine": "Marine Commander",
+  "entity.minepiece.capitaine_marine": "Marine Captain",
+  "item.minepiece.lieutenant_marine_spawn_egg": "Marine Lieutenant Spawn Egg",
+  "item.minepiece.commandant_marine_spawn_egg": "Marine Commander Spawn Egg",
+  "item.minepiece.capitaine_marine_spawn_egg": "Marine Captain Spawn Egg",
+  "item.minepiece.sabre_lieutenant": "Lieutenant's Saber",
+  "item.minepiece.rapiere_commandant": "Commander's Rapier",
+  "item.minepiece.sabre_capitaine": "Captain's Saber"
+}

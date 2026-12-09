@@ -21,15 +21,12 @@ public final class GoroConfig {
 	public boolean destroyTerrain = true;
 	public double damageMultiplier = 1.0;
 
-	// ---- Sango (touche maintenue, 3 niveaux)
-	public int sangoLevel2Ticks = 20;
-	public int sangoLevel3Ticks = 50;
-	public int sangoMaxChargeTicks = 90;
+	// ---- Sango (touche maintenue, 2 paliers : éclair, puis dragon de foudre)
+	/** Charge (ticks) à partir de laquelle le Sango devient le dragon de foudre (tout le corps devient foudre). */
+	public int sangoDragonTicks = 40;
+	public int sangoMaxChargeTicks = 80;
 	public double sangoRange = 40.0;
 	public double sangoBoltDamage = 9.0;
-	public double sangoDogDamage = 18.0;
-	public double sangoDogRadius = 3.5;
-	public double sangoDogCrater = 1.8;
 	public double sangoDragonDamage = 34.0;
 	public double sangoDragonRadius = 8.0;
 	public double sangoDragonCrater = 5.0;
@@ -122,9 +119,8 @@ public final class GoroConfig {
 
 	private void sanitize() {
 		damageMultiplier = Math.max(0.0, damageMultiplier);
-		sangoLevel2Ticks = Math.max(1, sangoLevel2Ticks);
-		sangoLevel3Ticks = Math.max(sangoLevel2Ticks + 1, sangoLevel3Ticks);
-		sangoMaxChargeTicks = Math.max(sangoLevel3Ticks, sangoMaxChargeTicks);
+		sangoDragonTicks = Math.max(1, sangoDragonTicks);
+		sangoMaxChargeTicks = Math.max(sangoDragonTicks, sangoMaxChargeTicks);
 		sangoRange = Math.max(4.0, Math.min(120.0, sangoRange));
 		elThorRange = Math.max(4.0, Math.min(160.0, elThorRange));
 		elThorPrepareTicks = Math.max(10, Math.min(200, elThorPrepareTicks));
@@ -139,7 +135,6 @@ public final class GoroConfig {
 		raigoMinSphere = Math.max(0.5, raigoMinSphere);
 		raigoMaxSphere = Math.max(raigoMinSphere, Math.min(16.0, raigoMaxSphere));
 		defibrillatorHealth = Math.max(0.05, Math.min(1.0, defibrillatorHealth));
-		sangoDogCrater = Math.min(sangoDogCrater, 6.0);
 		sangoDragonCrater = Math.min(sangoDragonCrater, 16.0);
 		if (configVersion < 4 && elThorCrater == 6.5) {
 			// v4 : El Thor perce le sol (puits) et creuse un cratère plus grand

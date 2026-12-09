@@ -83,6 +83,8 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		minepiece.noah.client.soru.SoruRidePose.apply(this, state);
 		// Doku Doku no Mi : lancers (Chloro Ball), souffle, bras ouverts de l'Hydra, rugissement du Venom Demon
 		minepiece.noah.client.doku.DokuPose.apply(this, state);
+		// Ope Ope no Mi : bras tendu, paume vers le bas, pendant la charge de la ROOM (l'anneau tourbillon sous la main)
+		minepiece.noah.client.ope.OpePose.apply(this, state);
 		// Buki Buki no Mi : jambe-revolver, jambe-Gatling pointées vers le viseur ; Espada Girl : haut du corps caché (la lame)
 		minepiece.noah.client.buki.BukiPose.apply(this, state.getData(minepiece.noah.client.buki.BukiFx.KEY));
 		// Gomu Gomu no Mi : bras étirés cachés (dessinés dans le monde), élans des coups, posture du Gear Second, Boundman
@@ -199,8 +201,14 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		}
 		float t = time;
 		switch (pose) {
-			case minepiece.noah.ability.goro.GoroPose.ARM_FORWARD -> {
-				float k = Math.min(1.0F, t / 4.0F);
+			case minepiece.noah.ability.goro.GoroPose.ARM_FORWARD, minepiece.noah.ability.goro.GoroPose.SANGO_BODY,
+					minepiece.noah.ability.goro.GoroPose.SANGO_FADE_ARM, minepiece.noah.ability.goro.GoroPose.SANGO_FADE_BODY -> {
+				// Sango : le bras se tend (charge), reste tendu quand tout le corps devient foudre, puis retombe à la fin
+				float k = switch (pose) {
+					case minepiece.noah.ability.goro.GoroPose.ARM_FORWARD -> Math.min(1.0F, t / 4.0F);
+					case minepiece.noah.ability.goro.GoroPose.SANGO_BODY -> 1.0F;
+					default -> Math.max(0.0F, 1.0F - t / 4.0F);
+				};
 				this.rightArm.xRot += (this.head.xRot - 1.57F - this.rightArm.xRot) * k;
 				this.rightArm.yRot += (this.head.yRot - this.rightArm.yRot) * k;
 				this.rightArm.zRot *= 1.0F - k;

@@ -53,6 +53,14 @@ public class MakeWeaponItem {
 					: gryphon ? new double[] {0, -9.7, 0} : mogura ? new double[] {0, 26.0, 0} : cloud ? new double[] {0, -24.8, 0} : nom.equals("marine_saber") ? new double[] {0, -9.1, 0}
 					: new double[] {0, -13.5, 0};   // milieu de la poignée (Gryphon : poignée courte de sabre ; Mogura : sur la hampe)
 			length = yoru || kiri || kikoku || mogura || cloud ? 47.5 : 45.3;
+			// épées des officiers de la Marine (tools/MakeMarineOfficerSwords.java) : milieu de la fusée ; rapière et grand
+			// sabre du capitaine (avec sa dragonne) un peu plus longs en main
+			switch (nom) {
+				case "sabre_lieutenant" -> grip = new double[] {0, -8.85, 0};
+				case "rapiere_commandant" -> { grip = new double[] {0, -8.05, 0}; length = 47.5; }
+				case "sabre_capitaine" -> { grip = new double[] {0, -9.05, 0}; length = 47.5; }
+				default -> {}
+			}
 			handScale = yoru ? 1.2 : kiri ? 1.35 : kikoku ? 1.3 : cloud ? 1.35 : 1.0;
 			if (cloud) {
 				// pommeau en boule : ses couches (larges en travers) ne doivent pas toucher la limite -16 du modèle d'objet ;

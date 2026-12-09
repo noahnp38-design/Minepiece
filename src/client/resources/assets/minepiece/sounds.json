@@ -137,6 +137,86 @@
     ],
     "subtitle": "subtitles.minepiece.galaxy.land"
   },
+  "ope.room_open": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/room_open",
+        "stream": false
+      }
+    ]
+  },
+  "ope.room_set": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/room_set",
+        "stream": false
+      }
+    ]
+  },
+  "ope.room_close": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/room_close",
+        "stream": false
+      }
+    ]
+  },
+  "ope.shambles": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/shambles",
+        "stream": false
+      }
+    ]
+  },
+  "ope.takt_lift": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/takt_lift",
+        "stream": false
+      }
+    ]
+  },
+  "ope.takt_throw": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/takt_throw",
+        "stream": false
+      }
+    ]
+  },
+  "ope.counter_shock": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/counter_shock",
+        "stream": false
+      }
+    ]
+  },
+  "ope.gamma_charge": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/gamma_charge",
+        "stream": false
+      }
+    ]
+  },
+  "ope.gamma_pierce": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/gamma_pierce",
+        "stream": false
+      }
+    ]
+  },
+  "ope.amputate": {
+    "sounds": [
+      {
+        "name": "minepiece:ope/amputate",
+        "stream": false
+      }
+    ]
+  },
   "magu.volcano_rumble": {
     "sounds": [
       {
@@ -541,5 +621,108 @@
       }
     ],
     "subtitle": "subtitles.minepiece.blackleg.land"
+  },
+  "sword_tech.sanzen_stance": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/stance",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_stance"
+  },
+  "sword_tech.sanzen_whoosh": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/whoosh",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_whoosh"
+  },
+  "sword_tech.sanzen_vortex": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/vortex",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_vortex"
+  },
+  "sword_tech.sanzen_dash": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/dash",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_dash"
+  },
+  "sword_tech.sanzen_step": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/step",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_step"
+  },
+  "sword_tech.sanzen_guard": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/guard",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_guard"
+  },
+  "sword_tech.sanzen_slash": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/slash",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_slash"
+  },
+  "sword_tech.sanzen_impact": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/impact",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_impact"
+  },
+  "sword_tech.sanzen_shockwave": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/shockwave",
+        "stream": false,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_shockwave"
+  },
+  "sword_tech.sanzen_ring": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/ring",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_ring"
+  },
+  "sword_tech.sanzen_debris": {
+    "sounds": [
+      {
+        "name": "minepiece:sword_tech/sanzen/debris",
+        "stream": false,
+        "attenuation_distance": 32
+      }
+    ],
+    "subtitle": "subtitles.minepiece.sword_tech.sanzen_debris"
   }
 }

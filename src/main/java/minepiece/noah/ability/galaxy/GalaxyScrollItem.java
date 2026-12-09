@@ -29,7 +29,11 @@ public class GalaxyScrollItem extends Item {
 			sp.sendSystemMessage(Component.translatable("message.minepiece.galaxy.already"), true);
 			return InteractionResult.FAIL;
 		}
-		GalaxyStyle.learn(sp);
+		// un seul style de combat : s'il en a déjà un autre, avertissement et second clic droit pour confirmer
+		if (!minepiece.noah.style.CombatStyles.confirmScroll(sp, minepiece.noah.data.CombatStyle.GALAXY)) {
+			return InteractionResult.FAIL;
+		}
+		minepiece.noah.style.CombatStyles.learn(sp, minepiece.noah.data.CombatStyle.GALAXY);
 		stack.consume(1, player);
 		server.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 0.8F);
 		server.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 0.6F);

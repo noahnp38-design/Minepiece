@@ -17,22 +17,29 @@
 	"entrypoints": {
 		"main": [
 			"minepiece.noah.MinePiece",
-			"minepiece.noah.sword.SwordMod"
+			"minepiece.noah.sword.SwordMod",
+			"minepiece.noah.dial.DialMod"
 		],
 		"client": [
 			"minepiece.noah.client.MinePieceClient",
-			"minepiece.noah.client.sword.SwordClient"
+			"minepiece.noah.client.sword.SwordClient",
+			"minepiece.noah.client.dial.DialClient"
 		]
 	},
 	"mixins": [
 		"minepiece.mixins.json",
 		"minepiece.sword.mixins.json",
+		"minepiece.dial.mixins.json",
 		{
 			"config": "minepiece.client.mixins.json",
 			"environment": "client"
 		},
 		{
 			"config": "minepiece.sword.client.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "minepiece.dial.client.mixins.json",
 			"environment": "client"
 		}
 	],

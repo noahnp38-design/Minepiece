@@ -1,6 +1,0 @@
-{
- "parent": "minecraft:item/generated",
- "textures": {
-  "layer0": "minepiece:item/cloud_sword_icon"
- }
-}

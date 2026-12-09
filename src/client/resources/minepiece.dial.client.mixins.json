@@ -1,0 +1,18 @@
+{
+	"required": true,
+	"package": "minepiece.noah.client.dial.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"SpecialRenderersAccess",
+		"DialScreenAccess",
+		"DialAvatarMixin",
+		"DialHumanoidMixin",
+		"DialFirstPersonMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

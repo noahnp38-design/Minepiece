@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Goro Goro no Mi (fruit de la Foudre, Ener) : point d'entrée.
- * - attaque 1 : Sango, touche maintenue (éclair / chien de foudre / dragon de foudre) ;
+ * - attaque 1 : Sango, touche maintenue (éclair / dragon de foudre ; le bras puis tout le corps deviennent foudre) ;
  * - attaque 2 : El Thor (cumulonimbus + gigantesque éclair sur la zone visée) ;
  * - attaque 3 : Mamaragan (touche C) : immense nuage d'orage, pluie d'éclairs dans un grand rayon ;
  * - attaque 4 : Raigo (touche V), touche maintenue (sphère de foudre géante qui grossit, puis lancée) ;
