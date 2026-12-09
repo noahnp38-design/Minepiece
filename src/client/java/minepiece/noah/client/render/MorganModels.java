@@ -1,5 +1,8 @@
 package minepiece.noah.client.render;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import minepiece.noah.MinePiece;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -9,6 +12,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.core.Direction;
 
 /**
  * Capitaine Morgan « Main-Hache » d'après sa tenue de combat dans l'anime : skin Minecraft 64 x 64 standard (SkinMesh)
@@ -17,6 +21,10 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
  * une attache qui remonte le long de la joue jusqu'à un boulon vissé devant l'oreille),
  * main-hache (manchon noir riveté, manche en bois qui dépasse, lame noire puis acier strié, tranchant festonné) au bout
  * d'un bras droit articulé au coude (il la porte sur l'épaule), bouts des bottes, bras musclés. Textures : tools/MakeSkins.java.
+ *
+ * Squelette articulé : les deux bras sont coupés au coude (pièce « forearm ») et les deux jambes au genou (pièce
+ * « shin »), mêmes UV que le skin (le dessous de la main et la semelle gardent leur texture ; les faces qui apparaissent
+ * quand l'articulation plie reprennent la couleur du membre). Les poses sont calculées par {@link MorganPose}.
  */
 public final class MorganModels {
 	public static final ModelLayerLocation MORGAN = new ModelLayerLocation(MinePiece.id("morgan"), "main");
@@ -31,18 +39,41 @@ public final class MorganModels {
 		ModelLayerRegistry.registerModelLayer(MORGAN_EXTRAS, MorganModels::createExtras);
 	}
 
+	/**
+	 * Faces d'une moitié de membre. Dans le repère du modèle (y vers le bas), la face « UP » d'une boîte est celle du
+	 * bas à l'écran (UV du « dessous » du skin) et la face « DOWN » celle du haut.
+	 */
+	private static final Set<Direction> NO_END = EnumSet.complementOf(EnumSet.of(Direction.UP));
+	private static final Set<Direction> END = EnumSet.of(Direction.UP);
+
 	public static LayerDefinition create() {
-		// bras droit coupé au coude (bras + avant-bras de 6 pixels, mêmes UV que le bras du skin) pour porter la hache
-		// sur l'épaule
 		MeshDefinition mesh = SkinMesh.create();
-		CubeDeformation outer = new CubeDeformation(0.25F);
-		PartDefinition arm = mesh.getRoot().addOrReplaceChild("right_arm", CubeListBuilder.create()
-				.texOffs(40, 16).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 6.0F, 4.0F)
-				.texOffs(40, 32).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(-5.0F, 2.0F, 0.0F));
-		arm.addOrReplaceChild("forearm", CubeListBuilder.create()
-				.texOffs(40, 22).addBox(-3.0F, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F)
-				.texOffs(40, 38).addBox(-3.0F, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(0.0F, 4.0F, 0.0F));
+		PartDefinition root = mesh.getRoot();
+		// bras : épaule -> coude (6 pixels) puis avant-bras (6 pixels)
+		limb(root, "right_arm", "forearm", -3.0F, -2.0F, 40, 16, 40, 32, -5.0F, 2.0F, 4.0F);
+		limb(root, "left_arm", "forearm", -1.0F, -2.0F, 32, 48, 48, 48, 5.0F, 2.0F, 4.0F);
+		// jambes : cuisse (6 pixels) puis tibia et botte (6 pixels)
+		limb(root, "right_leg", "shin", -2.0F, 0.0F, 0, 16, 0, 32, -1.9F, 12.0F, 6.0F);
+		limb(root, "left_leg", "shin", -2.0F, 0.0F, 16, 48, 0, 48, 1.9F, 12.0F, 6.0F);
 		return LayerDefinition.create(mesh, 64, 64);
+	}
+
+	/**
+	 * Un membre du skin (4 x 12 x 4, UV du skin en (u, v), seconde couche en (ou, ov)) coupé en deux moitiés de 6 pixels,
+	 * la seconde articulée à « joint » pixels sous l'attache. Le haut du membre et son extrémité (main, semelle) gardent
+	 * leur texture ; les deux faces de l'articulation prennent un morceau de la face avant, à la bonne hauteur.
+	 */
+	private static void limb(PartDefinition root, String name, String lower, float x, float y, int u, int v, int ou, int ov,
+			float px, float py, float joint) {
+		CubeDeformation outer = new CubeDeformation(0.25F);
+		PartDefinition upper = root.addOrReplaceChild(name, CubeListBuilder.create()
+				.texOffs(u, v).addBox(x, y, -2.0F, 4.0F, 6.0F, 4.0F, NO_END)
+				.texOffs(u - 4, v + 6).addBox(x, y, -2.0F, 4.0F, 6.0F, 4.0F, END)
+				.texOffs(ou, ov).addBox(x, y, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(px, py, 0.0F));
+		upper.addOrReplaceChild(lower, CubeListBuilder.create()
+				.texOffs(u, v + 6).addBox(x, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F, NO_END)
+				.texOffs(u, v).addBox(x, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F, END)
+				.texOffs(ou, ov + 6).addBox(x, 0.0F, -2.0F, 4.0F, 6.0F, 4.0F, outer), PartPose.offset(0.0F, joint, 0.0F));
 	}
 
 	public static LayerDefinition createExtras() {
@@ -99,6 +130,7 @@ public final class MorganModels {
 		// jusqu'au tranchant)
 		PartDefinition forearm = root.getChild("right_arm").addOrReplaceChild("forearm", CubeListBuilder.create(),
 				PartPose.offset(0.0F, 4.0F, 0.0F));
+		root.getChild("left_arm").addOrReplaceChild("forearm", CubeListBuilder.create(), PartPose.offset(0.0F, 4.0F, 0.0F));
 		CubeListBuilder axe = CubeListBuilder.create()
 				.texOffs(0, 72).addBox(-2.5F, 1.0F, -2.5F, 5.0F, 6.0F, 5.0F)
 				.texOffs(0, 24).addBox(-1.5F, 7.0F, -1.5F, 3.0F, 4.0F, 3.0F)
@@ -108,10 +140,11 @@ public final class MorganModels {
 			axe.texOffs(40 + 4 * i, 72).addBox(-0.5F, BLADE[i][0] - 4.0F, 6.5F + i, 1.0F, BLADE[i][1], 1.0F);
 		}
 		forearm.addOrReplaceChild("axe", axe, PartPose.offset(-1.0F, 0.0F, 0.0F));
-		// bouts des bottes : une coque qui dépasse devant chaque pied (bottes massives comme dans l'anime)
+		// bouts des bottes : une coque qui dépasse devant chaque pied (bottes massives comme dans l'anime), au bout du tibia
 		for (String leg : new String[] {"right_leg", "left_leg"}) {
-			root.getChild(leg).addOrReplaceChild("toe", CubeListBuilder.create()
-					.texOffs(32, 24).addBox(-2.0F, 10.0F, -3.0F, 4.0F, 2.0F, 1.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
+			PartDefinition shin = root.getChild(leg).addOrReplaceChild("shin", CubeListBuilder.create(), PartPose.offset(0.0F, 6.0F, 0.0F));
+			shin.addOrReplaceChild("toe", CubeListBuilder.create()
+					.texOffs(32, 24).addBox(-2.0F, 4.0F, -3.0F, 4.0F, 2.0F, 1.0F, new CubeDeformation(0.05F)), PartPose.ZERO);
 		}
 		return LayerDefinition.create(mesh, SkinMesh.EXTRAS_SIZE, SkinMesh.EXTRAS_SIZE);
 	}

@@ -24,7 +24,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * Capitaine Morgan : captures en jeu (face, trois-quarts, profil, dos, trois-quarts arrière, visage, plan large,
  * coup de hache, frappe au sol, ruée, sonné), puis plans filmés image par image (monde figé, /tick step 1, deux images
- * par tick) : marche hache sur l'épaule (travelling de côté, puis face à la caméra) et les trois attaques.
+ * par tick) : marche hache sur l'épaule (travelling de côté, puis face à la caméra), les trois attaques, la ruée
+ * contre un mur et le rugissement ; enfin un combat réel (rythme des attaques, rugissement sous 50 % de vie).
  *   ./gradlew runClientGameTest     (captures : build/run/clientGameTest/screenshots, préfixe morgan_ ;
  *                                    images des plans : build/run/clientGameTest/morgan_video/<plan>/f00000.png…)
  */
@@ -144,6 +145,16 @@ public class MorganVisualTest implements FabricClientGameTest {
 			unfreeze(ctx, server);
 			teleportMorgan(server, cx, cz + 1.6);
 			wall(server, 2, 0.0, false);
+			// rugissement (il s'enrage), vu de trois-quarts face
+			teleportMorgan(server, cx, cz);
+			ctx.waitTicks(30);
+			fixedCamera(28.0, 5.2, 1.5, cz);
+			clearFx(ctx);
+			freeze(ctx, server);
+			film(ctx, server, "06_rugissement", 4);
+			startAction(server, MorganEntity.ACTION_ROAR);
+			film(ctx, server, "06_rugissement", MorganEntity.ROAR_LENGTH + 10);
+			unfreeze(ctx, server);
 			combat(ctx, server);
 		} finally {
 			TestCamera.hideHud = false;
@@ -252,7 +263,7 @@ public class MorganVisualTest implements FabricClientGameTest {
 			ctx.waitTick();
 		}
 		StringBuilder log = new StringBuilder("MORGAN_COMBAT :");
-		int[] count = new int[6];
+		int[] count = new int[8];
 		int prevTick = -1, prevType = 0, minRest = Integer.MAX_VALUE;
 		for (int[] a : starts) {
 			log.append(' ').append(a[1]).append('@').append(a[0]);
@@ -272,6 +283,28 @@ public class MorganVisualTest implements FabricClientGameTest {
 		System.out.println("MORGAN_COMBAT_BILAN : coups " + count[1] + ", frappes au sol " + count[2] + ", ruées " + count[3]
 				+ ", sonné " + count[5] + ", pause minimale entre deux attaques " + minRest + " ticks"
 				+ (kinds >= 2 && minRest >= 24 ? " -> OK" : " -> PROBLÈME"));
+		// sous la moitié de sa vie, il doit s'arrêter pour rugir (une seule fois)
+		server.runOnServer(s -> morgan(s).setHealth(morgan(s).getMaxHealth() * 0.4F));
+		int[] roars = {0};
+		last[0] = -1;
+		for (int tick = 0; tick < 160; tick++) {
+			server.runOnServer(s -> {
+				try {
+					java.lang.reflect.Field f = MorganEntity.class.getDeclaredField("DATA_ACTION");
+					f.setAccessible(true);
+					int v = morgan(s).getEntityData().get((net.minecraft.network.syncher.EntityDataAccessor<Integer>) f.get(null));
+					if (v != last[0]) {
+						if ((v & 7) == MorganEntity.ACTION_ROAR && last[0] != -1) roars[0]++;
+						last[0] = v;
+					}
+				} catch (ReflectiveOperationException ex) {
+					throw new RuntimeException(ex);
+				}
+			});
+			if (tick == 150) ctx.takeScreenshot("morgan_17_enrage");
+			ctx.waitTick();
+		}
+		System.out.println("MORGAN_RUGISSEMENT : " + roars[0] + (roars[0] == 1 ? " -> OK" : " -> PROBLÈME"));
 	}
 
 	/**

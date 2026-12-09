@@ -43,8 +43,8 @@ import net.minecraft.world.phys.Vec3;
  *  - Ruée : contre une cible à distance, il se ramasse ({@link #CHARGE_RUN} ticks, bras-hache tendu sur le côté), puis
  *    fonce tout droit et fauche le premier ennemi touché. S'il percute un mur, il reste sonné {@link #DAZED_LENGTH}
  *    ticks et encaisse alors 50 % de dégâts en plus.
- *  - Sous 50 % de vie : rugissement, un peu plus rapide, temps de recharge 20 % plus courts (il souffle de la vapeur
- *    par le nez).
+ *  - Sous 50 % de vie : il s'arrête pour rugir ({@link #ROAR_LENGTH} ticks, bras écartés, tête renversée), puis il est
+ *    un peu plus rapide et ses temps de recharge sont 20 % plus courts (il souffle de la vapeur par le nez).
  *
  * Effets : en géométrie 3D, dessinés par chaque client à partir de l'action synchronisée (MorganFx, côté client) :
  * traînée de hache en volume, disque d'alerte, fissures, dalles et rochers, mur de poussière, flèches de la ruée,
@@ -63,6 +63,8 @@ public class MorganEntity extends MarineEntity {
 	public static final int ACTION_CHARGE_END = 4;
 	/** Sonné après avoir percuté un mur. */
 	public static final int ACTION_DAZED = 5;
+	/** Rugissement quand il s'enrage (aucun dégât) : il se ramasse puis se déploie à {@link #ROAR_BURST}. */
+	public static final int ACTION_ROAR = 6;
 	public static final int SWING_HIT = 10;
 	public static final int SWING_LENGTH = 18;
 	public static final int SLAM_HIT = 20;
@@ -71,6 +73,8 @@ public class MorganEntity extends MarineEntity {
 	public static final int CHARGE_LENGTH = CHARGE_RUN + 18;
 	public static final int CHARGE_END_LENGTH = 16;
 	public static final int DAZED_LENGTH = 50;
+	public static final int ROAR_BURST = 8;
+	public static final int ROAR_LENGTH = 30;
 	private static final double SWING_RANGE = 4.2;
 	private static final double SLAM_RADIUS = 4.5;
 	/** Vitesse de la ruée (blocs par tick) et distances de la cible où il la tente. */
@@ -86,12 +90,15 @@ public class MorganEntity extends MarineEntity {
 	private final ServerBossEvent bossBar = new ServerBossEvent(java.util.UUID.randomUUID(),
 			Component.literal("Capitaine Morgan, la Main-Hache"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
 	private boolean enraged;
+	/** Il vient de passer sous 50 % de vie : il rugira dès qu'il aura fini son action en cours. */
+	private boolean roarPending;
 	/** Ticks restants pendant lesquels il est sonné (serveur). */
 	private int dazedTicks;
 
-	// Côté client : dernière action reçue et tick de son début.
+	// Côté client : dernière action reçue et tick de son début ; durée qu'avait atteinte l'action précédente.
 	private int clientActionType;
 	private int clientActionTick = -1000;
+	private int clientPrevTime;
 
 	public MorganEntity(EntityType<? extends PathfinderMob> type, Level level) {
 		super(type, level);
@@ -160,7 +167,7 @@ public class MorganEntity extends MarineEntity {
 		}
 		if (!this.enraged && this.getHealth() < this.getMaxHealth() * 0.5F) {
 			this.enraged = true;
-			this.playSound(SoundEvents.RAVAGER_ROAR, 3.0F, 0.8F);
+			this.roarPending = true;
 			var speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
 			if (speed != null) {
 				speed.setBaseValue(0.29);
@@ -184,6 +191,7 @@ public class MorganEntity extends MarineEntity {
 			case ACTION_CHARGE -> CHARGE_LENGTH;
 			case ACTION_CHARGE_END -> CHARGE_END_LENGTH;
 			case ACTION_DAZED -> DAZED_LENGTH;
+			case ACTION_ROAR -> ROAR_LENGTH;
 			default -> 0;
 		};
 	}
@@ -192,6 +200,7 @@ public class MorganEntity extends MarineEntity {
 	public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
 		super.onSyncedDataUpdated(key);
 		if (DATA_ACTION.equals(key) && this.level().isClientSide()) {
+			this.clientPrevTime = this.tickCount - this.clientActionTick;
 			this.clientActionType = this.entityData.get(DATA_ACTION) & 7;
 			this.clientActionTick = this.tickCount;
 		}
@@ -206,6 +215,16 @@ public class MorganEntity extends MarineEntity {
 	/** Ticks écoulés depuis le début de l'action affichée. */
 	public float actionTime(float partialTick) {
 		return this.tickCount - this.clientActionTick + partialTick;
+	}
+
+	/** Dernière action lancée, même terminée (le rendu fond sa pose dans la pose normale pendant quelques ticks). */
+	public int lastAction() {
+		return this.clientActionType;
+	}
+
+	/** Durée (ticks) qu'avait atteinte l'action précédente quand la dernière a commencé (foulée de la ruée au moment du dérapage). */
+	public int previousActionTime() {
+		return this.clientPrevTime;
 	}
 
 	// ------------------------------------------------------------------ images rémanentes (client)
@@ -375,6 +394,12 @@ public class MorganEntity extends MarineEntity {
 				this.actionTick++;
 				if (this.action == ACTION_CHARGE) {
 					tickCharge(level, target);
+				} else if (this.action == ACTION_ROAR) {
+					if (this.actionTick == ROAR_BURST - 2) {
+						this.boss.playSound(SoundEvents.RAVAGER_ROAR, 3.0F, 0.8F);
+					} else if (this.actionTick == ROAR_BURST) {
+						this.boss.shake(level, this.boss.position(), 16.0, 20, 3);
+					}
 				} else {
 					if (target != null && (this.action == ACTION_SWING && this.actionTick < SWING_HIT - 3
 							|| this.action == ACTION_SLAM && this.actionTick < SLAM_HIT - 3)) {
@@ -403,6 +428,12 @@ public class MorganEntity extends MarineEntity {
 					this.action = 0;
 					this.rest = cooldown(REST);
 				}
+				return;
+			}
+			// Il vient de s'enrager : il s'arrête pour rugir avant de reprendre le combat.
+			if (this.boss.roarPending && this.boss.onGround()) {
+				this.boss.roarPending = false;
+				begin(ACTION_ROAR);
 				return;
 			}
 			if (target == null) {

@@ -114,6 +114,16 @@ public final class MorganFx {
 			return this.pos.add(this.fwd.scale(forward)).add(this.right.scale(side)).add(0.0, up, 0.0);
 		}
 
+		/** Un point donné par la pose (avant, hauteur, droite ; voir MorganPose). */
+		Vec3 at(Vector3f local) {
+			return at(local.x, local.y, local.z);
+		}
+
+		/** Une direction donnée par la pose (avant, hauteur, droite). */
+		Vector3f dir(Vector3f local) {
+			return new Vector3f((float) (this.fwd.x * local.x + this.right.x * local.z), local.y, (float) (this.fwd.z * local.x + this.right.z * local.z));
+		}
+
 		Vector3f fwdF() {
 			return new Vector3f((float) this.fwd.x, 0, (float) this.fwd.z);
 		}
@@ -142,6 +152,13 @@ public final class MorganFx {
 		TRACKS.values().removeIf(tr -> tr.seen != stamp);
 	}
 
+	/** La pose de Morgan pendant l'action donnée, à l'instant t (pt : fraction de tick pour la marche et le regard). */
+	private static MorganPose pose(MorganPose p, MorganEntity m, float pt, int action, float t) {
+		float yaw = Mth.wrapDegrees(Mth.rotLerp(pt, m.yHeadRotO, m.yHeadRot) - Mth.rotLerp(pt, m.yBodyRotO, m.yBodyRot));
+		return p.compute(action, t, MorganPose.runPhase(action, t, m.previousActionTime()), m.walkAnimation.position(pt), m.walkAnimation.speed(pt),
+				m.tickCount + pt).solve(yaw * Mth.DEG_TO_RAD, m.getXRot(pt) * Mth.DEG_TO_RAD);
+	}
+
 	private static boolean at(Track tr, int t, int n) {
 		return tr.lastT < n && t >= n;
 	}
@@ -168,7 +185,8 @@ public final class MorganFx {
 		switch (m.actionType(0.0F)) {
 			case MorganEntity.ACTION_SWING -> {
 				if (at(tr, t, MorganEntity.SWING_HIT)) {
-					Vec3 impact = f.at(1.9, 0.0, 0.3);
+					Vector3f tip = pose(new MorganPose(), m, 1.0F, MorganEntity.ACTION_SWING, MorganEntity.SWING_HIT).blade(0.7F, 1.0F, new Vector3f());
+					Vec3 impact = f.at(tip.x + 0.1, 0.0, tip.z);
 					add(new GroundCrack(now, level, impact, 1.6F, seed, 5, 4, 6));
 					add(new ShockRing(now, impact, 2.2F, 11, 1));
 					for (int i = 0; i < 5; i++) {
@@ -240,6 +258,16 @@ public final class MorganFx {
 			case MorganEntity.ACTION_DAZED -> {
 				if (at(tr, t, 0)) wallHit(level, f, now, seed, rnd);
 			}
+			case MorganEntity.ACTION_ROAR -> {
+				if (at(tr, t, MorganEntity.ROAR_BURST)) roarBurst(level, f, now, seed, rnd);
+				if (t >= MorganEntity.ROAR_BURST && t < 22 && t % 2 == 0) {
+					// son souffle : vapeur crachée vers le ciel
+					MorganPose p = pose(new MorganPose(), m, 1.0F, MorganEntity.ACTION_ROAR, t);
+					Vec3 mouth = f.at(p.head(0.0F, -2.4F, -4.8F, new Vector3f()));
+					Vec3 out = f.at(p.head(0.0F, -2.9F, -9.0F, new Vector3f())).subtract(mouth).normalize();
+					add(new Puff(now, level, mouth, out.scale(0.09 + rnd.nextDouble() * 0.04), 0.1F, 0.42F, 14, 0.7F, 0xF4F6FA));
+				}
+			}
 			default -> {
 				// enragé (moins de la moitié de sa vie) : il souffle de la vapeur par le nez
 				if (m.isAlive() && m.getHealth() < m.getMaxHealth() * 0.5F && m.tickCount % 30 == 0) noseSteam(level, m, f, 0, now, 0.6F);
@@ -248,13 +276,25 @@ public final class MorganFx {
 		tr.lastT = t;
 	}
 
-	/** Deux jets de vapeur par les narines (position de la tête : plus basse quand il se ramasse pour la ruée). */
+	/** Deux jets de vapeur par les narines (position et direction données par la vraie pose de la tête). */
 	private static void noseSteam(ClientLevel level, MorganEntity m, Frame f, int t, double now, float alpha) {
-		float k = m.actionType(0.0F) == MorganEntity.ACTION_CHARGE ? Mth.clamp(t / (MorganEntity.CHARGE_RUN - 2.0F), 0.0F, 1.0F) : 0.0F;
+		MorganPose p = pose(new MorganPose(), m, 1.0F, m.actionType(0.0F), t);
 		for (int side = -1; side <= 1; side += 2) {
-			Vec3 n = f.at(0.32 + 0.3 * k, 1.86 - 0.4 * k, 0.05 * side);
-			Vec3 v = f.fwd.scale(0.06).add(f.right.scale(0.03 * side)).add(0.0, -0.025, 0.0);
-			add(new Puff(now, level, n, v, 0.05F, 0.2F, 11, alpha, 0xF4F6FA));
+			Vec3 n = f.at(p.head(-0.75F * side, -3.0F, -4.65F, new Vector3f()));
+			Vec3 out = f.at(p.head(-1.6F * side, -2.2F, -8.0F, new Vector3f())).subtract(n).normalize();
+			add(new Puff(now, level, n, out.scale(0.07), 0.05F, 0.2F, 11, alpha, 0xF4F6FA));
+		}
+	}
+
+	/** Rugissement : le sol tremble autour de lui (cailloux qui sautent), onde au sol et dans l'air, poussière chassée. */
+	private static void roarBurst(ClientLevel level, Frame f, double now, int seed, net.minecraft.util.RandomSource rnd) {
+		add(new Pebbles(now, level, f.pos, 3.6F, 16, seed));
+		add(new ShockRing(now, f.pos, 4.4F, 13, 2));
+		add(new ShockRing(now, f.at(0.0, 1.3, 0.0), 3.0F, 10, 1));
+		for (int i = 0; i < 10; i++) {
+			double a = i * Mth.TWO_PI / 10 + rnd.nextDouble() * 0.4;
+			add(new Puff(now, level, f.pos.add(Math.cos(a) * 0.7, 0.15, Math.sin(a) * 0.7), new Vec3(Math.cos(a) * 0.14, 0.02, Math.sin(a) * 0.14),
+					0.2F, 0.6F, 20, 0.6F));
 		}
 	}
 
@@ -364,23 +404,19 @@ public final class MorganFx {
 		Frame f = Frame.of(m, pt);
 		switch (type) {
 			case MorganEntity.ACTION_SWING -> {
-				float hit = MorganEntity.SWING_HIT;
-				Vec3 shoulder = f.at(0.0, 1.51, 0.36);
-				glint(c, shoulder, f, 62.0F, 1.08F, t - (hit - 6.0F), 4.5F, 1.1F);
-				trail(c, shoulder, f, t - (hit - 2.0F), 3.0F, 1.2F, 3.6F, 7.0F, 80.0F, -64.0F, 0.4F, 1.7F, 0.09F);
+				glint(c, m, f, pt, type, t, MorganEntity.SWING_HIT - 6.0F, 4.5F, 1.1F);
+				trail(c, m, f, pt, type, t, 1.0F, 3.2F, 6.5F, 0.09F);
 			}
 			case MorganEntity.ACTION_SLAM -> {
-				float hit = MorganEntity.SLAM_HIT;
-				telegraph(c, f, t, hit);
-				Vec3 shoulder = f.at(0.12, 1.48, 0.36);
-				glint(c, shoulder, f, 96.0F, 1.12F, t - (hit - 9.5F), 5.5F, 1.4F);
-				trail(c, shoulder, f, t - (hit - 4.0F), 4.0F, 1.5F, 5.0F, 8.5F, 106.0F, -72.0F, 0.45F, 1.95F, 0.11F);
+				telegraph(c, f, t, MorganEntity.SLAM_HIT);
+				glint(c, m, f, pt, type, t, MorganEntity.SLAM_HIT - 9.5F, 5.5F, 1.4F);
+				trail(c, m, f, pt, type, t, 1.5F, 5.0F, 8.5F, 0.11F);
 			}
 			case MorganEntity.ACTION_CHARGE -> {
 				if (t < MorganEntity.CHARGE_RUN) path(c, f, t);
 				else bowWave(c, f, t - MorganEntity.CHARGE_RUN);
 			}
-			case MorganEntity.ACTION_DAZED -> stars(c, f, t);
+			case MorganEntity.ACTION_DAZED -> stars(c, m, f, pt, t);
 			default -> {}
 		}
 	}
@@ -388,35 +424,38 @@ public final class MorganFx {
 	// ------------------------------------------------------------------ effets attachés
 
 	/**
-	 * Traînée de la hache : croissant d'acier dans le plan vertical de l'épaule (angles en degrés : 90 = au-dessus de
-	 * la tête, 0 = droit devant, négatif = vers le sol). La tête suit la lame (même courbe que l'animation du bras), la
-	 * queue suit en retard puis le croissant se referme. En volume : trois couches décalées sur le côté et un tranchant
-	 * lumineux qui les relie.
-	 * @param t      temps depuis le début de la descente (ticks)
-	 * @param dur    durée de la descente (celle du bras)
-	 * @param lag    retard de la queue ; tailDur : durée de la queue ; life : fin de l'effet
+	 * Traînée de la hache : ruban d'acier tendu entre les positions successives du tranchant, recalculées d'après la
+	 * vraie pose (la traînée colle donc à la lame, quels que soient la fente, le buste ou le genou à terre). La tête suit
+	 * la lame pendant le passage (voir {@link MorganPose#strike}), la queue suit en retard puis le croissant se referme.
+	 * En volume : trois couches décalées sur le côté et un tranchant lumineux qui les relie.
+	 * @param lag retard de la queue ; tailDur : durée de la queue ; life : fin de l'effet (ticks depuis le début du passage)
 	 */
-	private static void trail(Ctx c, Vec3 shoulder, Frame f, float t, float dur, float lag, float tailDur, float life,
-			float fromDeg, float toDeg, float r0, float r1, float thick) {
-		if (t <= 0.0F || t > life) return;
-		float head = Mth.lerp(sm(t / dur), fromDeg, toDeg);
-		float tail = Mth.lerp(sm((t - lag) / tailDur), fromDeg, toDeg);
-		if (Math.abs(head - tail) < 1.5F) return;
-		float alpha = t < dur + 1.0F ? 1.0F : 1.0F - sm((t - dur - 1.0F) / (life - dur - 1.0F));
-		Vector3f o = c.rel(shoulder);
-		Vector3f fwd = f.fwdF(), side = f.rightF();
-		int n = 30;
-		Vector3f[] outer = new Vector3f[n + 1], inner = new Vector3f[n + 1];
+	private static void trail(Ctx c, MorganEntity m, Frame f, float pt, int action, float t, float lag, float tailDur, float life, float thick) {
+		float[] win = MorganPose.strike(action);
+		if (win == null) return;
+		float d = t - win[0], dur = win[1] - win[0];
+		if (d <= 0.0F || d > life) return;
+		float head = win[0] + Math.min(d, dur);
+		float tail = win[0] + dur * sm((d - lag) / tailDur);
+		if (head - tail < 0.04F) return;
+		float alpha = d < dur + 1.0F ? 1.0F : 1.0F - sm((d - dur - 1.0F) / (life - dur - 1.0F));
+		int n = 28;
+		Vector3f[] outer = new Vector3f[n + 1], inner = new Vector3f[n + 1], radial = new Vector3f[n + 1];
 		float[] a = new float[n + 1];
+		MorganPose p = new MorganPose();
+		Vector3f tmp = new Vector3f();
 		for (int i = 0; i <= n; i++) {
 			float s = (float) i / n;                                   // 0 = queue, 1 = tête
-			float ang = Mth.lerp(s, tail, head) * Mth.DEG_TO_RAD;
-			Vector3f dir = new Vector3f(fwd).mul(Mth.cos(ang)).add(0, Mth.sin(ang), 0);
-			float ri = r1 - (r1 - r0) * (0.15F + 0.85F * (float) Math.pow(s, 0.5F));
-			outer[i] = new Vector3f(dir).mul(r1).add(o);
-			inner[i] = new Vector3f(dir).mul(ri).add(o);
+			pose(p, m, pt, action, Mth.lerp(s, tail, head));
+			Vector3f in = c.rel(f.at(p.blade(0.2F, 0.25F, tmp)));
+			Vector3f out = c.rel(f.at(p.blade(1.0F, 1.0F, tmp)));
+			out.sub(in).mul(1.1F).add(in);
+			radial[i] = new Vector3f(out).sub(in).normalize();
+			inner[i] = new Vector3f(out).lerp(in, 0.15F + 0.85F * (float) Math.sqrt(s));
+			outer[i] = out;
 			a[i] = alpha * (float) Math.pow(s, 0.6F);
 		}
+		Vector3f side = f.dir(p.bladeNormal(tmp)).normalize();
 		// cœur d'acier sombre (contraste sur le ciel clair), sur la moitié intérieure
 		c.col.submitCustomGeometry(c.ps, RenderTypes.entityTranslucent(TRAIL), (pose, vc) -> {
 			for (int i = 0; i < n; i++) {
@@ -440,23 +479,24 @@ public final class MorganFx {
 		c.col.submitCustomGeometry(c.ps, GuraMesh.glowType(GuraMesh.GLOW), (pose, vc) -> {
 			Vector3f l = new Vector3f(side).mul(thick * 2.0F), r = new Vector3f(side).mul(-thick * 2.0F);
 			for (int i = 0; i < n; i++) {
-				Vector3f d0 = new Vector3f(outer[i]).sub(o).normalize().mul(0.05F), d1 = new Vector3f(outer[i + 1]).sub(o).normalize().mul(0.05F);
+				Vector3f d0 = new Vector3f(radial[i]).mul(0.05F), d1 = new Vector3f(radial[i + 1]).mul(0.05F);
 				quad(vc, pose, new Vector3f(outer[i]).add(l).sub(d0), new Vector3f(outer[i]).add(r).sub(d0), new Vector3f(outer[i + 1]).add(r).sub(d1),
 						new Vector3f(outer[i + 1]).add(l).sub(d1), GuraMesh.argb(a[i], 0xFFFFFF), GuraMesh.argb(a[i + 1], 0xFFFFFF),
-						0.0F, 1.0F, 0.0F, 1.0F, new Vector3f(outer[i]).sub(o).normalize(), GuraMesh.FULL_BRIGHT);
+						0.0F, 1.0F, 0.0F, 1.0F, radial[i], GuraMesh.FULL_BRIGHT);
 			}
 		});
 	}
 
-	/** Reflet sur la lame levée : étoile à 4 branches et halo, qui grossit puis disparaît. */
-	private static void glint(Ctx c, Vec3 shoulder, Frame f, float deg, float r, float t, float life, float size) {
-		if (t <= 0.0F || t > life) return;
-		float k = Mth.sin(Mth.PI * t / life);
-		double ang = deg * Mth.DEG_TO_RAD;
-		Vec3 p = shoulder.add(f.fwd.scale(Math.cos(ang) * r)).add(0.0, Math.sin(ang) * r, 0.0).add(f.right.scale(0.08));
-		Vector3f o = c.rel(p);
+	/** Reflet sur la lame levée (au milieu du tranchant) : étoile à 4 branches et halo, qui grossit puis disparaît. */
+	private static void glint(Ctx c, MorganEntity m, Frame f, float pt, int action, float t, float start, float life, float size) {
+		float d = t - start;
+		if (d <= 0.0F || d > life) return;
+		float k = Mth.sin(Mth.PI * d / life);
+		MorganPose p = pose(new MorganPose(), m, pt, action, t);
+		Vector3f tmp = new Vector3f();
+		Vector3f o = c.rel(f.at(p.blade(0.6F, 1.0F, tmp))).add(f.dir(p.bladeNormal(tmp)).mul(0.08F));
 		c.col.submitCustomGeometry(c.ps, GuraMesh.glowType(GLINT), (pose, vc) ->
-				GuraMesh.billboard(vc, pose, o, size * k, GuraMesh.argb(k, 0xFFFFFF), c.camRot, t * 0.12F));
+				GuraMesh.billboard(vc, pose, o, size * k, GuraMesh.argb(k, 0xFFFFFF), c.camRot, d * 0.12F));
 		c.col.submitCustomGeometry(c.ps, GuraMesh.glowType(GuraMesh.HALO), (pose, vc) ->
 				GuraMesh.billboard(vc, pose, o, size * 0.5F * k, GuraMesh.argb(0.5F * k, 0xE8F0FF), c.camRot, 0.0F));
 	}
@@ -548,13 +588,13 @@ public final class MorganFx {
 		});
 	}
 
-	/** Sonné : trois étoiles en 3D (extrudées) qui tournent autour de sa tête, et leur orbite. */
-	private static void stars(Ctx c, Frame f, float t) {
+	/** Sonné : trois étoiles en 3D (extrudées) qui tournent autour de sa tête (elles la suivent quand il titube), et leur orbite. */
+	private static void stars(Ctx c, MorganEntity m, Frame f, float pt, float t) {
 		float out = 1.0F - sm((t - (MorganEntity.DAZED_LENGTH - 14)) / 10.0F);
 		float in = sm((t - 2.0F) / 4.0F);
 		float k = in * out;
 		if (k <= 0.01F) return;
-		Vec3 top = f.at(0.18, 2.28, 0.0);
+		Vec3 top = f.at(pose(new MorganPose(), m, pt, MorganEntity.ACTION_DAZED, t).head(0.0F, -10.5F, 0.0F, new Vector3f()));
 		Vector3f o = c.rel(top);
 		c.col.submitCustomGeometry(c.ps, GuraMesh.glowType(WHITE), (pose, vc) -> {
 			for (int i = 0; i < 3; i++) {
