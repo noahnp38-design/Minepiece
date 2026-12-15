@@ -49,8 +49,12 @@ public final class Gear5Config {
 	/** Super saut (accroupi + saut maintenus) : hauteur visée à 0,5 / 1 / 2 / 3 s de charge. */
 	public double[] superJumpHeights = {5.0, 10.0, 20.0, 35.0};
 	public double wallRunSeconds = 3.0;
-	/** Vitesse horizontale (blocs / tick) au-dessus de laquelle on court sur l'eau, et en dessous de laquelle on rebondit d'un mur. */
-	public double waterRunSpeed = 0.26;
+	/**
+	 * Vitesse horizontale (blocs / tick, élan au moment du déplacement) au-dessus de laquelle on court sur l'eau : le sprint
+	 * du Gear 5 donne ~0,38 au sol et ~0,23 au premier pas en l'air au bord de l'eau ; relâcher l'élan la fait tomber sous le
+	 * seuil en un tick (on coule).
+	 */
+	public double waterRunSpeed = 0.2;
 	public double wallBounceSpeed = 0.42;
 	/** Bouclier de terrain : largeur, hauteur, durée max. */
 	public double shieldWidth = 6.0;
