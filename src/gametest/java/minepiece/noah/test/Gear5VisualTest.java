@@ -83,6 +83,21 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		cfg.activeSeconds = 3600;   // une seule transformation pour tout le tournage
 		cfg.graphicsLevel = 2;
 		tickFakePlayers();
+		if ("eau".equals(System.getenv("GEAR5_ONLY"))) {
+			// diagnostic rapide de la course sur l'eau (sans le scénario complet)
+			server.runOnServer(s -> {
+				ServerPlayer p = player(s);
+				p.setAttached(ModAttachments.FRUIT, DevilFruit.GOMU_GOMU_NO_MI);
+				HakiData.setMastery(p, HakiData.KING, 1);
+			});
+			server.runCommand("minepiece gear5 unlock @a");
+			server.runCommand("minepiece gear5 activate @a");
+			ctx.waitTicks(100);
+			TestCamera.hideHud = true;
+			waterRun(ctx, true);
+			sp.close();
+			return;
+		}
 
 		// ---- 0. sans Haki des Rois : un coup mortel tue normalement (pas d'éveil)
 		server.runOnServer(s -> {
@@ -161,6 +176,9 @@ public class Gear5VisualTest implements FabricClientGameTest {
 				terrainMap(ctx, "3 marche t=" + t);
 			}
 		}
+		// course : on repart loin du mur (sinon le joueur s'y écrase et la caméra entre dans les briques)
+		teleport(cx - 1.5, cy, cz - 14, 0.0F, 0.0F);
+		ctx.waitTicks(4);
 		ctx.getInput().holdKey(o -> o.keySprint);
 		for (int t = 0; t < 36; t++) {
 			follow(ctx, -5.0, 1.8, 0.5, 0.2);
@@ -268,25 +286,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		}
 
 		// ---- 9. course sur l'eau
-		teleport(cx + 9.5, cy, cz - 12, 0.0F, 0.0F);
-		ctx.waitTicks(10);
-		ctx.getInput().holdKey(o -> o.keyUp);
-		ctx.getInput().holdKey(o -> o.keySprint);
-		double minY = 99.0;
-		for (int t = 0; t < 40; t++) {
-			follow(ctx, -5.0, 1.6, 1.0, 0.0);
-			ctx.waitTick();
-			Vec3 pos = ctx.computeOnClient(mc -> mc.player.position());
-			if (pos.z > cz - 4 && pos.z < cz + 15) {
-				minY = Math.min(minY, pos.y - cy);
-			}
-			if (t % 2 == 0) {
-				shot(ctx, "9_course_sur_l_eau");
-			}
-		}
-		ctx.getInput().releaseKey(o -> o.keySprint);
-		ctx.getInput().releaseKey(o -> o.keyUp);
-		log(String.format(Locale.ROOT, "9 course sur l'eau : hauteur minimale au-dessus de l'eau %.2f (surface de l'eau = -0.11)", minY));
+		waterRun(ctx, false);
 
 		// ---- 10. bouclier de terrain (main vide, clic droit vers le sol) et une flèche renvoyée
 		place(0.0F, 35.0F);
@@ -665,6 +665,41 @@ public class Gear5VisualTest implements FabricClientGameTest {
 			p.setDeltaMovement(0, 0, 0);
 			p.resetFallDistance();
 		});
+	}
+
+	private static void waterRun(ClientGameTestContext ctx, boolean verbose) {
+		teleport(cx + 9.5, cy, cz - 12, 0.0F, 0.0F);
+
+		ctx.waitTicks(10);
+		ctx.getInput().holdKey(o -> o.keyUp);
+		ctx.getInput().holdKey(o -> o.keySprint);
+		double minY = 99.0;
+		for (int t = 0; t < 40; t++) {
+			follow(ctx, -5.0, 1.6, 1.0, 0.0);
+			ctx.waitTick();
+			Vec3 pos = ctx.computeOnClient(mc -> mc.player.position());
+			if (verbose) {
+				final int tt = t;
+				log(ctx.computeOnClient(mc -> {
+					var pl = mc.player;
+					Vec3 v = pl.getDeltaMovement();
+					var water = net.minecraft.world.level.material.Fluids.WATER.defaultFluidState();
+					return String.format(Locale.ROOT, "eau t=%d z%+.2f y%+.3f vh %.3f sprint %s sol %s dansEau %s actif %s porte %s faim %d",
+							tt, pl.getZ() - cz, pl.getY() - cy, Math.sqrt(v.x * v.x + v.z * v.z), pl.isSprinting(), pl.onGround(), pl.isInWater(),
+							Gear5.active(pl), minepiece.noah.ability.gomu.gear5.Gear5Movement.canRunOnWater(pl, water),
+							pl.getFoodData().getFoodLevel());
+				}));
+			}
+			if (pos.z > cz - 4 && pos.z < cz + 15) {
+				minY = Math.min(minY, pos.y - cy);
+			}
+			if (t % 2 == 0) {
+				shot(ctx, "9_course_sur_l_eau");
+			}
+		}
+		ctx.getInput().releaseKey(o -> o.keySprint);
+		ctx.getInput().releaseKey(o -> o.keyUp);
+		log(String.format(Locale.ROOT, "9 course sur l'eau : hauteur minimale au-dessus de l'eau %.2f (surface de l'eau = -0.11)", minY));
 	}
 
 	/** Âge de la phase du Gear 5 du joueur local, tel que le client le voit. */
