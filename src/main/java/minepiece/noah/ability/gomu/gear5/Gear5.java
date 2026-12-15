@@ -77,6 +77,10 @@ public final class Gear5 {
 		Gear5Abilities.init();
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			// /tick freeze : le temps du monde est arrêté, la transformation aussi (sinon un même instant se rejouerait)
+			if (!server.tickRateManager().runsNormally()) {
+				return;
+			}
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 				tick(p);
 			}

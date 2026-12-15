@@ -98,6 +98,23 @@ public class Gear5VisualTest implements FabricClientGameTest {
 			sp.close();
 			return;
 		}
+		if ("attaques".equals(System.getenv("GEAR5_ONLY"))) {
+			// une vidéo par attaque, image par image (sans le scénario complet)
+			server.runOnServer(s -> {
+				ServerPlayer p = player(s);
+				p.setAttached(ModAttachments.FRUIT, DevilFruit.GOMU_GOMU_NO_MI);
+				HakiData.setMastery(p, HakiData.KING, 1);
+			});
+			server.runCommand("minepiece gear5 unlock @a");
+			server.runCommand("minepiece gear5 activate @a");
+			ctx.waitTicks(100);
+			TestCamera.hideHud = true;
+			attackVideos(ctx);
+			TestCamera.active = false;
+			TestCamera.hideHud = false;
+			sp.close();
+			return;
+		}
 
 		// ---- 0. sans Haki des Rois : un coup mortel tue normalement (pas d'éveil)
 		server.runOnServer(s -> {
@@ -445,6 +462,159 @@ public class Gear5VisualTest implements FabricClientGameTest {
 			log("images " + e.getKey() + " : " + e.getValue());
 		}
 		sp2.close();
+	}
+
+	// ================================================================== vidéos des attaques (GEAR5_ONLY=attaques)
+
+	/** Images par tick de jeu (vidéo encodée à 20 x CLIP_SUB images/s : vitesse réelle). */
+	private static final int CLIP_SUB = 2, CW = 1280, CH = 720;
+
+	private static void attackVideos(ClientGameTestContext ctx) {
+		Gear5Config cfg = Gear5Config.get();
+
+		// combo : quatre coups, le dernier en double poing (onde de choc)
+		String v = "attaque_1_combo";
+		prepare(ctx, 5.0F, 2.6);
+		side(ctx, cx - 4.2, cy + 1.7, cz + 0.8, cx, cy + 1.1, cz + 1.4);
+		int[] f = startClip(ctx);
+		film(ctx, v, 8, f);
+		for (int i = 0; i < 4; i++) {
+			punch(ctx);
+			film(ctx, v, i < 3 ? 8 : 30, f);
+		}
+		endClip(ctx, v, f);
+
+		// Gigant : il grandit, avance (chaque pas déforme le sol), frappe deux fois, puis dégonfle
+		v = "attaque_2_gigant";
+		double gigant = cfg.gigantSeconds;
+		cfg.gigantSeconds = 5.0;
+		prepare(ctx, 5.0F, 9.0, 13.0);
+		side(ctx, cx - 18.0, cy + 5.5, cz + 1.0, cx, cy + 4.5, cz + 6.0);
+		f = startClip(ctx);
+		film(ctx, v, 8, f);
+		serverAbility(0, true);
+		film(ctx, v, 34, f);
+		ctx.getInput().holdKey(o -> o.keyUp);
+		film(ctx, v, 36, f);
+		ctx.getInput().releaseKey(o -> o.keyUp);
+		film(ctx, v, 4, f);
+		punch(ctx);
+		film(ctx, v, 8, f);
+		punch(ctx);
+		film(ctx, v, 48, f);
+		endClip(ctx, v, f);
+		cfg.gigantSeconds = gigant;
+
+		// Kaminari : l'éclair est attrapé, chargé, lancé
+		v = "attaque_3_kaminari";
+		prepare(ctx, 8.0F, 8.0, 12.0);
+		side(ctx, cx - 7.5, cy + 3.0, cz + 1.5, cx, cy + 2.2, cz + 4.5);
+		f = startClip(ctx);
+		film(ctx, v, 8, f);
+		serverAbility(1, true);
+		film(ctx, v, 34, f);
+		serverAbility(1, false);
+		film(ctx, v, 40, f);
+		endClip(ctx, v, f);
+
+		// Dawn Gatling : 3 s de rafale, puis le coup final
+		v = "attaque_4_dawn_gatling";
+		prepare(ctx, 8.0F, 6.0, 8.5);
+		side(ctx, cx - 7.0, cy + 2.4, cz + 2.0, cx, cy + 1.4, cz + 4.5);
+		f = startClip(ctx);
+		film(ctx, v, 8, f);
+		serverAbility(2, true);
+		film(ctx, v, 60, f);
+		serverAbility(2, false);
+		film(ctx, v, 34, f);
+		endClip(ctx, v, f);
+
+		// Bajrang Gun : 4,5 s de charge, le poing géant tombe
+		v = "attaque_5_bajrang_gun";
+		prepare(ctx, 8.0F, 10.0, 13.0);
+		side(ctx, cx - 22.0, cy + 8.0, cz - 1.0, cx, cy + 5.0, cz + 4.0);
+		f = startClip(ctx);
+		film(ctx, v, 8, f);
+		serverAbility(3, true);
+		film(ctx, v, 90, f);
+		serverAbility(3, false);
+		film(ctx, v, 60, f);
+		endClip(ctx, v, f);
+	}
+
+	/** Recharges remises à zéro, technique précédente terminée, cibles neuves, joueur au centre (tourné vers +Z). */
+	private static void prepare(ClientGameTestContext ctx, float pitch, double... dists) {
+		for (int i = 0; i < 300 && server.computeOnServer(s -> Gear5.state(player(s)).ability()) != 0; i++) {
+			ctx.waitTick();
+		}
+		server.runCommand("minepiece gear5 cooldown reset @a");
+		targets(dists);
+		place(0.0F, pitch);
+		ctx.waitTicks(15);
+	}
+
+	private static void serverAbility(int slot, boolean press) {
+		server.runOnServer(s -> {
+			if (press) {
+				minepiece.noah.ability.gomu.gear5.Gear5Abilities.press(player(s), slot);
+			} else {
+				minepiece.noah.ability.gomu.gear5.Gear5Abilities.release(player(s), slot);
+			}
+		});
+	}
+
+	/** Clic gauche sur la cible la plus proche (chemin normal : le client attaque, le serveur reçoit le paquet). */
+	private static void punch(ClientGameTestContext ctx) {
+		ctx.runOnClient(mc -> {
+			Entity best = null;
+			double bestD = Double.MAX_VALUE;
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (e instanceof LivingEntity le && !(e instanceof net.minecraft.world.entity.player.Player) && le.isAlive()
+						&& e.distanceToSqr(mc.player) < bestD) {
+					best = e;
+					bestD = e.distanceToSqr(mc.player);
+				}
+			}
+			if (best != null) {
+				mc.gameMode.attack(mc.player, best);
+				mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+			}
+		});
+	}
+
+	/** Le monde est figé (/tick freeze) puis avancé d'un tick par image : chaque capture prend du temps réel. */
+	private static int[] startClip(ClientGameTestContext ctx) {
+		TestCamera.freezeWithWorld = true;
+		server.runCommand("tick freeze");
+		ctx.waitTicks(3);
+		return new int[] {0};
+	}
+
+	private static void endClip(ClientGameTestContext ctx, String video, int[] frame) {
+		server.runCommand("tick unfreeze");
+		TestCamera.freezeWithWorld = false;
+		ctx.waitTicks(5);
+		server.runOnServer(s -> {
+			ServerLevel level = (ServerLevel) player(s).level();
+			StringBuilder sb = new StringBuilder();
+			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(cx - 60, cy - 10, cz - 60, cx + 60, cy + 40, cz + 60),
+					e -> !(e instanceof net.minecraft.world.entity.player.Player))) {
+				sb.append(String.format(Locale.ROOT, " %.1f", e.getHealth()));
+			}
+			log(video + " : " + frame[0] + " images, vie des cibles" + sb + ", recharges " + Gear5.save(player(s)));
+		});
+	}
+
+	private static void film(ClientGameTestContext ctx, String video, int ticks, int[] frame) {
+		Path dir = OUT.resolve(video);
+		for (int t = 0; t < ticks; t++) {
+			server.runCommand("tick step 1");
+			ctx.waitTicks(3);
+			for (int k = 0; k < CLIP_SUB; k++) {
+				ctx.takeScreenshot(TestScreenshotOptions.of(String.format(Locale.ROOT, "f%05d", frame[0]++))
+						.withDeltaTicks(k / (float) CLIP_SUB).withSize(CW, CH).withDestinationDir(dir).disableCounterPrefix());
+			}
+		}
 	}
 
 	// ================================================================== scènes
