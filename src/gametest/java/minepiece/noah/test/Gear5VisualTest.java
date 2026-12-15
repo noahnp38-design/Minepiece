@@ -475,7 +475,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		// combo : quatre coups, le dernier en double poing (onde de choc)
 		String v = "attaque_1_combo";
 		prepare(ctx, 5.0F, 2.6);
-		side(ctx, cx - 4.2, cy + 1.7, cz + 0.8, cx, cy + 1.1, cz + 1.4);
+		side(ctx, cx - 3.0, cy + 1.45, cz + 1.3, cx, cy + 1.15, cz + 1.3);
 		int[] f = startClip(ctx);
 		film(ctx, v, 8, f);
 		for (int i = 0; i < 4; i++) {
@@ -489,7 +489,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		double gigant = cfg.gigantSeconds;
 		cfg.gigantSeconds = 5.0;
 		prepare(ctx, 5.0F, 9.0, 13.0);
-		side(ctx, cx - 18.0, cy + 5.5, cz + 1.0, cx, cy + 4.5, cz + 6.0);
+		side(ctx, cx - 13.0, cy + 4.5, cz + 3.0, cx, cy + 4.5, cz + 5.0);
 		f = startClip(ctx);
 		film(ctx, v, 8, f);
 		serverAbility(0, true);
@@ -508,7 +508,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		// Kaminari : l'éclair est attrapé, chargé, lancé
 		v = "attaque_3_kaminari";
 		prepare(ctx, 8.0F, 8.0, 12.0);
-		side(ctx, cx - 7.5, cy + 3.0, cz + 1.5, cx, cy + 2.2, cz + 4.5);
+		side(ctx, cx - 5.5, cy + 2.6, cz + 3.5, cx, cy + 2.3, cz + 5.0);
 		f = startClip(ctx);
 		film(ctx, v, 8, f);
 		serverAbility(1, true);
@@ -520,7 +520,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		// Dawn Gatling : 3 s de rafale, puis le coup final
 		v = "attaque_4_dawn_gatling";
 		prepare(ctx, 8.0F, 6.0, 8.5);
-		side(ctx, cx - 7.0, cy + 2.4, cz + 2.0, cx, cy + 1.4, cz + 4.5);
+		side(ctx, cx - 4.5, cy + 2.0, cz + 3.5, cx, cy + 1.4, cz + 4.2);
 		f = startClip(ctx);
 		film(ctx, v, 8, f);
 		serverAbility(2, true);
@@ -532,7 +532,7 @@ public class Gear5VisualTest implements FabricClientGameTest {
 		// Bajrang Gun : 4,5 s de charge, le poing géant tombe
 		v = "attaque_5_bajrang_gun";
 		prepare(ctx, 8.0F, 10.0, 13.0);
-		side(ctx, cx - 22.0, cy + 8.0, cz - 1.0, cx, cy + 5.0, cz + 4.0);
+		side(ctx, cx - 16.0, cy + 6.0, cz + 1.0, cx, cy + 5.0, cz + 3.0);
 		f = startClip(ctx);
 		film(ctx, v, 8, f);
 		serverAbility(3, true);
