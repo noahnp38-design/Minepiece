@@ -430,5 +430,25 @@ public final class ModAttachments {
 			builder -> builder.syncWith(ByteBufCodecs.VAR_LONG, AttachmentSyncPredicate.all())
 	);
 
+	/**
+	 * Gear 5 (Gomu Gomu no Mi éveillé) : progression sauvegardée et gardée à la mort (éveil, résurrection unique consommée,
+	 * fins de recharge et d'épuisement). Envoyée au joueur seul (HUD, onglet Fruit de l'interface K).
+	 */
+	public static final AttachmentType<minepiece.noah.ability.gomu.gear5.Gear5Save> GEAR5_SAVE = AttachmentRegistry.<minepiece.noah.ability.gomu.gear5.Gear5Save>create(
+			MinePiece.id("gear5_save"),
+			builder -> builder.persistent(minepiece.noah.ability.gomu.gear5.Gear5Save.CODEC).copyOnDeath()
+					.syncWith(minepiece.noah.ability.gomu.gear5.Gear5Save.STREAM_CODEC, AttachmentSyncPredicate.targetOnly())
+	);
+
+	/**
+	 * Gear 5 : phase en cours (éveil, transition, transformation, sortie, épuisement) et technique, avec leurs ticks de départ.
+	 * Non sauvegardé, perdu à la mort ; envoyé à tous les clients qui voient le joueur (un témoin qui arrive en cours
+	 * d'animation voit la bonne phase).
+	 */
+	public static final AttachmentType<minepiece.noah.ability.gomu.gear5.Gear5State> GEAR5_STATE = AttachmentRegistry.<minepiece.noah.ability.gomu.gear5.Gear5State>create(
+			MinePiece.id("gear5_state"),
+			builder -> builder.syncWith(minepiece.noah.ability.gomu.gear5.Gear5State.STREAM_CODEC, AttachmentSyncPredicate.all())
+	);
+
 	public static void init() {}
 }

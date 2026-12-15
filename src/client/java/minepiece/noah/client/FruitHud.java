@@ -47,6 +47,8 @@ public final class FruitHud {
 	private static final Identifier[] GOMU_ICONS = icons("gomu", 4);
 	private static final Identifier[][] GOMU_GEAR_ICONS = {GOMU_ICONS, icons("gomu_jet", 4), icons("gomu_gigant", 4), icons("gomu_kong", 4)};
 	private static final int[] GOMU_GEAR_COLORS = {0xFFE8D0A8, 0xFFFF7FA8, 0xFFFFD24A, 0xFFE0303A};
+	/** Gear 5 (éveil) : Gigant, Kaminari, Dawn Gatling, Bajrang Gun. */
+	private static final Identifier[] GOMU_GEAR5_ICONS = icons("gomu_gear5", 4);
 	/** Magu Magu no Mi : Dai Funka, Inugami Guren, Meigo, Ryusei Kazan (tools/magu/MakeMaguIcons.java). */
 	private static final Identifier[] MAGU_ICONS = icons("magu", 4);
 	/** Neko Neko no Mi, modèle Léopard : Bachi, Gaichō, Madara, Rokuōgan (tools/neko/MakeNekoFx.java). */
@@ -87,7 +89,7 @@ public final class FruitHud {
 			case SORU_SORU_NO_MI -> SORU_ICONS;
 			case DOKU_DOKU_NO_MI -> DOKU_ICONS;
 			case BUKI_BUKI_NO_MI -> BUKI_ICONS;
-			case GOMU_GOMU_NO_MI -> GOMU_GEAR_ICONS[Math.max(0, Math.min(3,
+			case GOMU_GOMU_NO_MI -> gear5Owns() ? GOMU_GEAR5_ICONS : GOMU_GEAR_ICONS[Math.max(0, Math.min(3,
 					minepiece.noah.client.gomu.GomuFx.gear(Minecraft.getInstance().player)))];
 			case MAGU_MAGU_NO_MI -> MAGU_ICONS;
 			case NEKO_NEKO_NO_MI -> NEKO_ICONS;
@@ -107,8 +109,15 @@ public final class FruitHud {
 				&& minepiece.noah.client.doku.DokuFx.demon(mc.player)) {
 			return DOKU_RED_ICONS[slot];
 		}
-		Identifier[] set = fruit == DevilFruit.GOMU_GOMU_NO_MI && gomuGear >= 0 ? GOMU_GEAR_ICONS[Math.min(3, gomuGear)] : iconsOf(fruit);
+		Identifier[] set = fruit == DevilFruit.GOMU_GOMU_NO_MI && gomuGear >= 4 ? GOMU_GEAR5_ICONS
+				: fruit == DevilFruit.GOMU_GOMU_NO_MI && gomuGear >= 0 ? GOMU_GEAR_ICONS[Math.min(3, gomuGear)] : iconsOf(fruit);
 		return slot >= 0 && slot < set.length ? set[slot] : null;
+	}
+
+	/** Gear 5 en cours (passage, actif, sortie) : les 4 cases montrent ses techniques. */
+	private static boolean gear5Owns() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc.player != null && minepiece.noah.ability.gomu.gear5.Gear5.ownsAbilities(mc.player);
 	}
 
 	/** Couleur du cadre quand l'attaque est prête. */
@@ -197,6 +206,20 @@ public final class FruitHud {
 			} else if (cd > 0) {
 				label = "Recharge " + cd + " s";   // court : le bandeau ne doit pas mordre sur les cœurs
 				color = 0xFFA8A098;
+			}
+			// Gear 5 (après l'éveil) : nom de la forme, épuisement ; le temps restant est sur la barre blanche (Gear5Hud)
+			var g5 = minepiece.noah.ability.gomu.gear5.Gear5.state(mc.player);
+			if (minepiece.noah.ability.gomu.gear5.Gear5Timeline.transformed(g5.phase())) {
+				label = "Gear 5";
+				color = 0xFFFFFFFF;
+			} else if (g5.phase() == minepiece.noah.ability.gomu.gear5.Gear5Timeline.EXHAUSTED) {
+				label = "Épuisé";
+				color = 0xFF8A8F96;
+			} else if (gear == 1 && minepiece.noah.ability.gomu.gear5.Gear5.awakened(mc.player)) {
+				long g5cd = minepiece.noah.ability.gomu.gear5.Gear5.save(mc.player).cooldownEnd() - mc.level.getGameTime();
+				if (g5cd > 0 && left <= 0 && cd <= 0) {
+					label += "  (Gear 5 : " + (g5cd + 19) / 20 + " s)";
+				}
 			}
 			zoanBanner(g, mc.font, x0, y - 13, label, color, AbilityKeys.formHumanLabel());
 		}
@@ -287,6 +310,22 @@ public final class FruitHud {
 		long remainingMs = Math.max(0L, (READY_AT_NS[slot] - System.nanoTime()) / 1_000_000L);
 		boolean ready = remainingMs <= 0;
 		float fraction = ready ? 0.0F : Math.min(1.0F, remainingMs / (float) TOTAL_MS[slot]);
+		if (fruit == DevilFruit.GOMU_GOMU_NO_MI && slot < 4 && gear5Owns()) {
+			// Gear 5 : recharges propres à ses techniques (sauvegardées et synchronisées par le serveur)
+			Minecraft mc = Minecraft.getInstance();
+			long end = minepiece.noah.ability.gomu.gear5.Gear5.save(mc.player).abilityCd(slot);
+			long left = end - mc.level.getGameTime();
+			var cfg = minepiece.noah.ability.gomu.gear5.Gear5Config.get();
+			int total = switch (slot) {
+				case 0 -> cfg.gigantCooldownSeconds;
+				case 1 -> cfg.kaminariCooldownSeconds;
+				case 2 -> cfg.gatlingCooldownSeconds;
+				default -> cfg.bajrangCooldownSeconds;
+			};
+			remainingMs = Math.max(0L, left * 50L);
+			ready = remainingMs <= 0;
+			fraction = ready ? 0.0F : Math.min(1.0F, remainingMs / (float) Math.max(1, total * 1000));
+		}
 
 		if (fruit == DevilFruit.ZUSHI_ZUSHI_NO_MI || fruit == DevilFruit.GORO_GORO_NO_MI || fruit == DevilFruit.ISHI_ISHI_NO_MI
 				|| fruit == DevilFruit.BARA_BARA_NO_MI || fruit == DevilFruit.GURA_GURA_NO_MI || fruit == DevilFruit.MERA_MERA_NO_MI

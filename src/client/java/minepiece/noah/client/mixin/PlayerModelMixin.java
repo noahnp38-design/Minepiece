@@ -89,6 +89,8 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 		minepiece.noah.client.buki.BukiPose.apply(this, state.getData(minepiece.noah.client.buki.BukiFx.KEY));
 		// Gomu Gomu no Mi : bras étirés cachés (dessinés dans le monde), élans des coups, posture du Gear Second, Boundman
 		minepiece.noah.client.gomu.GomuPose.apply(this, state.getData(minepiece.noah.client.gomu.GomuFx.KEY));
+		// Gear 5 : marche caoutchouc, membres qui s'étirent, pieds sur le sol élastique, éveil, techniques, réactions
+		minepiece.noah.client.gomu.gear5.Gear5Body.pose(this, state.getData(minepiece.noah.client.gomu.gear5.Gear5Body.KEY));
 		// Clash entre fruits du démon : bras tendus vers l attaque, tremblement lié au QTE (en dernier : prioritaire)
 		minepiece.noah.client.clash.ClashPose.apply(this, state.getData(minepiece.noah.client.clash.ClashPose.KEY));
 	}

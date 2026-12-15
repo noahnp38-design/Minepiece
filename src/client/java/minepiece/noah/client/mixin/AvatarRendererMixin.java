@@ -174,6 +174,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.buki.BukiFx.extract(entity, state, partialTicks);
 		// Gomu Gomu no Mi : technique (bras étirés cachés, corps face au regard) et Gear (pose, peau rougie, Boundman)
 		minepiece.noah.client.gomu.GomuFx.extract(entity, state, partialTicks);
+		// Gear 5 : corps élastique (ressorts, sol déformé sous les pieds, éveil, techniques)
+		state.setData(minepiece.noah.client.gomu.gear5.Gear5Body.KEY, minepiece.noah.client.gomu.gear5.Gear5Body.view(entity, state, partialTicks));
 
 		// Hommes-Poissons : tête de l espèce à la place de celle du joueur, branchies (après les transformations des fruits)
 		minepiece.noah.client.fishman.FishmanRenderer.extract(entity, state, race, partialTicks);
@@ -272,6 +274,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.rightArm, true);
 		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.rightArm, skin);
 		minepiece.noah.client.gomu.GomuLayer.submitFirstPerson(poseStack, collector, model.rightArm);
+		minepiece.noah.client.gomu.gear5.Gear5Layer.submitFirstPerson(poseStack, collector, model.rightArm);
 	}
 
 	/** Hommes-Poissons : main palmée, avant-bras et nageoire sur les bras vus à la 1re personne. */
@@ -307,6 +310,7 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.supa.SupaLayer.submitFirstPerson(poseStack, collector, light, model.leftArm, false);
 		minepiece.noah.client.doku.DokuLayer.submitFirstPerson(poseStack, collector, model.leftArm, skin);
 		minepiece.noah.client.gomu.GomuLayer.submitFirstPerson(poseStack, collector, model.leftArm);
+		minepiece.noah.client.gomu.gear5.Gear5Layer.submitFirstPerson(poseStack, collector, model.leftArm);
 	}
 
 	@Inject(method = "renderLeftHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;Z)V",
@@ -358,6 +362,8 @@ public abstract class AvatarRendererMixin<AvatarlikeEntity extends Avatar & Clie
 		minepiece.noah.client.supa.SupaAnim.body(state.getData(minepiece.noah.client.supa.SupaAnim.KEY), poseStack);
 		// Gomu Gomu no Mi : le corps se penche vers le coup, ou se couche vers le point d'accroche du Rocket
 		minepiece.noah.client.gomu.GomuFx.body(state.getData(minepiece.noah.client.gomu.GomuFx.KEY), poseStack);
+		// Gear 5 : enfoncement dans le sol élastique, écrasement / étirement, inclinaisons, chute et lévitation de l'éveil
+		minepiece.noah.client.gomu.gear5.Gear5Body.body(state.getData(minepiece.noah.client.gomu.gear5.Gear5Body.KEY), poseStack);
 	}
 
 	/** Haki : le corps entier se décale pendant les esquives (pas de côté, recul, se baisser). */

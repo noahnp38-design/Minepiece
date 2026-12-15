@@ -457,6 +457,10 @@ public final class GomuAbilities {
 		if (ACTIVE.containsKey(p.getUUID())) {
 			return;
 		}
+		// Gear 5 (fruit éveillé) : base -> Gear Second -> Gear 5 -> base ; B met fin au Gear 5
+		if (minepiece.noah.ability.gomu.gear5.Gear5.formKey(p)) {
+			return;
+		}
 		if (!GEARS_ENABLED) {
 			// seul le Gear Second est prêt : B passe de la forme de base au Gear Second, et inversement
 			if (gear(p) == BASE && !secondReady(level, p)) {

@@ -24,5 +24,15 @@ public abstract class GomuInputMixin extends ClientInput {
 			this.keyPresses = Input.EMPTY;
 			this.moveVector = Vec2.ZERO;
 		}
+		// Gear 5 : immobile pendant l'éveil et le début du passage ; saut retenu pendant la charge du super saut
+		if (mc.player != null) {
+			Input filtered = minepiece.noah.client.gomu.gear5.Gear5Steps.filter(this.keyPresses);
+			if (filtered != this.keyPresses) {
+				this.keyPresses = filtered;
+				if (minepiece.noah.client.gomu.gear5.Gear5Steps.freezesMovement()) {
+					this.moveVector = Vec2.ZERO;
+				}
+			}
+		}
 	}
 }

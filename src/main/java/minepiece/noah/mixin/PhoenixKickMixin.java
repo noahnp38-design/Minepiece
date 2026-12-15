@@ -26,7 +26,8 @@ public abstract class PhoenixKickMixin {
 
 	@Inject(method = "handleMovePlayer", at = @At("TAIL"))
 	private void minepiece$phoenixFlight(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
-		if (this.player != null && PhoenixAbilities.isFlying(this.player)) {
+		if (this.player != null && (PhoenixAbilities.isFlying(this.player)
+				|| minepiece.noah.ability.gomu.gear5.Gear5Movement.allowsFloating(this.player))) {
 			this.clientIsFloating = false;
 			this.aboveGroundTickCount = 0;
 		}

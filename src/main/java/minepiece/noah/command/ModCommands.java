@@ -49,6 +49,7 @@ public final class ModCommands {
 			BerryCommands.register(dispatcher);
 			SkyIslandCommands.register(dispatcher);
 			HakiCommands.register(dispatcher);
+			minepiece.noah.ability.gomu.gear5.Gear5Commands.register(dispatcher);   // /minepiece gear5 ...
 			minepiece.noah.boss.kuro.KuroArenas.register(dispatcher);
 
 			// ---- /prime

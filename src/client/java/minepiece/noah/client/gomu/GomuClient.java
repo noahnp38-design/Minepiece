@@ -24,6 +24,8 @@ public final class GomuClient {
 		});
 		LevelRenderEvents.COLLECT_SUBMITS.register(GomuFx::render);
 		GomuDebug.init();
+		// Gear 5 (éveil du fruit) : corps élastique, terrain déformable, mise en scène, techniques, interface
+		minepiece.noah.client.gomu.gear5.Gear5Client.init();
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> GomuFx.clear());
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, context) -> {
 			if (entityRenderer instanceof AvatarRenderer avatarRenderer) {

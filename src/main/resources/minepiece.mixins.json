@@ -20,6 +20,7 @@
 		"FruitSwimPlayerMixin",
 		"ProjectileLogiaMixin",
 		"GomuRubberMixin",
+		"Gear5WaterRunMixin",
 		"DokuImmunityMixin"
 	],
 	"injectors": {

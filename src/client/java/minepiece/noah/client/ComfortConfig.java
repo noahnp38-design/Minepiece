@@ -22,7 +22,8 @@ import net.minecraft.network.chat.Component;
  *   <li>cinematiques : caméra cinématique des attaques ultimes (sinon la caméra reste celle du joueur) ;</li>
  *   <li>flashs : éclats d'écran intenses (blanc, rouge), assombrissement ; sinon très atténués ;</li>
  *   <li>secousses : tremblements de caméra ;</li>
- *   <li>imageImpact : image d'impact stylisée (silhouette noire sur fond lumineux pendant une ou deux images).</li>
+ *   <li>imageImpact : image d'impact stylisée (silhouette noire sur fond lumineux pendant une ou deux images) ;</li>
+ *   <li>fov : changements du champ de vision (course, zooms d'activation).</li>
  * </ul>
  */
 public final class ComfortConfig {
@@ -30,6 +31,8 @@ public final class ComfortConfig {
 	public boolean flashes = true;
 	public boolean cameraShake = true;
 	public boolean impactFrames = true;
+	/** Changements du champ de vision (course du Gear 5, zooms d'activation). */
+	public boolean fovEffects = true;
 
 	private static ComfortConfig instance = new ComfortConfig();
 
@@ -57,7 +60,8 @@ public final class ComfortConfig {
 						.then(option("cinematiques", (c, v) -> c.cinematics = v))
 						.then(option("flashs", (c, v) -> c.flashes = v))
 						.then(option("secousses", (c, v) -> c.cameraShake = v))
-						.then(option("image_impact", (c, v) -> c.impactFrames = v))));
+						.then(option("image_impact", (c, v) -> c.impactFrames = v))
+						.then(option("fov", (c, v) -> c.fovEffects = v))));
 	}
 
 	private interface Setter {
@@ -76,7 +80,7 @@ public final class ComfortConfig {
 
 	private static Component summary() {
 		return Component.translatable("message.minepiece.comfort", onOff(instance.cinematics), onOff(instance.flashes),
-				onOff(instance.cameraShake), onOff(instance.impactFrames));
+				onOff(instance.cameraShake), onOff(instance.impactFrames), onOff(instance.fovEffects));
 	}
 
 	private static Component onOff(boolean v) {

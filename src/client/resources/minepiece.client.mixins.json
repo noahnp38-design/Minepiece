@@ -58,7 +58,10 @@
 		"NekoHeldMixin",
 		"NekoFovMixin",
 		"BlackLegAvatarMixin",
-		"BlackLegPlayerModelMixin"
+		"BlackLegPlayerModelMixin",
+		"Gear5SectionCompilerMixin",
+		"Gear5PostEffectMixin",
+		"Gear5SoundMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -51,6 +51,7 @@ public final class FruitAbilities {
 		minepiece.noah.ability.doku.DokuAbilities.init();
 		minepiece.noah.ability.buki.BukiAbilities.init();
 		minepiece.noah.ability.gomu.GomuAbilities.init();
+		minepiece.noah.ability.gomu.gear5.Gear5.init();   // Gear 5 (éveil secret du Gomu Gomu no Mi)
 		minepiece.noah.ability.hie.HieAbilities.init();
 		minepiece.noah.ability.magu.MaguAbilities.init();   // Magu Magu no Mi : tick, passif, déconnexion et mort gérés chez lui
 		minepiece.noah.ability.ope.OpeAbilities.init();     // Ope Ope no Mi : ROOM (B), tick, déconnexion et mort gérés chez lui
@@ -162,6 +163,11 @@ public final class FruitAbilities {
 			return;
 		}
 
+		if (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.gear5.Gear5.ownsAbilities(player)) {
+			// Gear 5 : W X C V = Gigant, Kaminari, Dawn Gatling, Bajrang Gun (recharges propres au Gear 5)
+			minepiece.noah.ability.gomu.gear5.Gear5Abilities.press(player, slot);
+			return;
+		}
 		long now = level.getGameTime();
 		long[] ready = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new long[DevilFruit.MAX_ABILITIES]);
 		if (now < ready[slot]) {
@@ -250,6 +256,8 @@ public final class FruitAbilities {
 			minepiece.noah.ability.doku.DokuAbilities.release(player, slot);   // Hydra (C, maintenue)
 		} else if (fruit == DevilFruit.BUKI_BUKI_NO_MI) {
 			minepiece.noah.ability.buki.BukiAbilities.release(player, slot);   // Gatling Girl (X, maintenue)
+		} else if (fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.gear5.Gear5.ownsAbilities(player)) {
+			minepiece.noah.ability.gomu.gear5.Gear5Abilities.release(player, slot);   // Kaminari, Dawn Gatling, Bajrang Gun (maintenus)
 		} else if (fruit == DevilFruit.GOMU_GOMU_NO_MI) {
 			minepiece.noah.ability.gomu.GomuAbilities.release(player, slot);   // Gatling (X, maintenue)
 		} else if (fruit == DevilFruit.OPE_OPE_NO_MI) {

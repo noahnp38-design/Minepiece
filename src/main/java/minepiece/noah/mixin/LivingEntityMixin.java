@@ -78,6 +78,15 @@ public abstract class LivingEntityMixin {
 		return minepiece.noah.haki.Busoshoku.modifyDamage((LivingEntity) (Object) this, level, source, amount);
 	}
 
+	/** Gear 5 : -30 % de dégâts reçus transformé, +60 % de dégâts physiques infligés (Gear5Config). */
+	@ModifyVariable(
+			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+			at = @At("HEAD"),
+			argsOnly = true)
+	private float minepiece$gear5(float amount, ServerLevel level, DamageSource source) {
+		return minepiece.noah.ability.gomu.gear5.Gear5Abilities.modifyDamage((LivingEntity) (Object) this, level, source, amount);
+	}
+
 	/** Bara Bara no Mi : les lames passent entre les morceaux du corps (sauf Haki de l'Armement). */
 	@ModifyVariable(
 			method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",

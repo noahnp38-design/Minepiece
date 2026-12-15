@@ -78,7 +78,8 @@ public final class ModNetworking {
 			} else if (slot == SLOT_PAGE) {
 				// R : la page est changée côté client, rien à faire ici pour les autres fruits.
 			} else if (slot == GiraffeAbilities.SLOT_CYCLE && (heldFruit == DevilFruit.MERA_MERA_NO_MI || heldFruit == DevilFruit.GORO_GORO_NO_MI
-					|| heldFruit == DevilFruit.YAMI_YAMI_NO_MI || heldFruit == DevilFruit.ZUSHI_ZUSHI_NO_MI)) {
+					|| heldFruit == DevilFruit.YAMI_YAMI_NO_MI || heldFruit == DevilFruit.ZUSHI_ZUSHI_NO_MI
+					|| heldFruit == DevilFruit.GOMU_GOMU_NO_MI)) {
 				// Mera Mera no Mi : V = Dai Enkai : Entei ; Goro Goro no Mi : V = Raigo ; Yami Yami no Mi : V = Soleil Noir ; Zushi Zushi no Mi : V = Météorite.
 				// Touche MAINTENUE (appui = charge, relâche = lancer)
 				if (payload.pressed()) {

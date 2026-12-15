@@ -618,12 +618,18 @@ public class ProfileScreen extends Screen {
 		card(g, x, y, w, 50, false);
 		iconBox(g, x + 5, y + 5, 40, 40);
 		item(g, new ItemStack(ModItems.of(fruit)), x + 9, y + 9, 2.0F);
-		fitBold(g, fruit.displayName(), x + 52, y + 6, w - 58, GOLD_LIGHT, true);
+		// Gomu Gomu no Mi éveillé (Gear 5) : sa vraie nature n'apparaît qu'après l'éveil (secret avant)
+		boolean nika = fruit == DevilFruit.GOMU_GOMU_NO_MI && minepiece.noah.ability.gomu.gear5.Gear5.awakened(player);
+		fitBold(g, nika ? "Hito Hito no Mi, modèle Nika" : fruit.displayName(), x + 52, y + 6, w - 58, GOLD_LIGHT, true);
 		if (intro[0] != null) {
-			UiUtil.fit(g, this.font, intro[0], x + 52, y + 18, w - 58, TEXT_DIM, true);
+			UiUtil.fit(g, this.font, nika ? "« Gomu Gomu no Mi » : son vrai nom était caché" : intro[0], x + 52, y + 18, w - 58, TEXT_DIM, true);
 		}
 		int cx = x + 52;
-		cx += chip(g, cx, y + 32, info.type(), typeColor(info.type())) + 3;
+		String type = nika ? "Zoan mythique" : info.type();
+		cx += chip(g, cx, y + 32, type, nika ? 0xFFFFF5D6 : typeColor(info.type())) + 3;
+		if (nika) {
+			cx += chip(g, cx, y + 32, "Éveil débloqué", GOLD_LIGHT) + 3;
+		}
 		if (info.user() != null && !info.user().isEmpty()) {
 			chip(g, cx, y + 32, info.user(), TEXT_DIM);
 		}
@@ -680,7 +686,75 @@ public class ProfileScreen extends Screen {
 				y = attackCard(g, x, y, w, icon, keyLabel(j), name, cooldown, extra.attacks().get(j)) + 4;
 			}
 		}
+		if (nika) {
+			y = gear5Sheet(g, player, fruit, x, y, w);
+		}
 		return y - top;
+	}
+
+	/** Gear 5 (après l'éveil seulement) : disponibilité, recharge, bonus, mouvements et les 4 techniques. */
+	private int gear5Sheet(GuiGraphicsExtractor g, LocalPlayer player, DevilFruit fruit, int x, int y, int w) {
+		var cfg = minepiece.noah.ability.gomu.gear5.Gear5Config.get();
+		var state = minepiece.noah.ability.gomu.gear5.Gear5.state(player);
+		var save = minepiece.noah.ability.gomu.gear5.Gear5.save(player);
+		long now = player.level().getGameTime();
+		y += 2;
+		y = section(g, ("Gear 5 · éveil (" + AbilityKeys.formHumanLabel() + " depuis le Gear Second)").toUpperCase(Locale.ROOT), x, y, w);
+		String status;
+		int color;
+		switch (state.phase()) {
+			case minepiece.noah.ability.gomu.gear5.Gear5Timeline.AWAKENING, minepiece.noah.ability.gomu.gear5.Gear5Timeline.TRANSITION -> {
+				status = "En cours d'éveil";
+				color = 0xFFFFFFFF;
+			}
+			case minepiece.noah.ability.gomu.gear5.Gear5Timeline.ACTIVE -> {
+				status = "Actif : encore " + Math.max(0, (state.phaseEnd() - now + 19) / 20) + " s";
+				color = 0xFFFFFFFF;
+			}
+			case minepiece.noah.ability.gomu.gear5.Gear5Timeline.EXITING -> {
+				status = "Retour à la normale";
+				color = TEXT_DIM;
+			}
+			case minepiece.noah.ability.gomu.gear5.Gear5Timeline.EXHAUSTED -> {
+				status = "Épuisé : encore " + Math.max(0, (state.phaseEnd() - now + 19) / 20) + " s";
+				color = 0xFF8A8F96;
+			}
+			default -> {
+				long cd = save.cooldownEnd() - now;
+				status = cd > 0 ? "Recharge : encore " + (cd + 19) / 20 + " s" : "Disponible";
+				color = cd > 0 ? TEXT_DIM : GOLD_LIGHT;
+			}
+		}
+		y = paragraph(g, status, x + 2, y, w - 4, color) + 2;
+		String[] lines = {
+				"Dure " + cfg.activeSeconds + " s, puis " + cfg.exhaustionSeconds + " s d'épuisement et " + cfg.cooldownSeconds + " s de recharge.",
+				"Dégâts physiques +" + Math.round(cfg.physicalDamageBonus * 100) + " %, vitesse +" + Math.round(cfg.speedBonus * 100)
+						+ " %, résistance +" + Math.round(cfg.damageResistance * 100) + " %, sauts x" + Math.round(cfg.jumpHeightFactor)
+						+ ", aucune blessure de chute.",
+				"Le monde devient élastique : le sol se creuse sous tes pieds et rebondit, tu cours sur les murs et sur l'eau, tu rebondis contre les murs.",
+				"Super saut : accroupi + saut maintenus, relâche le saut (5 à 35 blocs). Saut maintenu à l'atterrissage : le sol te renvoie.",
+				"Bouclier : main vide, clic droit maintenu vers le sol devant toi : un tapis de terrain arrête et renvoie les projectiles.",
+				"Clic gauche : combo de 4 coups étirés, le dernier fait onduler le terrain."};
+		for (String l : lines) {
+			g.fill(x + 3, y + 3, x + 6, y + 6, GOLD);
+			y = paragraph(g, l, x + 10, y, w - 12, TEXT) + 1;
+		}
+		y += 3;
+		int[] cds = {cfg.gigantCooldownSeconds, cfg.kaminariCooldownSeconds, cfg.gatlingCooldownSeconds, cfg.bajrangCooldownSeconds};
+		FruitGuide.Attack[] attacks = {
+				new FruitGuide.Attack("Ton corps gonfle jusqu'à " + Math.round(cfg.gigantHeight) + " blocs de haut en " + cfg.gigantGrowSeconds
+						+ " s (s'il y a la place) : chaque pas fait onduler le sol et repousse tout autour, " + Math.round(cfg.gigantSeconds) + " s.", false, "Gear 5"),
+				new FruitGuide.Attack("Tu attrapes un éclair dans le ciel et le tiens comme une corde ; relâche pour le lancer sur la cible visée : "
+						+ "foudre et onde de choc, plus fortes si tu l'as tenu longtemps.", true, "Gear 5"),
+				new FruitGuide.Attack("Une rafale de poings étirés (8 à 16 visibles) frappe en continu dans un cône devant toi, jusqu'à "
+						+ Math.round(cfg.gatlingMaxSeconds) + " s ; un dernier coup énorme projette tout.", true, "Gear 5"),
+				new FruitGuide.Attack("Ton bras grossit derrière toi jusqu'à " + Math.round(cfg.bajrangMaxSeconds) + " s (3 à 25 blocs de diamètre) ; "
+						+ "relâche pour l'abattre sur la zone visée : le terrain ondule jusqu'à 25 blocs.", true, "Gear 5")};
+		for (int j = 0; j < 4; j++) {
+			Identifier icon = FruitHud.abilityIcon(fruit, j, 4);
+			y = attackCard(g, x, y, w, icon, keyLabel(j), minepiece.noah.ability.gomu.gear5.Gear5Abilities.NAMES[j], cds[j] * 20, attacks[j]) + 4;
+		}
+		return y;
 	}
 
 	/** Ce qui change les recharges affichées (lu dans les mêmes réglages que le jeu), ou null. */

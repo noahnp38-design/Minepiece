@@ -49,6 +49,8 @@ public final class HakiLightningRenderer {
 		final double born;
 		final float life, grow, intensity;
 		final long seed;
+		/** Couleurs (halo, bordure, cœur de bordure, cœur) : celles du Haki des Rois par défaut, ou une autre palette. */
+		int halo = HALO, edge = EDGE, edgeHot = EDGE_HOT, core = CORE;
 
 		Bolt(Anchor origin, ProceduralLightningMesh mesh, double born, float life, float grow, float intensity, long seed) {
 			this.origin = origin;
@@ -84,6 +86,12 @@ public final class HakiLightningRenderer {
 	 * des couches lumineuses) ; seed : graine (même graine = même éclair chez tout le monde).
 	 */
 	public static void spawn(Anchor origin, Vec3 axis, float width, float life, float grow, int branches, float intensity, long seed) {
+		spawn(origin, axis, width, life, grow, branches, intensity, seed, HALO, EDGE, EDGE_HOT, CORE);
+	}
+
+	/** Même éclair avec une autre palette (halo, bordure, cœur de bordure, cœur) : Gear 5, éclair blanc et bleu du Kaminari. */
+	public static void spawn(Anchor origin, Vec3 axis, float width, float life, float grow, int branches, float intensity, long seed,
+			int halo, int edge, int edgeHot, int core) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
 			return;
@@ -92,8 +100,13 @@ public final class HakiLightningRenderer {
 			BOLTS.remove(0);
 		}
 		float jag = 0.2F + 0.12F * (float) ((seed >>> 7) % 100) / 100.0F;
-		BOLTS.add(new Bolt(origin, ProceduralLightningMesh.build(axis, width, branches, jag, seed), mc.level.getGameTime(),
-				life, Math.max(0.01F, grow), intensity, seed));
+		Bolt bolt = new Bolt(origin, ProceduralLightningMesh.build(axis, width, branches, jag, seed), mc.level.getGameTime(),
+				life, Math.max(0.01F, grow), intensity, seed);
+		bolt.halo = halo;
+		bolt.edge = edge;
+		bolt.edgeHot = edgeHot;
+		bolt.core = core;
+		BOLTS.add(bolt);
 	}
 
 	/** Éclair entre deux points fixes du monde. */
@@ -146,7 +159,7 @@ public final class HakiLightningRenderer {
 			for (Object[] l : live) {
 				Bolt b = (Bolt) l[0];
 				if ((double) l[5] < 96.0) {
-					draw(vc, pose, b, (Vec3) l[1], (float) l[2], 4.6F * (float) l[4], GuraMesh.argb(0.4F * b.intensity * (float) l[3], HALO));
+					draw(vc, pose, b, (Vec3) l[1], (float) l[2], 4.6F * (float) l[4], GuraMesh.argb(0.4F * b.intensity * (float) l[3], b.halo));
 				}
 			}
 		});
@@ -154,14 +167,14 @@ public final class HakiLightningRenderer {
 			for (Object[] l : live) {
 				Bolt b = (Bolt) l[0];
 				float a = (float) l[3];
-				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 2.4F * (float) l[4], GuraMesh.argb(0.95F * Math.max(0.35F, b.intensity) * a, EDGE));
-				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 1.5F * (float) l[4], GuraMesh.argb(0.75F * b.intensity * a, EDGE_HOT));
+				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 2.4F * (float) l[4], GuraMesh.argb(0.95F * Math.max(0.35F, b.intensity) * a, b.edge));
+				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 1.5F * (float) l[4], GuraMesh.argb(0.75F * b.intensity * a, b.edgeHot));
 			}
 		});
 		col.order(2).submitCustomGeometry(ps, glow, (pose, vc) -> {
 			for (Object[] l : live) {
 				Bolt b = (Bolt) l[0];
-				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 0.85F * (float) l[4], GuraMesh.argb(Math.min(1.0F, (float) l[3] * 1.2F), CORE));
+				draw(vc, pose, b, (Vec3) l[1], (float) l[2], 0.85F * (float) l[4], GuraMesh.argb(Math.min(1.0F, (float) l[3] * 1.2F), b.core));
 			}
 		});
 	}

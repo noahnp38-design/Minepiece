@@ -724,5 +724,203 @@
       }
     ],
     "subtitle": "subtitles.minepiece.sword_tech.sanzen_debris"
+  },
+  "gear5.drum": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/drum",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.drum"
+  },
+  "gear5.drums": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/drums",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.drums"
+  },
+  "gear5.drums_slow": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/drums_slow",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.drums_slow"
+  },
+  "gear5.heartbeat": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/heartbeat",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.heartbeat"
+  },
+  "gear5.step": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/step",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.step"
+  },
+  "gear5.step_quick": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/step_quick",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.step_quick"
+  },
+  "gear5.jump": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/jump",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.jump"
+  },
+  "gear5.landing": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/landing",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.landing"
+  },
+  "gear5.stretch": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/stretch",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.stretch"
+  },
+  "gear5.haki": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/haki",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.haki"
+  },
+  "gear5.decompress": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/decompress",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.decompress"
+  },
+  "gear5.rubber_hit": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/rubber_hit",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.rubber_hit"
+  },
+  "gear5.gigant_step": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/gigant_step",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.gigant_step"
+  },
+  "gear5.gigant_grow": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/gigant_grow",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.gigant_grow"
+  },
+  "gear5.kaminari": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/kaminari",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.kaminari"
+  },
+  "gear5.thunder": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/thunder",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.thunder"
+  },
+  "gear5.gatling": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/gatling",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.gatling"
+  },
+  "gear5.bajrang_charge": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/bajrang_charge",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.bajrang_charge"
+  },
+  "gear5.bajrang_impact": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/bajrang_impact",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.bajrang_impact"
+  },
+  "gear5.breath": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/breath",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.breath"
+  },
+  "gear5.whoosh": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/whoosh",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.whoosh"
+  },
+  "gear5.laugh": {
+    "sounds": [
+      {
+        "name": "minepiece:gear5/laugh",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.minepiece.gear5.laugh"
   }
 }
