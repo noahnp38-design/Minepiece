@@ -277,8 +277,10 @@ public final class Gear5Stage {
 				.key(Gear5Timeline.LIBERATION_END, rel(chest, y, 4.5, 3.6, 10.5), chestP, f + 6, Ease.LINEAR)
 				// réveil : plan de face, rire, puis retour à la vue du joueur
 				.key(Gear5Timeline.LANDING_TICK + 4, rel(chest, y, 0.6, 0.2, 3.2), chestP, f - 2, Ease.OUT)
-				.key(Gear5Timeline.AWAKEN_TICKS - 12, rel(chest, y, 0.9, 0.4, 2.6), chestP, f - 4, Ease.LINEAR)
-				.key(Gear5Timeline.AWAKEN_TICKS, t -> p.getEyePosition(frac(t)).subtract(p.getViewVector(frac(t)).scale(0.6)),
+				.key(Gear5Timeline.AWAKEN_TICKS - 14, rel(chest, y, 0.9, 0.4, 2.6), chestP, f - 4, Ease.LINEAR)
+				// la caméra passe par-dessus la tête (jamais à travers le visage) et finit derrière le joueur, puis reprend ses yeux
+				.key(Gear5Timeline.AWAKEN_TICKS - 7, rel(chest, y, 0.4, 2.3, 0.3), chestP, f - 2, Ease.IN_OUT)
+				.key(Gear5Timeline.AWAKEN_TICKS, t -> p.getEyePosition(frac(t)).subtract(p.getViewVector(frac(t)).scale(2.2)).add(0, 0.5, 0),
 						t -> p.getEyePosition(frac(t)).add(p.getViewVector(frac(t)).scale(10.0)), f, Ease.IN_OUT)
 				.lockControls(true)
 				.hideHud(true)

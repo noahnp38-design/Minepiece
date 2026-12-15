@@ -52,8 +52,10 @@ public final class Gear5Movement {
 		if (!(e instanceof Player p) || !fluid.is(FluidTags.WATER) || p.isShiftKeyDown() || !Gear5.active(p)) {
 			return false;
 		}
+		// vitesse : la plus grande de l'élan (après frottement) et du déplacement réel du dernier tick
 		Vec3 v = p.getDeltaMovement();
-		double speed = Math.sqrt(v.x * v.x + v.z * v.z);
+		double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
+		double speed = Math.max(Math.sqrt(v.x * v.x + v.z * v.z), Math.sqrt(dx * dx + dz * dz));
 		if (p.level().isClientSide()) {
 			return speed >= Gear5Config.get().waterRunSpeed && p.isSprinting();
 		}

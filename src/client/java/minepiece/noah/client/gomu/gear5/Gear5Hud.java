@@ -232,14 +232,17 @@ public final class Gear5Hud {
 		int transparent = color & 0x00FFFFFF;
 		g.fillGradient(0, 0, w, size, color, transparent);
 		g.fillGradient(0, h - size, w, h, transparent, color);
-		int steps = 12;
-		int a = color >>> 24;
-		for (int i = 0; i < steps; i++) {
-			int x = size * i / steps, x1 = size * (i + 1) / steps;
-			int ai = a * (steps - i) / steps;
-			int c = ai << 24 | (color & 0xFFFFFF);
-			g.fill(x, 0, x1, h, c);
-			g.fill(w - x1, 0, w - x, h, c);
-		}
+		// côtés : le même dégradé vertical, tourné d'un quart de tour (dégradé continu, sans bandes)
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(0.0F, h);
+		pose.rotate(-Mth.HALF_PI);
+		g.fillGradient(0, 0, h, size, color, transparent);
+		pose.popMatrix();
+		pose.pushMatrix();
+		pose.translate(w, 0.0F);
+		pose.rotate(Mth.HALF_PI);
+		g.fillGradient(0, 0, h, size, color, transparent);
+		pose.popMatrix();
 	}
 }

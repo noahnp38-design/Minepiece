@@ -187,9 +187,26 @@ def bajrang(d):
         d.ellipse((x - r, y - r, x + r, y + r), fill=BLUE + (230,))
 
 
+def glow():
+    """Lueur ronde et douce (rendu additif) : couleur et opacité décroissent du centre vers le bord, nulles au bord."""
+    n = 32
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    px = img.load()
+    c = (n - 1) / 2.0
+    for y in range(n):
+        for x in range(n):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5 / (n / 2.0)
+            k = max(0.0, 1.0 - d)
+            k = k * k * (3.0 - 2.0 * k)
+            v = int(round(255 * k))
+            px[x, y] = (v, v, v, v)
+    img.save(os.path.join(ROOT, "fx", "gear5", "glow.png"))
+
+
 if __name__ == "__main__":
     energy()
     steam()
+    glow()
     for i, f in enumerate((gigant, kaminari, gatling, bajrang)):
         badge(f, "gomu_gear5_%d.png" % i)
     print("textures du Gear 5 écrites")

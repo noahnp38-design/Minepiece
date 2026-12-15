@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -210,6 +211,8 @@ public final class ElasticTerrain {
 		ENTRIES.clear();
 		LOOK_TILES.clear();
 		GRACE.clear();
+		WATCHED_SECTIONS.clear();
+		frame = 0;
 		current.clear();
 		TerrainClaims.clear();
 	}
@@ -563,9 +566,15 @@ public final class ElasticTerrain {
 	/** Blocs réservés autour des joueurs en Gear 5 (par tuiles de 4 x 4 colonnes) : les pas n'attendent aucune recompilation. */
 	private static final Long2ObjectMap<long[]> LOOK_TILES = new Long2ObjectOpenHashMap<>();
 	private static final Long2LongMap LOOK_AGE = new Long2LongOpenHashMap();
-	/** Blocs libérés : encore dessinés (au repos) le temps que leur section se reconstruise. */
-	private static final Long2LongOpenHashMap GRACE = new Long2LongOpenHashMap();
+	/**
+	 * Blocs libérés : encore dessinés (au repos) jusqu'à ce que leur section ait été reconstruite sans les masquer, puis
+	 * envoyée à la carte graphique. Valeur : {version des réservations qui les libère, image de confirmation (-1), tick}.
+	 */
+	private static final Long2ObjectOpenHashMap<int[]> GRACE = new Long2ObjectOpenHashMap<>();
+	/** Images rendues (le maillage reconstruit est envoyé au début d'une image suivante). */
+	private static int frame;
 	private static final LongOpenHashSet current = new LongOpenHashSet();
+	private static final LongOpenHashSet WATCHED_SECTIONS = new LongOpenHashSet();
 	private static boolean claimsDirty;
 	private static final int TILE = 4;
 
@@ -624,8 +633,35 @@ public final class ElasticTerrain {
 				}
 			}
 		}
-		// grâce expirée
-		GRACE.long2LongEntrySet().removeIf(e -> e.getLongValue() < now);
+		// grâce : terminée quand la section a été reconstruite avec la libération, deux images plus tard (envoi du maillage)
+		if (!GRACE.isEmpty()) {
+			int nowI = (int) now;
+			GRACE.long2ObjectEntrySet().removeIf(e -> {
+				int[] g = e.getValue();
+				if (g[1] < 0 && TerrainClaims.compiledVersion(SectionPos.blockToSection(e.getLongKey())) >= g[0]) {
+					g[1] = frame;
+				}
+				return g[1] >= 0 && frame - g[1] >= 3 || nowI - g[2] > 200;
+			});
+			if (GRACE.isEmpty()) {
+				// plus rien à suivre
+				WATCHED_SECTIONS.forEach(TerrainClaims::unwatch);
+				WATCHED_SECTIONS.clear();
+			} else if (WATCHED_SECTIONS.size() > 64) {
+				LongOpenHashSet still = new LongOpenHashSet();
+				for (long p : GRACE.keySet()) {
+					still.add(SectionPos.blockToSection(p));
+				}
+				LongIterator ws = WATCHED_SECTIONS.iterator();
+				while (ws.hasNext()) {
+					long sec = ws.nextLong();
+					if (!still.contains(sec)) {
+						TerrainClaims.unwatch(sec);
+						ws.remove();
+					}
+				}
+			}
+		}
 		if (claimsDirty) {
 			claimsDirty = false;
 			LongOpenHashSet next = new LongOpenHashSet();
@@ -639,9 +675,14 @@ public final class ElasticTerrain {
 					next.addAll(w.claims);
 				}
 			}
+			int releaseVersion = TerrainClaims.version() + 1;
 			for (long p : current) {
 				if (!next.contains(p)) {
-					GRACE.put(p, (long) now + 14);
+					GRACE.put(p, new int[] {releaseVersion, -1, (int) now});
+					long sec = SectionPos.blockToSection(p);
+					if (WATCHED_SECTIONS.add(sec)) {
+						TerrainClaims.watch(sec);
+					}
 				}
 			}
 			for (long p : next) {
@@ -653,6 +694,46 @@ public final class ElasticTerrain {
 		}
 		// cache des blocs : on oublie ceux qui ne sont plus dessinés
 		ENTRIES.long2ObjectEntrySet().removeIf(e -> !current.contains(e.getLongKey()) && !GRACE.containsKey(e.getLongKey()));
+	}
+
+	/**
+	 * Diagnostic (tests visuels) : carte des colonnes autour de (x0, z0), bloc le plus haut entre y0 + 2 et y0 - 3.
+	 * Par case : lettre du bloc (g herbe, d terre, S escalier, s dalle, t pierre, b briques, w eau, ? autre) puis l'état :
+	 * '.' ni réservé ni dessiné ; 'c' réservé et redessiné ; 'X' masqué des sections sans aucune face redessinée (trou) ;
+	 * 'v' dessiné par nous mais pas encore masqué ; 'r' en grâce.
+	 */
+	public static String debugMap(int x0, int y0, int z0, int r) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) {
+			return "pas de monde";
+		}
+		StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT,
+				"réservés %d, grâce %d, ondes %d, masqués %d, entrées %d%n", current.size(), GRACE.size(), WAVES.size(),
+				TerrainClaims.size(), ENTRIES.size()));
+		for (int z = z0 - r; z <= z0 + r; z++) {
+			sb.append(String.format(java.util.Locale.ROOT, "z%+4d ", z - z0));
+			for (int x = x0 - r; x <= x0 + r; x++) {
+				int k = y0 + 2;
+				BlockState st = level.getBlockState(new BlockPos(x, k, z));
+				while (k > y0 - 3 && st.isAir()) {
+					k--;
+					st = level.getBlockState(new BlockPos(x, k, z));
+				}
+				char c = st.isAir() ? ' ' : st.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) ? 'g'
+						: st.is(net.minecraft.world.level.block.Blocks.DIRT) ? 'd' : st.getBlock() instanceof net.minecraft.world.level.block.StairBlock ? 'S'
+						: st.getBlock() instanceof net.minecraft.world.level.block.SlabBlock ? 's' : st.is(net.minecraft.world.level.block.Blocks.STONE) ? 't'
+						: st.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS) ? 'b' : !st.getFluidState().isEmpty() ? 'w' : '?';
+				long key = BlockPos.asLong(x, k, z);
+				boolean drawn = current.contains(key), grace = GRACE.containsKey(key);
+				boolean hidden = TerrainClaims.isClaimed(new BlockPos(x, k, z));
+				Entry e = ENTRIES.get(key);
+				boolean faces = e != null && !e.quads.isEmpty();
+				char st2 = !hidden && !drawn && !grace ? '.' : hidden && (drawn || grace) ? (faces ? 'c' : 'X') : hidden ? 'X' : grace ? 'r' : 'v';
+				sb.append(c).append(st2);
+			}
+			sb.append('\n');
+		}
+		return sb.toString();
 	}
 
 	private static int nearestRef(List<Vec3[]> anchors, int tx, int tz, int fallback) {
@@ -804,6 +885,7 @@ public final class ElasticTerrain {
 	static void render(LevelRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
+		frame++;
 		if (level == null || (current.isEmpty() && GRACE.isEmpty())) {
 			return;
 		}

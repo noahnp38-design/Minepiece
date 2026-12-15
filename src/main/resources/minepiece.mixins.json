@@ -21,6 +21,7 @@
 		"ProjectileLogiaMixin",
 		"GomuRubberMixin",
 		"Gear5WaterRunMixin",
+		"Gear5WaterSurfaceMixin",
 		"DokuImmunityMixin"
 	],
 	"injectors": {

@@ -48,6 +48,8 @@ public final class Gear5Fx {
 	private Gear5Fx() {}
 
 	static final Identifier STEAM = MinePiece.id("textures/fx/gear5/steam.png");
+	/** Lueur ronde et douce (rendu additif) : halo du corps, étincelles. */
+	static final Identifier GLOW = MinePiece.id("textures/fx/gear5/glow.png");
 	private static final int FULL = GuraMesh.FULL_BRIGHT;
 
 	// ================================================================== vapeur (rubans voxel à inertie)
@@ -690,7 +692,7 @@ public final class Gear5Fx {
 		if (RIGS.isEmpty() && SPARKS.isEmpty()) {
 			return;
 		}
-		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.eyes(GuraMesh.GLOW), (pose, vc) -> {
+		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), RenderTypes.eyes(GLOW), (pose, vc) -> {
 			// lueur douce autour du corps, qui bat avec les tambours (toutes les 2 s)
 			for (Player p : mc.level.players()) {
 				Rig r = RIGS.get(p.getId());
@@ -775,6 +777,13 @@ public final class Gear5Fx {
 		Vec3 right = new Vec3(-look.z, 0, look.x).normalize();
 		float sc = p.getScale();
 		Vec3 shoulder = base.add(0, 1.4 * sc, 0);
+		Minecraft mc = Minecraft.getInstance();
+		// 1re personne : les bras du monde partent devant et sous la caméra (sinon leur base traverse l'écran) ; les bras
+		// du joueur sont dessinés par Gear5FirstPerson
+		boolean firstPerson = p == mc.player && mc.options.getCameraType().isFirstPerson();
+		if (firstPerson) {
+			shoulder = p.getEyePosition(partial).add(look.scale(0.9)).add(0, -0.5, 0);
+		}
 		int light = LightCoordsUtil.getLightCoords(p.level(), p.blockPosition().above());
 		PoseStack ps = ctx.poseStack();
 		if (s.ability() == Gear5Timeline.AB_GATLING) {
@@ -798,13 +807,20 @@ public final class Gear5Fx {
 				Vec3 dir = look.add(right.scale(Mth.cos(ang) * spread)).add(0, Mth.sin(ang) * spread * 0.7, 0).normalize();
 				Vec3 from = shoulder.add(right.scale((i % 2 == 0 ? 0.35 : -0.35) * sc));
 				float len = (0.6F + range * ext) * sc;
-				drawArm(ctx, ps, cam, arm, rt, from, dir, len, 1.1F * sc, light, GuraMesh.argb(0.25F + 0.75F * ext, 0xFFFFFF));
+				if (firstPerson && ext < 0.2F) {
+					continue;   // un poing qui revient tout près de la caméra : rien à voir
+				}
+				drawArm(ctx, ps, cam, arm, rt, from, dir, len, (firstPerson ? 0.6F : 1.1F) * sc, light,
+						GuraMesh.argb(0.25F + 0.75F * ext, 0xFFFFFF));
 			}
 			return;
 		}
 		// Bajrang Gun
 		Target tg = TARGETS.get(p.getId());
 		if (held == 0) {
+			if (firstPerson) {
+				return;   // le bras qui gonfle est derrière la caméra (Gear5FirstPerson montre le bras tiré en arrière)
+			}
 			float d = (float) Gear5Timeline.bajrangDiameter(Gear5Config.get().bajrangDiameters, (int) t);
 			float grow = Math.min(1.0F, t / 10.0F);
 			// le bras gonfle derrière le joueur, tendu vers le ciel
@@ -823,7 +839,7 @@ public final class Gear5Fx {
 		if (ext <= 0.01F) {
 			return;
 		}
-		Vec3 from = shoulder.add(right.scale(0.45 * sc));
+		Vec3 from = firstPerson ? shoulder.add(look.scale(1.6)).add(right.scale(0.8)) : shoulder.add(right.scale(0.45 * sc));
 		Vec3 to = tg.at.add(0, tg.size * 0.5, 0);
 		Vec3 d = to.subtract(from);
 		double len = d.length();

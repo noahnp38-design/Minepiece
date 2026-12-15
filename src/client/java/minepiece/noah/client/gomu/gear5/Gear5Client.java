@@ -83,6 +83,10 @@ public final class Gear5Client {
 			clearAll();
 		}
 		wasDead = dead;
+		if (mc.isPaused() || !mc.level.tickRateManager().runsNormally()) {
+			// jeu en pause ou monde figé (/tick freeze) : ressorts, vapeur et ondes s'arrêtent avec les entités
+			return;
+		}
 		long now = mc.level.getGameTime();
 		List<Vec3[]> anchors = new ArrayList<>();
 		double range = 160.0;

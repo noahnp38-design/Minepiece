@@ -405,19 +405,24 @@ public final class Gear5Body {
 		}
 		// marche caoutchouc : grandes enjambées, bras relâchés qui suivent avec retard, tête qui rebondit
 		float wp = v.walkPos(), ws = Math.min(1.0F, v.walkAmt());
-		float amp = v.sprint() ? 1.55F : 1.35F;
-		m.rightLeg.xRot *= amp;
-		m.leftLeg.xRot *= amp;
-		float lag = Mth.cos(wp * 0.6662F - 0.9F) * 1.6F * ws * (v.sprint() ? 1.25F : 1.0F);
+		// enjambées plus amples mais bornées (au-delà de ~60°, la jambe se lit comme un corps couché) ; le caoutchouc se voit
+		// surtout à l'étirement de la jambe tendue
+		float amp = v.sprint() ? 1.2F : 1.1F, legMax = v.sprint() ? 1.05F : 0.85F;
+		m.rightLeg.xRot = Mth.clamp(m.rightLeg.xRot * amp, -legMax, legMax);
+		m.leftLeg.xRot = Mth.clamp(m.leftLeg.xRot * amp, -legMax, legMax);
+		float stride = Math.abs(Mth.sin(wp * 0.6662F)) * ws;
+		m.rightLeg.yScale *= 1.0F + (v.sprint() ? 0.16F : 0.10F) * stride;
+		m.leftLeg.yScale *= 1.0F + (v.sprint() ? 0.16F : 0.10F) * stride;
+		float lag = Mth.cos(wp * 0.6662F - 0.9F) * 0.95F * ws * (v.sprint() ? 1.2F : 1.0F);
 		m.rightArm.xRot = m.rightArm.xRot * 0.3F + lag;
 		m.leftArm.xRot = m.leftArm.xRot * 0.3F - lag;
 		float flop = Math.abs(Mth.sin(wp * 0.6662F)) * ws;
-		m.rightArm.zRot += 0.12F + 0.25F * flop;
-		m.leftArm.zRot -= 0.12F + 0.25F * flop;
+		m.rightArm.zRot += 0.10F + 0.18F * flop;
+		m.leftArm.zRot -= 0.10F + 0.18F * flop;
 		// bras qui s'allongent un peu à chaque balancier (caoutchouc), jambes qui s'étirent à la foulée
 		m.rightArm.yScale = 1.0F + 0.22F * Math.abs(lag) * (v.sprint() ? 1.0F : 0.6F);
 		m.leftArm.yScale = m.rightArm.yScale;
-		m.head.y += Math.abs(Mth.cos(wp * 0.6662F)) * 1.2F * ws;
+		m.head.y += Math.abs(Mth.cos(wp * 0.6662F)) * 0.8F * ws;
 		m.head.xRot += v.leanF() * -0.012F;
 		// pieds sur la surface déformée : la jambe se replie (sol plus haut) ou s'allonge (creux)
 		m.leftLeg.yScale *= Mth.clamp(1.0F - v.footL() / 0.75F, 0.55F, 1.6F);
